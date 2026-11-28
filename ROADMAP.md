@@ -384,17 +384,28 @@ manual).
   `--no-fatal-infos`: warnings and errors fail the job, infos don't (the deprecations left on
   purpose in P2-01 are infos). The 8 remaining warnings and the leftover `Color.value` uses were
   fixed. First green run on GitHub 2026-11-28 (commit `cf1d3ea`, push and PR #1).
-- [ ] **CI-02** Ruleset on `master` (D19): PR required, the `checks` jobs must pass, no bypass,
+- [x] **CI-02** Ruleset on `master` (D19): PR required, the `checks` jobs must pass, no bypass,
   no required approvals. Turn on after `update/rework` is merged through a PR with green checks.
-- [~] **CI-03** `build.yml`: Flutter (pinned, D18) + Java 17 + Rust with Android targets
+  Done 2026-11-28 (set up by the project owner): required checks `flutter`, `rust`, `codegen`;
+  deletions and force pushes blocked. Work happens on branches, merged through PRs.
+- [x] **CI-03** `build.yml`: Flutter (pinned, D18) + Java 17 + Rust with Android targets
   (cargokit compiles `rust/` inside the Gradle build) → `flutter build apk --release` → APK as
   workflow artifact. Debug-signed until CI-04. Workflow artifacts expire after 90 days.
+  Done 2026-11-28: first APK built on `master` after merging `update/rework` through a PR
+  (download: Actions → build → run → Artifacts). A Releases page entry comes with CI-05.
 - [ ] **CI-04** Release signing in CI (with P6-04): keystore (base64) and passwords as repo
   secrets, the workflow writes `android/key.properties`; `build.gradle.kts` falls back to debug
   signing when the file is missing, so local builds keep working. Switching from debug to release
   signing needs one uninstall on each device (different key).
-- [ ] **CI-05** GitHub Release on `v*` tags with the build outputs attached; fail if the tag doesn't
+- [x] **CI-05** GitHub Release on `v*` tags with the build outputs attached; fail if the tag doesn't
   match `version:` in `pubspec.yaml`.
+  Done 2026-11-28 (`build.yml`): on a `v*` tag the `android` job first checks that the tag is
+  `v` + the pubspec version without the build number (`v0.1.0` for `0.1.0+2`), then builds; the
+  `release` job (only on tags, `contents: write`) creates the GitHub Release with
+  `betternotes-<tag>.apk` and generated notes (PRs since the last release). Tags with a `-`
+  (`v0.2.0-beta1`) become pre-releases. To release: raise `version:` in `pubspec.yaml` through a
+  PR, then tag the merge commit on `master`: `git tag v0.1.0 && git push origin v0.1.0`.
+  Debug-signed until CI-04 (switching to release signing later needs one uninstall per device).
 - [ ] **CI-06** Linux build (`flutter build linux --release`, GTK/ninja/clang packages, Rust) as
   `.tar.gz`. Open decision: AppImage / Flatpak later.
 - [ ] **CI-07** Windows build (`flutter build windows`, zip of the release folder). Installer
