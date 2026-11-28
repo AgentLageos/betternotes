@@ -2,9 +2,6 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-/// @docImport 'editable_text.dart';
-/// @docImport 'scroll_view.dart';
-/// @docImport 'table.dart';
 library;
 
 import 'dart:math' as math;
@@ -16,7 +13,6 @@ import 'package:vector_math/vector_math_64.dart' show Matrix4, Quad, Vector3;
 import 'package:flutter/gestures.dart';
 import 'package:betternotes/custom_widgets/custom_gesture_detector.dart';
 import 'package:flutter/widgets.dart';
-import 'package:flutter/scheduler.dart';
 
 // Examples can assume:
 // late BuildContext context;
