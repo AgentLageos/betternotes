@@ -58,7 +58,7 @@ jobs:
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
-          java-version: "17"
+          java-version: "25"   # same major as the local Android Studio JBR; AGP 9.3 lint needs 21+
           cache: gradle
           cache-dependency-path: |
             android/*.gradle*

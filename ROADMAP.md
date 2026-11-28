@@ -923,13 +923,20 @@ thread; R7-05 passes with **~8k-vertex chunks**.
   41 Flutter tests and 29 Rust tests pass; `flutter_rust_bridge` output unchanged; Linux and APK
   release builds work. **Fix needed:** AGP 9.3 reports the compile SDK as `android-37.0`; the
   vendored cargokit (`rust_builder/cargokit/gradle/plugin.gradle`) parsed `37.0` as an int and the
-  APK build failed; it now takes the major level. **Missing:** green CI, frame rates of BetterNotes
+  APK build failed; it now takes the major level. **CI needs Java 25** (was 17): AGP 9.3's lint
+  calls `List.removeLast()` (Java 21+) and crashed in `image_picker_android:lintVitalAnalyzeRelease`;
+  locally Gradle runs on Android Studio's JBR 25, CI now uses Temurin 25. Flutter warns that
+  applying the Kotlin Gradle plugin will break in a future version (migrate to built-in Kotlin,
+  FU-03). **Missing:** green CI, frame rates of BetterNotes
   on Linux, check on the tablet.
 - [ ] **FU-02** Material/Cupertino out of the Flutter core (deprecated since 3.47, warned from
   3.50): `package:flutter/material.dart` → `package:material_ui/material_ui.dart` (57 imports),
   `cupertino.dart` → `cupertino_ui`, `GlobalMaterialLocalizations` / `GlobalCupertinoLocalizations`
   from those packages. Mechanical but touches most files; its own PR. Only infos until Flutter
   removes the old imports.
+- [ ] **FU-03** Migrate the Android app to Flutter's built-in Kotlin (3.50 warns that applying the
+  Kotlin Gradle plugin in `android/app/build.gradle.kts` will cause build failures in future
+  versions; https://docs.flutter.dev/release/breaking-changes/migrate-to-built-in-kotlin/for-app-developers).
 
 ---
 
