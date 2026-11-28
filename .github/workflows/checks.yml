@@ -16,7 +16,7 @@ permissions:
 
 env:
   # Keep in sync with build.yml and the local Flutter version (D18).
-  FLUTTER_VERSION: "3.47.x"
+  FLUTTER_VERSION: "3.47.6"
   FRB_VERSION: "2.13.0"   # must match flutter_rust_bridge in pubspec.yaml and rust/Cargo.toml
 
 jobs:
@@ -30,7 +30,8 @@ jobs:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           cache: true
       - run: flutter pub get
-      - run: flutter analyze
+      # Infos are not fatal: some deprecations are left on purpose (ROADMAP P2-01 notes).
+      - run: flutter analyze --no-fatal-infos
       - run: flutter test
 
   rust:

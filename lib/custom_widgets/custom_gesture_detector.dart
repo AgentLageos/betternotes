@@ -3,9 +3,6 @@
 // found in the LICENSE file.
 
 /// @docImport 'package:flutter/material.dart';
-///
-/// @docImport 'container.dart';
-/// @docImport 'scrollable.dart';
 library;
 
 import 'package:flutter/foundation.dart';
@@ -18,8 +15,6 @@ import 'package:flutter/rendering.dart';
 //import 'scroll_configuration.dart';
 
 import 'package:flutter/widgets.dart';
-import 'package:flutter/rendering.dart';
-import 'package:flutter/gestures.dart';
 
 
 export 'package:flutter/gestures.dart'

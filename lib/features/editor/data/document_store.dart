@@ -30,8 +30,13 @@ class DocumentStore {
 
   /// Reads the pages with [pageIDs], in that order. Pages missing from the file are left out;
   /// returns [] once the store is closed.
+  ///
+  /// Waits for the saves requested before, so a page that left the loaded window (save queued)
+  /// and comes back right away is read in its saved version, not the older one in the file.
   Future<List<PageModel>> loadPages(List<int> pageIDs) async {
     if (pageIDs.isEmpty || _closed) return [];
+    await _saveChain;
+    if (_closed) return [];
     try {
       final records = await repository.readPages(pageIDs);
       return await decodePages(repository, [

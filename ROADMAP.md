@@ -378,8 +378,10 @@ manual).
   (`rust/`), and a check that the committed `flutter_rust_bridge` output (`lib/src/rust/`,
   `rust/src/frb_generated.rs`) matches what codegen produces. `flutter test` doesn't build the
   Rust library (no test calls `RustLib.init`); if that changes, the job has to build it first.
-  **Open:** `FLUTTER_VERSION` in both workflows is a placeholder (`3.47.x`, the minimum from
-  `pubspec.lock`); set it to the exact local version (`flutter --version` on the dev machine).
+  `FLUTTER_VERSION` pinned to `3.47.6` (local version, 2026-11-28). `flutter analyze` runs with
+  `--no-fatal-infos`: warnings and errors fail the job, infos don't (the deprecations left on
+  purpose in P2-01 are infos). The 8 remaining warnings and the leftover `Color.value` uses were
+  fixed. All four steps pass locally; **open:** first green run on GitHub.
 - [ ] **CI-02** Ruleset on `master` (D19): PR required, the `checks` jobs must pass, no bypass,
   no required approvals. Turn on after `update/rework` is merged through a PR with green checks.
 - [~] **CI-03** `build.yml`: Flutter (pinned, D18) + Java 17 + Rust with Android targets
@@ -405,10 +407,27 @@ corrupted / truncated files, interrupted save), `document_file_test` (strokes an
 save → load), `undo_redo_test` (page add/delete, strokes and deletes on unloaded pages, two
 documents, history cap).
 
-- [ ] **T-01** Random operation sequences with a fixed seed: strokes, erasing, page add / delete /
+- [x] **T-01** Random operation sequences with a fixed seed: strokes, erasing, page add / delete /
   move, page navigation (lazy loading and unloading), undo/redo, save, compaction. After every
   save: reload from disk and compare with the in-memory document. The seed is printed on failure
   so a run can be reproduced.
+  Done 2026-11-28: `test/random_operations_test.dart`. A reference model (page order + strokes per
+  page, snapshot undo with the same history cap) runs alongside; after every operation the
+  notifier's page list and loaded pages are compared with it, after every save and every
+  close/reopen (which compacts) the file is reopened and every page compared. Operations: add
+  stroke, erase, move stroke (selection move), add/delete page, go to page (with and without
+  waiting for loading), undo, redo, save, close + reopen. Page *move* is left out: the app has no
+  such operation yet. CI runs seeds 1–3 × 150 operations; `BN_SEED`, `BN_SEEDS=<n>`, `BN_OPS`
+  for longer runs (40 × 300 passes locally in ~30 s).
+  - **Bug found and fixed (data loss):** a page that left the loaded window had its save queued;
+    if it came back into the window before that save ran, `DocumentStore.loadPages` read the older
+    version from the file, and the next save wrote that version back: the newest strokes on that
+    page were gone (scroll away from a page right after drawing and back). `loadPages` now waits
+    for queued saves. Without the fix 35 of 40 seeds fail. Regression test:
+    `test/document_store_test.dart`.
+  - **Open (behaviour, not data loss):** undoing an erase appends the stroke at the end of the
+    page's stroke list, so it is drawn on top of strokes it was under before. The test compares
+    strokes without order for that reason. Decide whether undo should restore the position.
 - [ ] **T-02** The renderer doesn't change document data: points stored after pen-up through the
   mesh path equal the input points (automates the check in R9-04).
 - [ ] **T-03** Smoke widget test: the app starts and the file manager lists the files of a temp
