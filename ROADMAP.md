@@ -384,17 +384,35 @@ manual).
   `--no-fatal-infos`: warnings and errors fail the job, infos don't (the deprecations left on
   purpose in P2-01 are infos). The 8 remaining warnings and the leftover `Color.value` uses were
   fixed. First green run on GitHub 2026-11-28 (commit `cf1d3ea`, push and PR #1).
-- [ ] **CI-02** Ruleset on `master` (D19): PR required, the `checks` jobs must pass, no bypass,
+- [x] **CI-02** Ruleset on `master` (D19): PR required, the `checks` jobs must pass, no bypass,
   no required approvals. Turn on after `update/rework` is merged through a PR with green checks.
-- [~] **CI-03** `build.yml`: Flutter (pinned, D18) + Java 17 + Rust with Android targets
+  Done 2026-11-28 (set up by the project owner): required checks `flutter`, `rust`, `codegen`;
+  deletions and force pushes blocked. Work happens on branches, merged through PRs.
+- [x] **CI-03** `build.yml`: Flutter (pinned, D18) + Java 17 + Rust with Android targets
   (cargokit compiles `rust/` inside the Gradle build) → `flutter build apk --release` → APK as
   workflow artifact. Debug-signed until CI-04. Workflow artifacts expire after 90 days.
-- [ ] **CI-04** Release signing in CI (with P6-04): keystore (base64) and passwords as repo
+  Done 2026-11-28: first APK built on `master` after merging `update/rework` through a PR
+  (download: Actions → build → run → Artifacts). A Releases page entry comes with CI-05.
+- [~] **CI-04** Release signing in CI (with P6-04): keystore (base64) and passwords as repo
   secrets, the workflow writes `android/key.properties`; `build.gradle.kts` falls back to debug
   signing when the file is missing, so local builds keep working. Switching from debug to release
   signing needs one uninstall on each device (different key).
-- [ ] **CI-05** GitHub Release on `v*` tags with the build outputs attached; fail if the tag doesn't
+  Built 2026-11-28, pulled forward because the project owner wants new APKs to install as updates:
+  CI's debug key is generated fresh on every runner, so CI APKs could never update each other.
+  Secrets `ANDROID_KEYSTORE_BASE64`, `ANDROID_STORE_PASSWORD`, `ANDROID_KEY_ALIAS`,
+  `ANDROID_KEY_PASSWORD`; tag builds fail without them, other builds warn and use the debug key.
+  The tag check also requires the build number (`+N`, the versionCode) to be higher than in the
+  previous `v*` tag. **Missing:** the project owner creates the keystore and adds the secrets
+  (keep a backup of the keystore and passwords: without them no further updates are possible).
+- [x] **CI-05** GitHub Release on `v*` tags with the build outputs attached; fail if the tag doesn't
   match `version:` in `pubspec.yaml`.
+  Done 2026-11-28 (`build.yml`): on a `v*` tag the `android` job first checks that the tag is
+  `v` + the pubspec version without the build number (`v0.1.0` for `0.1.0+2`), then builds; the
+  `release` job (only on tags, `contents: write`) creates the GitHub Release with
+  `betternotes-<tag>.apk` and generated notes (PRs since the last release). Tags with a `-`
+  (`v0.2.0-beta1`) become pre-releases. To release: raise `version:` in `pubspec.yaml` through a
+  PR, then tag the merge commit on `master`: `git tag v0.1.0 && git push origin v0.1.0`.
+  Signed with the release key (CI-04).
 - [ ] **CI-06** Linux build (`flutter build linux --release`, GTK/ninja/clang packages, Rust) as
   `.tar.gz`. Open decision: AppImage / Flatpak later.
 - [ ] **CI-07** Windows build (`flutter build windows`, zip of the release folder). Installer
@@ -871,6 +889,6 @@ thread; R7-05 passes with **~8k-vertex chunks**.
   - Check file import and the notes folder (`homeDirectory`) for the same problem.
   - Until then: when export fails for lack of permission, explain it and offer to open the
     "All files access" settings page instead of showing the raw error.
-- [ ] **P6-04** Android release signing (release builds currently use debug keys).
+- [~] **P6-04** Android release signing: built with CI-04 (`android/key.properties`, see there).
 - [-] **P6-05** CI (GitHub Actions): moved to the CI section (CI-01..CI-08).
 - [ ] **P6-06** README: project status (early), tested platforms, build instructions incl. Rust.
