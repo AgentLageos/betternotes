@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' show min;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -68,24 +69,36 @@ class DocumentNotifier extends Notifier<DocumentModel> {
     }
 
     addStrokes = [for (final s in addStrokes) s.frozen()];     //the command and the page share these
-    final removeStrokes = page.strokes.where((s) => removeStrokeIDs.contains(s.strokeID)).toList();
+    final removeStrokes = <Stroke>[];
+    final removeStrokeIndexes = <int>[];
+    for (var i = 0; i < page.strokes.length; i++) {
+      if (!removeStrokeIDs.contains(page.strokes[i].strokeID)) continue;
+      removeStrokes.add(page.strokes[i]);
+      removeStrokeIndexes.add(i);
+    }
     final removeImageIDs = removeImages.map((s) => s.imageID).toList();
+    final removeImageIndexes = [for (final img in removeImages) page.images.indexWhere((i) => i.imageID == img.imageID)];
 
-    _addCommands([ModifyElementsCommand(addedStrokes: addStrokes, addedImages: addImages, removedStrokes: removeStrokes, removedImages: removeImages, pageID: pageID)]);
+    _addCommands([ModifyElementsCommand(addedStrokes: addStrokes, addedImages: addImages, removedStrokes: removeStrokes, removedImages: removeImages,
+        removedStrokeIndexes: removeStrokeIndexes, removedImageIndexes: removeImageIndexes, pageID: pageID)]);
     await modifyElementsExecute(pageID, addStrokes, addImages, removeStrokeIDs, removeImageIDs);
   }
 
   /// Applies a stroke/image change to page [pageID] without recording it (used by undo/redo).
   ///
+  /// Added elements go to the end of the page's lists (drawn on top), or, with
+  /// [addStrokeIndexes] / [addImageIndexes] (undo of a removal), back to those positions.
+  ///
   /// The change is idempotent: elements are removed by ID, and added elements replace elements
   /// with the same ID. That allows applying it to the file and, if the page got loaded meanwhile,
   /// to the loaded window as well.
-  Future<void> modifyElementsExecute(int pageID, List<Stroke> addStrokes, List<ImageModel> addImages, List<int> removeStrokeIDs, List<int> removeImageIDs) async {
+  Future<void> modifyElementsExecute(int pageID, List<Stroke> addStrokes, List<ImageModel> addImages, List<int> removeStrokeIDs, List<int> removeImageIDs,
+      {List<int>? addStrokeIndexes, List<int>? addImageIndexes}) async {
     final addedStrokeIDs = {for (final s in addStrokes) s.strokeID};
     final addedImageIDs = {for (final i in addImages) i.imageID};
     PageModel apply(PageModel page) => page.copyWith(
-      images: [...page.images.where((img) => !removeImageIDs.contains(img.imageID) && !addedImageIDs.contains(img.imageID)), ...addImages],
-      strokes: [...page.strokes.where((stroke) => !removeStrokeIDs.contains(stroke.strokeID) && !addedStrokeIDs.contains(stroke.strokeID)), ...addStrokes],
+      images: _insertAt(page.images.where((img) => !removeImageIDs.contains(img.imageID) && !addedImageIDs.contains(img.imageID)).toList(), addImages, addImageIndexes),
+      strokes: _insertAt(page.strokes.where((stroke) => !removeStrokeIDs.contains(stroke.strokeID) && !addedStrokeIDs.contains(stroke.strokeID)).toList(), addStrokes, addStrokeIndexes),
     );
 
     if (state.loadedPage(pageID) == null) {
@@ -105,6 +118,19 @@ class DocumentNotifier extends Notifier<DocumentModel> {
       _replacePage(apply(loaded));
       await _renderer.updateStrokes(_key(pageID), state.loadedPage(pageID)!, addStrokes, removeStrokeIDs);
     }
+  }
+
+  /// [list] with [items] appended, or inserted at [indexes] (same order as [items]; positions in
+  /// the resulting list). Inserting in ascending order of position restores a list from which
+  /// the items were removed at those positions.
+  static List<T> _insertAt<T>(List<T> list, List<T> items, List<int>? indexes) {
+    if (indexes == null || indexes.length != items.length) return [...list, ...items];
+    final order = [for (var i = 0; i < items.length; i++) i]..sort((a, b) => indexes[a].compareTo(indexes[b]));
+    final result = [...list];
+    for (final i in order) {
+      result.insert(indexes[i] < 0 ? result.length : min(indexes[i], result.length), items[i]);
+    }
+    return result;
   }
 
   /// Current version of page [pageID]: the loaded one, or the one stored in the file.
@@ -360,7 +386,8 @@ class DocumentNotifier extends Notifier<DocumentModel> {
 
     if (command is ModifyElementsCommand) {
       await modifyElementsExecute(command.pageID, command.removedStrokes, command.removedImages,
-          [for (final s in command.addedStrokes) s.strokeID], [for (final i in command.addedImages) i.imageID]);
+          [for (final s in command.addedStrokes) s.strokeID], [for (final i in command.addedImages) i.imageID],
+          addStrokeIndexes: command.removedStrokeIndexes, addImageIndexes: command.removedImageIndexes);
     } else if (command is ModifyPagesCommand) {
       await modifyPagesExecute(command.removePages, command.removePageIndexes,
           [for (final p in command.addPages) p.pageID]);

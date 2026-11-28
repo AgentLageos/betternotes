@@ -23,7 +23,7 @@ import 'package:path/path.dart' as p;
 /// Reproduce a failure with the printed seed: `BN_SEED=<seed> flutter test test/random_operations_test.dart`.
 /// `BN_OPS` changes the number of operations per run, `BN_SEEDS=<n>` runs the seeds 1..n.
 
-/// Page order and strokes (by ID) of a document.
+/// Page order and strokes (by ID, in drawing order: map insertion order) of a document.
 class _Snapshot {
   _Snapshot(this.pageList, this.strokes);
 
@@ -165,7 +165,9 @@ Future<void> _run(ProviderContainer container, String path, Random random, int o
       final moved = original.copyWith(points: [for (final pt in original.points) pt.copyWith(pos: pt.pos + Offset(dx, 1))]);
       log.add('$op: move stroke ${original.strokeID} on page $pageID by $dx');
       await notifier().modifyElements(pageID, [moved], [], [original.strokeID], []);
-      reference.apply((s) => s.strokes[pageID]![moved.strokeID] = moved);
+      reference.apply((s) => s.strokes[pageID]!
+        ..remove(moved.strokeID) // a moved stroke goes on top
+        ..[moved.strokeID] = moved);
     } else if (roll < 51) {
       final index = random.nextInt(r.pageList.length + 1);
       log.add('$op: add page at $index');
@@ -261,11 +263,9 @@ Future<void> _expectFile(String path, _Snapshot expected, String when, {bool onl
   }
 }
 
-/// Same strokes (IDs, style, points). Order is not compared: undoing an erase appends the stroke
-/// again instead of restoring its old position.
+/// Same strokes in the same order (drawing order), same style and points.
 void _expectStrokes(List<Stroke> actual, Map<int, Stroke> expected, String what) {
-  expect({for (final s in actual) s.strokeID}, expected.keys.toSet(), reason: 'stroke IDs of $what');
-  expect(actual.length, expected.length, reason: 'duplicate strokes on $what');
+  expect([for (final s in actual) s.strokeID], expected.keys.toList(), reason: 'stroke IDs (in order) of $what');
   for (final s in actual) {
     final e = expected[s.strokeID]!;
     expect(s.color.toARGB32(), e.color.toARGB32(), reason: 'colour of stroke ${s.strokeID} on $what');

@@ -105,12 +105,14 @@ fn wire__crate__api__mesh__mesh_add_strokes_impl(
             let api_doc = <i64>::sse_decode(&mut deserializer);
             let api_page = <i64>::sse_decode(&mut deserializer);
             let api_strokes = <Vec<crate::api::mesh::MeshStroke>>::sse_decode(&mut deserializer);
+            let api_positions = <Vec<u32>>::sse_decode(&mut deserializer);
             deserializer.end();
             transform_result_sse::<_, ()>((move || {
                 let output_ok = Ok::<_, ()>(crate::api::mesh::mesh_add_strokes(
                     api_doc,
                     api_page,
                     api_strokes,
+                    api_positions,
                 ))?;
                 std::result::Result::Ok(output_ok)
             })())
@@ -543,6 +545,18 @@ impl SseDecode for Vec<u16> {
     }
 }
 
+impl SseDecode for Vec<u32> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<u32>::sse_decode(deserializer));
+        }
+        return ans_;
+    }
+}
+
 impl SseDecode for Vec<u8> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -825,6 +839,16 @@ impl SseEncode for Vec<u16> {
         <i32>::sse_encode(self.len() as _, serializer);
         for item in self {
             <u16>::sse_encode(item, serializer);
+        }
+    }
+}
+
+impl SseEncode for Vec<u32> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <u32>::sse_encode(item, serializer);
         }
     }
 }

@@ -224,6 +224,38 @@ void main() {
     });
   });
 
+  testWidgets('undoing an erase or a move puts strokes back at their old position', (tester) async {
+    await tester.runAsync(() async {
+      final docID = await open();
+      final notifier = notifierOf();
+      Stroke dot(double x) => Stroke(color: Colors.black, width: 1, points: [PointModel(pos: Offset(x, 1), width: 1)]);
+      final strokes = [for (var i = 0; i < 5; i++) dot(i.toDouble())];
+      await notifier.modifyElements(pages[0].pageID, strokes, [], [], []);
+      List<int> order() => [for (final s in doc().pages.first.strokes) s.strokeID];
+      List<int> idsOf(List<int> indexes) => [for (final i in indexes) strokes[i].strokeID];
+
+      // Erase the 2nd and 4th stroke (one eraser stroke), undo, redo, undo.
+      await notifier.modifyElements(pages[0].pageID, [], [], idsOf([1, 3]), []);
+      expect(order(), idsOf([0, 2, 4]));
+      await notifier.undo();
+      expect(order(), idsOf([0, 1, 2, 3, 4]));
+      await notifier.redo();
+      expect(order(), idsOf([0, 2, 4]));
+      await notifier.undo();
+      expect(order(), idsOf([0, 1, 2, 3, 4]));
+
+      // A moved stroke goes on top; undo puts it back under the others.
+      final original = doc().pages.first.strokes[1];
+      final moved = original.copyWith(points: [for (final p in original.points) p.copyWith(pos: p.pos + const Offset(5, 0))]);
+      await notifier.modifyElements(pages[0].pageID, [moved], [], [original.strokeID], []);
+      expect(order(), idsOf([0, 2, 3, 4, 1]));
+      await notifier.undo();
+      expect(order(), idsOf([0, 1, 2, 3, 4]));
+      expect(doc().pages.first.strokes[1].points.first.pos, original.points.first.pos);
+      await settle(docID);
+    });
+  });
+
   testWidgets('history is capped and undone commands are dropped by a new one', (tester) async {
     await tester.runAsync(() async {
       final docID = await open();

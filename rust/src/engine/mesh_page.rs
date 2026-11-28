@@ -111,13 +111,26 @@ impl MeshPages {
         self.pages.lock().unwrap().retain(|(d, _), _| *d != doc);
     }
 
-    /// Adds strokes (a stroke with an existing ID replaces it in place). Returns the new version.
-    pub fn add_strokes(&self, key: PageKey, strokes: Vec<StrokeInput>) -> u64 {
+    /// Adds strokes and returns the new version.
+    ///
+    /// Without `positions`, a stroke with an existing ID replaces it in place and new strokes go to
+    /// the end (drawn on top). With `positions` (one per stroke: its index in the page's stroke
+    /// list after the change, strokes sorted by it), each stroke is inserted there (an existing
+    /// stroke with the same ID is removed first). Undo uses this to put strokes back where they were.
+    pub fn add_strokes(&self, key: PageKey, strokes: Vec<StrokeInput>, positions: &[u32]) -> u64 {
         let Some(page) = self.page(key) else { return 0 };
         let mut page = page.lock().unwrap();
-        for input in strokes {
-            if let Some(e) = page.ink.iter_mut().find(|e| e.input.id == input.id) {
-                *e = StrokeEntry { input, mesh: None };
+        let positioned = positions.len() == strokes.len();
+        for (i, input) in strokes.into_iter().enumerate() {
+            let existing = page.ink.iter().position(|e| e.input.id == input.id);
+            if positioned {
+                if let Some(at) = existing {
+                    page.ink.remove(at);
+                }
+                let at = (positions[i] as usize).min(page.ink.len());
+                page.ink.insert(at, StrokeEntry { input, mesh: None });
+            } else if let Some(at) = existing {
+                page.ink[at] = StrokeEntry { input, mesh: None };
             } else {
                 page.ink.push(StrokeEntry { input, mesh: None });
             }
@@ -284,6 +297,22 @@ mod tests {
     }
 
     #[test]
+    fn strokes_added_at_positions_keep_the_page_order() {
+        // Undo of an erase: strokes 2 and 4 come back between the others, not on top.
+        let pages = MeshPages::default();
+        let key = (1, 5);
+        let colors = [0, 0xff000000, 0xffff0000, 0xff00ff00, 0xff0000ff, 0xffffff00];
+        pages.open_page(key, vec![], vec![line(1, colors[1], 0.0), line(3, colors[3], 2.0), line(5, colors[5], 4.0)]);
+        pages.add_strokes(key, vec![line(2, colors[2], 1.0), line(4, colors[4], 3.0)], &[1, 3]);
+        let m = pages.fetch(key).unwrap();
+        assert_eq!(m.ink.iter().map(|c| c.color).collect::<Vec<_>>(), colors[1..].to_vec());
+
+        // Without positions new strokes go on top.
+        pages.add_strokes(key, vec![line(6, colors[1], 5.0)], &[]);
+        assert_eq!(pages.fetch(key).unwrap().ink.last().unwrap().color, colors[1]);
+    }
+
+    #[test]
     fn same_points_give_the_same_triangles_as_a_single_stroke_mesh() {
         // Pen-up: the page draws the committed stroke exactly like the active stroke before.
         let s = StrokeInput {
@@ -337,7 +366,7 @@ mod tests {
         let pages = MeshPages::default();
         let key = (2, 1);
         pages.open_page(key, vec![], vec![line(1, 0xff000000, 0.0)]);
-        let v1 = pages.add_strokes(key, vec![line(1, 0xff0000ff, 0.0)]);
+        let v1 = pages.add_strokes(key, vec![line(1, 0xff0000ff, 0.0)], &[]);
         let m = pages.fetch(key).unwrap();
         assert_eq!(m.version, v1);
         assert_eq!(m.ink.len(), 1);
