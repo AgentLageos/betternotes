@@ -413,14 +413,15 @@ manual).
   (`v0.2.0-beta1`) become pre-releases. To release: raise `version:` in `pubspec.yaml` through a
   PR, then tag the merge commit on `master`: `git tag v0.1.0 && git push origin v0.1.0`.
   Signed with the release key (CI-04).
-- [~] **CI-06** Linux build (`flutter build linux --release`, GTK/ninja/clang packages, Rust) as
+- [x] **CI-06** Linux build (`flutter build linux --release`, GTK/ninja/clang packages, Rust) as
   `.tar.gz`. Open decision: AppImage / Flatpak later.
   Built 2026-11-28 (`linux` job in `build.yml`): Ubuntu 24.04 runner (the archive needs glibc
   2.39+), cargokit builds `rust/` in the CMake build; `betternotes-<ref>-linux-x64.tar.gz` with a
   `betternotes/` folder (run `betternotes/betternotes`). Releases attach it next to the APK (the
   release job now collects all `betternotes-<ref>-<sha>-*` artifacts). `build.yml` also runs on PRs
-  that change it, so workflow changes are built before the merge. **Missing:** first green run and
-  a start of the CI archive on Linux.
+  that change it, so workflow changes are built before the merge. Done 2026-11-29: green in PR #3
+  and on `master`; the CI archive starts on Linux (checked by the project owner). Its slowness in
+  large windows is R9-08, not the build.
   Decided with the project owner 2026-11-28: Linux and Windows now; macOS and iOS (CI-08) once the
   app is more finished. Test device for iOS later: iPad 6th gen, iPadOS 17 (its last version; Flutter
   3.47 needs iOS 15, `ios/` still says 12.0 and needs raising). Without a Mac: unsigned `.ipa` from
@@ -702,6 +703,34 @@ thread; R7-05 passes with **~8k-vertex chunks**.
   and writing back the transform on every move, level changes refetching all loaded pages.
   First step: a measurement build that logs dropped frames (duration), page loads and level
   changes with timestamps while the project owner zooms and scrolls; decide the fix from that.
+- [ ] **R9-08** **(high)** Linux: the editor is slow in large windows (project owner, 2026-11-28:
+  "everything in the editor", drawing most; mouse input). **Measured, not caused by BetterNotes:**
+  temporary measurement build (input events, widget builds, paint time, frame timings; removed
+  again, project owner) on the RTX 2080 Super, 4K monitor at 120 Hz, KDE Wayland, scaling 1.5: per input
+  event ~15 µs, per frame build ~1–2 ms + raster ~2–4 ms with **both** renderers, yet only 20–45
+  frames per second reach the screen. A minimal Flutter app that only animates a dot shows the same
+  (0.4 ms work per frame): logical window 640×360 → 1600×900: 60 fps, 1920×1080: 30 fps,
+  2300×1300 and maximized: 20 fps. Steps of 60/30/20 = presenting a frame takes longer than one or
+  two refresh intervals once the window gets large. GTK3 can't do fractional scaling: Flutter sees
+  device pixel ratio 2.0 at scaling 1.5 (a maximized window is 5120×2692 physical px, KWin scales it
+  down). Same 20 fps with `GDK_BACKEND=x11` (scale 1, 3840×2049), `GDK_GL=gles` and
+  `__GL_SYNC_TO_VBLANK=0`. So the limit is in Flutter's Linux embedder (GTK compositor path), not in
+  the app. Flutter's `fl_compositor_opengl.cc` treats NVIDIA as "blit unsupported" (flutter#152099,
+  #189476, Aug 2026) and has a CPU readback path (`glReadPixels` + `gdk_cairo_draw_from_gl`) for
+  non-shareable contexts; which path runs here is not confirmed (no `perf` installed; `gdb`
+  samples were inconclusive). The R9-03 cost (paint grows with stroke length, ~0.8 ms at 1000
+  points) is real but minor here.
+  On Wayland 3.47.6 hands frames over via EGLImage (`shareable`), then GTK3 draws them with
+  `gdk_cairo_draw_from_gl`; the CPU readback is only used on X11.
+  **Flutter 3.50 (stable 3.50.1)** adds a Wayland subsurface renderer that bypasses GTK
+  (flutter#191389, used automatically on Wayland; checked: it creates a `wl_subsurface`). Same test
+  app built with 3.50.1, 4K monitor: maximized 20 → 30–33 fps, 1920×1080 logical 30 → 35–39 fps.
+  Better, not solved. Both versions stay at 60 fps even in a small window on the 120 Hz monitor,
+  while a native GL app (`es2gears_wayland -fullscreen`) runs at 120 fps: Flutter on Linux has a
+  60 fps cap here too.
+  Decided 2026-11-29 (project owner): update to Flutter 3.50.1 (FU-01). Workaround until then and
+  after: a smaller (not maximized) window, or display scaling 2.0 instead of 1.5. Still open:
+  report the 60 fps cap and the large-window slowdown to Flutter (test app as reproduction).
 - [ ] **R9-05** Motion prediction (own, about one frame ahead) with a setting to turn it off.
   In-app pen-event-to-frame timing as regression check against the Dart renderer.
 - [~] **R9-06** Undo/redo. **Done:** undo/redo goes through the change API (add / remove strokes,
@@ -876,6 +905,38 @@ thread; R7-05 passes with **~8k-vertex chunks**.
   - Seen with the Dart renderer: after selection commits, a word was drawn as large blobs cut at
     tile borders (the Rust renderer draws the same data correctly). Looks like a bug in the old
     tile code; not investigated (R5-03 removes it).
+
+---
+
+## Flutter update
+
+- [~] **FU-01** Update Flutter 3.47.6 → 3.50.1 (for R9-08; planned and decided with the project
+  owner 2026-11-29). The local SDK (`~/files/flutter`, git checkout) is switched to the tag
+  (no other projects use it; back: `git checkout 3.47.6`). 3.50.1 aborts Android builds with AGP
+  < 9.1.1 and Kotlin < 2.4.10 (`DependencyVersionChecker.kt`): AGP 9.0.1 → 9.3.1, Kotlin
+  2.3.20 → 2.4.20; Gradle 9.5.0 and Java 17 stay. Dart packages were current except `pdfx`. Dart
+  3.10 → 3.14: regenerate the `flutter_rust_bridge` output (formatting may change, CI `codegen`).
+  `FLUTTER_VERSION` in both workflows (D18). Check: analyze, all tests, `cargo test`, Linux and
+  APK builds, frame rates on Linux, the tablet with both renderers.
+  Done locally 2026-11-29: SDK on `stable` = 3.50.1 (Dart 3.14.0); AGP 9.3.1, Kotlin 2.4.20,
+  `pdfx` 2.11.1; analyzer: no errors or warnings, infos 49 → 112 (all deprecations, see FU-02);
+  41 Flutter tests and 29 Rust tests pass; `flutter_rust_bridge` output unchanged; Linux and APK
+  release builds work. **Fix needed:** AGP 9.3 reports the compile SDK as `android-37.0`; the
+  vendored cargokit (`rust_builder/cargokit/gradle/plugin.gradle`) parsed `37.0` as an int and the
+  APK build failed; it now takes the major level. **CI needs Java 25** (was 17): AGP 9.3's lint
+  calls `List.removeLast()` (Java 21+) and crashed in `image_picker_android:lintVitalAnalyzeRelease`;
+  locally Gradle runs on Android Studio's JBR 25, CI now uses Temurin 25. Flutter warns that
+  applying the Kotlin Gradle plugin will break in a future version (migrate to built-in Kotlin,
+  FU-03). **Missing:** green CI, frame rates of BetterNotes
+  on Linux, check on the tablet.
+- [ ] **FU-02** Material/Cupertino out of the Flutter core (deprecated since 3.47, warned from
+  3.50): `package:flutter/material.dart` → `package:material_ui/material_ui.dart` (57 imports),
+  `cupertino.dart` → `cupertino_ui`, `GlobalMaterialLocalizations` / `GlobalCupertinoLocalizations`
+  from those packages. Mechanical but touches most files; its own PR. Only infos until Flutter
+  removes the old imports.
+- [ ] **FU-03** Migrate the Android app to Flutter's built-in Kotlin (3.50 warns that applying the
+  Kotlin Gradle plugin in `android/app/build.gradle.kts` will cause build failures in future
+  versions; https://docs.flutter.dev/release/breaking-changes/migrate-to-built-in-kotlin/for-app-developers).
 
 ---
 
