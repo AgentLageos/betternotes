@@ -7,6 +7,9 @@ on:
     branches: [master]
     tags: ["v*"]
   workflow_dispatch:
+  # Changes to this workflow are built in their PR before they reach master.
+  pull_request:
+    paths: [".github/workflows/build.yml"]
 
 concurrency:
   group: build-${{ github.ref }}
@@ -26,6 +29,8 @@ jobs:
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0   # tags and history for the version checks
+      # Output file name: the ref with "/" replaced (PR refs are "<n>/merge").
+      - run: echo "OUT=betternotes-${GITHUB_REF_NAME//\//-}" >> "$GITHUB_ENV"
       # A v* tag must name the pubspec version without the build number: v0.1.0 for 0.1.0+2 (CI-05).
       # The build number is the Android versionCode; it must be higher than in the previous release,
       # or Android refuses the APK as an update.
@@ -95,31 +100,68 @@ jobs:
             echo "keyPassword=${KEY_PASSWORD}"
           } > android/key.properties
       - run: flutter build apk --release
+      - run: mv build/app/outputs/flutter-apk/app-release.apk "${OUT}.apk"
       - uses: actions/upload-artifact@v4
         with:
-          name: betternotes-${{ github.ref_name }}-${{ github.sha }}-apk
-          path: build/app/outputs/flutter-apk/app-release.apk
+          name: ${{ env.OUT }}-${{ github.sha }}-android
+          path: ${{ env.OUT }}.apk
           if-no-files-found: error
 
-  # GitHub Release for v* tags with the APK attached (ROADMAP CI-05). Tags with a "-" (v0.2.0-beta1)
-  # become pre-releases. The release notes list the PRs since the previous release.
+  # Linux x64 bundle as .tar.gz (ROADMAP CI-06). Built on Ubuntu 24.04, so it needs glibc 2.39 or
+  # newer on the target system. cargokit compiles rust/ inside the CMake build.
+  linux:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      # Output file name: the ref with "/" replaced (PR refs are "<n>/merge").
+      - run: echo "OUT=betternotes-${GITHUB_REF_NAME//\//-}" >> "$GITHUB_ENV"
+      - name: Build packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libstdc++-12-dev
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust
+      - run: flutter pub get
+      - run: flutter build linux --release
+      # The bundle folder becomes betternotes/ in the archive: unpack and run betternotes/betternotes.
+      - name: Archive
+        run: |
+          cp -r build/linux/x64/release/bundle betternotes
+          tar -czf "${OUT}-linux-x64.tar.gz" betternotes
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.OUT }}-${{ github.sha }}-linux
+          path: ${{ env.OUT }}-linux-x64.tar.gz
+          if-no-files-found: error
+
+  # GitHub Release for v* tags with all build outputs attached (ROADMAP CI-05). Tags with a "-"
+  # (v0.2.0-beta1) become pre-releases. The release notes list the PRs since the previous release.
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: android
+    needs: [android, linux]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: betternotes-${{ github.ref_name }}-${{ github.sha }}-apk
+          pattern: betternotes-${{ github.ref_name }}-${{ github.sha }}-*
+          merge-multiple: true
+          path: dist
       - name: Create release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          mv app-release.apk "betternotes-${GITHUB_REF_NAME}.apk"
+          ls -l dist
           prerelease=""
           case "${GITHUB_REF_NAME}" in *-*) prerelease="--prerelease" ;; esac
-          gh release create "${GITHUB_REF_NAME}" "betternotes-${GITHUB_REF_NAME}.apk" \
+          gh release create "${GITHUB_REF_NAME}" dist/* \
             --repo "${GITHUB_REPOSITORY}" --title "BetterNotes ${GITHUB_REF_NAME}" \
             --generate-notes --verify-tag ${prerelease}
