@@ -99,6 +99,7 @@ class DrawerWidgetState extends ConsumerState<DrawerWidget> {
           tiles: tiles,
           meshes: meshes,
           meshRenderer: meshRenderer,
+          docID: docID,
           activeStrokes: activeStrokes,
           erasedStrokes: erasedStrokes,
           page: page,
@@ -119,6 +120,8 @@ class ActivePainter extends CustomPainter {
   final PageMeshes? meshes;
   /// Draws active strokes as meshes (same geometry as [meshes]) when set.
   final MeshPageRenderer? meshRenderer;
+  /// Document of the page (the mesh renderer's detail level is per document).
+  final int docID;
   final List<Stroke> erasedStrokes;
   final List<Stroke> activeStrokes;
   final PageModel page;
@@ -127,7 +130,7 @@ class ActivePainter extends CustomPainter {
   final bool debugMode;
   final List<Stroke> laserStrokes;
 
-  ActivePainter({required this.tiles, this.meshes, this.meshRenderer, //required this.erasedStrokes,
+  ActivePainter({required this.tiles, this.meshes, this.meshRenderer, required this.docID, //required this.erasedStrokes,
     required this.activeStrokes, required this.page, required this.images, required this.debugMode, required this.erasedStrokes, required this.laserStrokes, required this.backgroundImage //required this.erasedStrokeIDs
   }) : super(repaint: meshes);
 
@@ -270,7 +273,7 @@ class ActivePainter extends CustomPainter {
     final meshRenderer = this.meshRenderer;
     if (meshRenderer != null) {
       for (final stroke in strokes) {
-        meshRenderer.paintStroke(canvas, stroke);
+        meshRenderer.paintStroke(canvas, stroke, docID);
       }
     } else {
       drawStrokes(canvas, strokes, 1, 0);

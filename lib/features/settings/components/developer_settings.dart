@@ -53,6 +53,15 @@ class _DeveloperSettingsState extends ConsumerState<DeveloperSettings> {
           },
         ),
 
+        SwitchListTile(
+          title: Text(language.coarse_overview),
+          subtitle: Text(language.coarse_overview_hint),
+          value: settings.coarseOverview,
+          onChanged: (value) async {
+            await ref.read(settingsProvider.notifier).setCoarseOverview(value);
+          },
+        ),
+
 
 
         const SizedBox(height: 20),

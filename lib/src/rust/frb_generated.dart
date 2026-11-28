@@ -67,7 +67,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => -2006293083;
+  int get rustContentHash => 762328989;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -98,13 +98,22 @@ abstract class RustLibApi extends BaseApi {
   Future<MeshPageData?> crateApiMeshMeshFetchPage({
     required PlatformInt64 doc,
     required PlatformInt64 page,
+    required int level,
   });
+
+  int crateApiMeshMeshLevelFor({required double pxPerMm, required int current});
 
   void crateApiMeshMeshOpenPage({
     required PlatformInt64 doc,
     required PlatformInt64 page,
     required List<MeshStroke> background,
     required List<MeshStroke> strokes,
+  });
+
+  Future<void> crateApiMeshMeshPrepareLevel({
+    required PlatformInt64 doc,
+    required PlatformInt64 page,
+    required int level,
   });
 
   BigInt crateApiMeshMeshRemoveStrokes({
@@ -121,13 +130,18 @@ abstract class RustLibApi extends BaseApi {
     required List<MeshStroke> strokes,
   });
 
+  void crateApiMeshMeshSetCoarseOverview({required bool enabled});
+
   BigInt crateApiMeshMeshSetHidden({
     required PlatformInt64 doc,
     required PlatformInt64 page,
     required Int64List ids,
   });
 
-  List<MeshChunk> crateApiMeshMeshStroke({required MeshStroke stroke});
+  List<MeshChunk> crateApiMeshMeshStroke({
+    required MeshStroke stroke,
+    required int level,
+  });
 
   String crateApiInfoRendererVersion();
 }
@@ -256,6 +270,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   Future<MeshPageData?> crateApiMeshMeshFetchPage({
     required PlatformInt64 doc,
     required PlatformInt64 page,
+    required int level,
   }) {
     return handler.executeNormal(
       NormalTask(
@@ -263,6 +278,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_i_64(doc, serializer);
           sse_encode_i_64(page, serializer);
+          sse_encode_u_32(level, serializer);
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
@@ -275,7 +291,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           decodeErrorData: null,
         ),
         constMeta: kCrateApiMeshMeshFetchPageConstMeta,
-        argValues: [doc, page],
+        argValues: [doc, page, level],
         apiImpl: this,
       ),
     );
@@ -283,7 +299,36 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
   TaskConstMeta get kCrateApiMeshMeshFetchPageConstMeta => const TaskConstMeta(
     debugName: "mesh_fetch_page",
-    argNames: ["doc", "page"],
+    argNames: ["doc", "page", "level"],
+  );
+
+  @override
+  int crateApiMeshMeshLevelFor({
+    required double pxPerMm,
+    required int current,
+  }) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_f_32(pxPerMm, serializer);
+          sse_encode_u_32(current, serializer);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 6)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_u_32,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiMeshMeshLevelForConstMeta,
+        argValues: [pxPerMm, current],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiMeshMeshLevelForConstMeta => const TaskConstMeta(
+    debugName: "mesh_level_for",
+    argNames: ["pxPerMm", "current"],
   );
 
   @override
@@ -301,7 +346,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           sse_encode_i_64(page, serializer);
           sse_encode_list_mesh_stroke(background, serializer);
           sse_encode_list_mesh_stroke(strokes, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 6)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 7)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_unit,
@@ -320,6 +365,43 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   );
 
   @override
+  Future<void> crateApiMeshMeshPrepareLevel({
+    required PlatformInt64 doc,
+    required PlatformInt64 page,
+    required int level,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_i_64(doc, serializer);
+          sse_encode_i_64(page, serializer);
+          sse_encode_u_32(level, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 8,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiMeshMeshPrepareLevelConstMeta,
+        argValues: [doc, page, level],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiMeshMeshPrepareLevelConstMeta =>
+      const TaskConstMeta(
+        debugName: "mesh_prepare_level",
+        argNames: ["doc", "page", "level"],
+      );
+
+  @override
   BigInt crateApiMeshMeshRemoveStrokes({
     required PlatformInt64 doc,
     required PlatformInt64 page,
@@ -332,7 +414,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           sse_encode_i_64(doc, serializer);
           sse_encode_i_64(page, serializer);
           sse_encode_list_prim_i_64_strict(ids, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 7)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 9)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_u_64,
@@ -357,7 +439,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       SyncTask(
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 8)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 10)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_unit,
@@ -386,7 +468,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           sse_encode_i_64(doc, serializer);
           sse_encode_i_64(page, serializer);
           sse_encode_list_mesh_stroke(strokes, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 9)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 11)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_u_64,
@@ -406,6 +488,32 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       );
 
   @override
+  void crateApiMeshMeshSetCoarseOverview({required bool enabled}) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_bool(enabled, serializer);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 12)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiMeshMeshSetCoarseOverviewConstMeta,
+        argValues: [enabled],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiMeshMeshSetCoarseOverviewConstMeta =>
+      const TaskConstMeta(
+        debugName: "mesh_set_coarse_overview",
+        argNames: ["enabled"],
+      );
+
+  @override
   BigInt crateApiMeshMeshSetHidden({
     required PlatformInt64 doc,
     required PlatformInt64 page,
@@ -418,7 +526,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           sse_encode_i_64(doc, serializer);
           sse_encode_i_64(page, serializer);
           sse_encode_list_prim_i_64_strict(ids, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 10)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 13)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_u_64,
@@ -437,27 +545,33 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   );
 
   @override
-  List<MeshChunk> crateApiMeshMeshStroke({required MeshStroke stroke}) {
+  List<MeshChunk> crateApiMeshMeshStroke({
+    required MeshStroke stroke,
+    required int level,
+  }) {
     return handler.executeSync(
       SyncTask(
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_box_autoadd_mesh_stroke(stroke, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 11)!;
+          sse_encode_u_32(level, serializer);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 14)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_list_mesh_chunk,
           decodeErrorData: null,
         ),
         constMeta: kCrateApiMeshMeshStrokeConstMeta,
-        argValues: [stroke],
+        argValues: [stroke, level],
         apiImpl: this,
       ),
     );
   }
 
-  TaskConstMeta get kCrateApiMeshMeshStrokeConstMeta =>
-      const TaskConstMeta(debugName: "mesh_stroke", argNames: ["stroke"]);
+  TaskConstMeta get kCrateApiMeshMeshStrokeConstMeta => const TaskConstMeta(
+    debugName: "mesh_stroke",
+    argNames: ["stroke", "level"],
+  );
 
   @override
   String crateApiInfoRendererVersion() {
@@ -465,7 +579,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       SyncTask(
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 12)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 15)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_String,
@@ -582,12 +696,16 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   MeshPageData dco_decode_mesh_page_data(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 3)
-      throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
+    if (arr.length != 7)
+      throw Exception('unexpected arr length: expect 7 but see ${arr.length}');
     return MeshPageData(
       version: dco_decode_u_64(arr[0]),
-      background: dco_decode_list_mesh_chunk(arr[1]),
-      ink: dco_decode_list_mesh_chunk(arr[2]),
+      level: dco_decode_u_32(arr[1]),
+      buildUs: dco_decode_u_64(arr[2]),
+      packUs: dco_decode_u_64(arr[3]),
+      built: dco_decode_u_32(arr[4]),
+      background: dco_decode_list_mesh_chunk(arr[5]),
+      ink: dco_decode_list_mesh_chunk(arr[6]),
     );
   }
 
@@ -763,10 +881,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   MeshPageData sse_decode_mesh_page_data(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var var_version = sse_decode_u_64(deserializer);
+    var var_level = sse_decode_u_32(deserializer);
+    var var_buildUs = sse_decode_u_64(deserializer);
+    var var_packUs = sse_decode_u_64(deserializer);
+    var var_built = sse_decode_u_32(deserializer);
     var var_background = sse_decode_list_mesh_chunk(deserializer);
     var var_ink = sse_decode_list_mesh_chunk(deserializer);
     return MeshPageData(
       version: var_version,
+      level: var_level,
+      buildUs: var_buildUs,
+      packUs: var_packUs,
+      built: var_built,
       background: var_background,
       ink: var_ink,
     );
@@ -975,6 +1101,10 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   void sse_encode_mesh_page_data(MeshPageData self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_u_64(self.version, serializer);
+    sse_encode_u_32(self.level, serializer);
+    sse_encode_u_64(self.buildUs, serializer);
+    sse_encode_u_64(self.packUs, serializer);
+    sse_encode_u_32(self.built, serializer);
     sse_encode_list_mesh_chunk(self.background, serializer);
     sse_encode_list_mesh_chunk(self.ink, serializer);
   }

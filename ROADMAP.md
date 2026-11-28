@@ -460,7 +460,7 @@ around Flutter's async timing.
   transform every frame (D15). Sharp at every zoom; no tiles, zoom levels or async frames for ink.
   Antialiasing on Android by Impeller's MSAA (plain meshes, no vertex colours, `srcOver`).
 - **Canvas inside Flutter**, no native surface. Zoom and scroll stay with `CustomInteractiveViewer`
-  (0.2–8); each page paints its meshes in its own widget.
+  (0.2–16 since R8-03; absolute scale, 1 = 1 logical px per mm); each page paints its meshes in its own widget.
 - **Geometry in Rust:** Catmull-Rom smoothing, round joins and caps, dotted strokes, packed into
   chunks (≤ 65k vertices, possibly smaller for cheap eraser updates). Line patterns use the same
   code in a background layer.
@@ -539,46 +539,146 @@ thread; R7-05 passes with **~8k-vertex chunks**.
   - `DrawerWidget`/`ActivePainter`: tile and erase-preview code paths that only the old renderers
     use; comments that still describe tiles.
   - Design doc and roadmap: mark what is history, describe the mesh renderer as it is now.
+    - [x] Roadmap: M2–M4 items updated to the current state (2026-11-28).
+    - Design doc still to do.
 
 ### M2: Rust geometry
 
 - [x] **R8-01** Stroke geometry in Rust (`rust/src/engine/mesh.rs`, tests, preview
   `cargo run --release --example mesh_preview -- out.png`). Smoothing only for freehand strokes:
   `Stroke.kind` (`StrokeKind.freehand` / `shape`, saved in the `.bnf`; shape and line tools and
-  line patterns set `shape`); it reaches Rust with the mesh API (R9-02). Dotted lines: the line
+  line patterns set `shape`); it reaches Rust with the mesh API (R9-02). Why: shapes have few
+  points that are corners; a smoothing curve through them would round the corners and bulge past
+  the edges. Circles and ellipses are created as freehand (≥ 30 points), so they are smoothed. Dotted lines: the line
   tool's dotted branch is empty today, so there is nothing to render yet.
   Original scope: Catmull-Rom smoothing (fine enough for max zoom), round
   joins and caps, per-point width, dotted strokes; must not rule out a later highlighter technique.
-- [ ] **R8-03** Detail levels by zoom (R7-02): per page and level, tolerance 0.4 device px at the
-  level's smallest zoom; coarse levels with point reduction and fewer joins; built lazily off the UI
-  thread (current zoom first); a missing level is covered by a finer one.
-- [ ] **R8-02** Chunk packing per page (~8k vertices, R7-05), "recent" chunk, re-send only affected
-  chunks; background layer for line patterns. Tests independent of Flutter.
+- [~] **R8-03** Detail levels by zoom (R7-02), built 2026-11-28; **waiting for the check on the
+  tablet**. Decided with the project owner:
+  - **Max zoom raised from 8 to 16** (`editor_screen.dart`; 12 first, project owner: "it just
+    needs a bit more zooming in"). The zoom limits are absolute (1 = 1 logical px per mm), not
+    relative to fit width: on the tablet (device pixel ratio 2.5) fit width is ~13.6 device px/mm
+    in landscape and ~8.4 in portrait, max zoom 16 = 40 px/mm.
+    The old single level (0.004 mm) was meant for 106 px/mm, ~5× finer than needed.
+  - **Levels by device px per mm** (zoom × device pixel ratio), five levels, each a factor 2;
+    tolerance = 0.4 px at the largest scale the level is used at (never above 0.4 px):
+    L0 20–40 px/mm 0.01 mm, L1 10–20 (fit width landscape) 0.02 mm, L2 5–10 (fit width
+    portrait) 0.04 mm, L3 2.5–5, L4 below. Table and `level_for` in `mesh_page.rs`.
+  - **Coarser overview levels L3/L4, developer setting** (**Settings → Advanced → Coarser
+    overview levels**, off by default; applies right away): up to 1 px error instead of 0.4 px
+    (L3 0.2 mm, L4 0.4 mm) and no round joins, about half the vertices there. Tried first as the
+    default (project owner: zoomed out "the performance still could be better"), but the slowness
+    was draw calls (see the measurement below), and the coarse shapes turn small loops into
+    polygons. The strip bend now handles reversals (turn ≈ π, no bisector), which round joins
+    used to cover. The setting lives in `MeshPages` (not global), Rust drops the overview meshes
+    when it changes and Dart refetches the open pages.
+  - Live and pending strokes are built at the document's current level (`meshStroke(level)`),
+    so pen-up stays invisible.
+  - Rust keeps every built level per stroke; a page shows its previous level until the new one
+    arrives (finer covers coarser; when zooming in a coarser one shows briefly). After a fetch
+    the next finer level is built ahead (`meshPrepareLevel`).
+  - The editor reports the level only when it changes (`_updateDetailLevel`), no widget rebuilds.
+  - **Hysteresis** (2026-11-28): a level stays while the zoom is within 10 % beyond its range
+    (`level_for_current`), so zooming around a boundary doesn't switch back and forth (the
+    measurement showed quick 1→0→1, 2→3→2 switches). A level switch still causes a small lag
+    while zooming (project owner: "not super noticeable but definitely there"): 3–6 ms per page on
+    the UI thread (copying the result, creating `Vertices`) between frames. Options discussed, not
+    built (project owner: leave it for now): switch only when the zoom pauses; keep built levels
+    in Dart and Rust so switching back is only swapping meshes.
+  - Vertices for one dense page (3000 strokes, `cargo run --release --example level_stats`):
+    old 587k; L0 433k, L1 288k, L2 230k, L3 172k, L4 145k (−51 % at fit width in landscape;
+    with the coarse overview setting L3 105k, L4 80k).
+  - Also fixed: a stroke replaced under the same ID while its mesh was being built could keep the
+    old mesh (built meshes are now matched by their input, not only by ID).
+  - Tests: `levels_follow_the_scale`, `each_level_matches_the_single_stroke_mesh_and_coarser_levels_are_smaller`,
+    `prepared_level_is_kept_and_changes_reset_all_levels`.
+  - Measurement build (`MeshPageRenderer.measure`, off now; set it to `true` to measure again;
+    lines `bn_measure:` in logcat): level switch,
+    fetch timings (Rust build / pack, apply on the UI thread) and frames over 8.3 ms. Result: the
+    slowness zoomed out was draw calls, not vertices (L4 had the fewest vertices and the slowest
+    frames); fixed in R8-02 (merged chunks).
+  - Device check (max zoom 12 build): switches not noticeable. Zooming far out could be faster;
+    the project owner's main complaint there is a different, older issue (R9-07). Max zoom 16:
+    "16 is good". Still to check: the coarser overview levels.
+- [~] **R8-02** Chunk packing per page. **Done:** chunks by colour, ≤ 8k vertices (R7-05),
+  background layer for line patterns, Rust tests. **Chunks merged across colours (2026-11-28):**
+  a stroke joins an earlier chunk of its colour if no stroke in the chunks after it overlaps it
+  (bounding boxes), so the picture stays the same as drawing in order (pixel test
+  `merged_chunks_draw_the_same_picture_as_strokes_in_order`, fails without the overlap check).
+  Found with a measurement build: pages with mixed colours had ~800 chunks (one per colour run),
+  i.e. ~2400 draw calls with 3 pages visible; the M1 benchmark had used one colour (5 chunks).
+  Tablet, perf test document: 755–841 → 182–226 chunks per page; with 3 pages visible (L4) frames
+  over budget 40/s → 6/s, raster p50 12.1 → 8.4 ms (max 32.7 → 13.5 ms); level switches no
+  longer cause slow frames. Packing costs 5–14 ms per page on the Rust worker. **Missing:** "recent" chunk for new strokes and
+  re-sending only affected chunks; today every change re-sends all chunks of the page.
+
+> **State check 2026-11-28** (code read against these items; R12-01 already covered much of M3 and
+> part of M4, so the items below say what is done and what is still missing). `[~]` = partly done.
+>
+> **How much the gaps matter (2026-11-28):** the project owner finds the renderer "working pretty
+> nicely" in normal use. Most open items are about scale and edge cases, not visible faults:
+> - Not visible in normal use: R9-03 (whole `PageWidget` rebuilt per pen move) and R8-02 (whole page
+>   re-sent per change) are efficiency; they only show on very dense pages or weaker devices.
+>   R10-02/R10-03 (hit tests in Dart) only get slow with thousands of strokes per page.
+> - Can be visible: R8-03 (zooming far out over several dense pages may stutter; built, check
+>   pending), R10-04 (laser
+>   still drawn by the old Dart path, may look slightly different).
+>
+> **Open decision:** make the mesh renderer the default sooner (R11-01/R11-02) and treat the rest
+> as follow-up improvements. Before deciding: a short check on the tablet with the perf test
+> document (dense pages, zoomed out, eraser and selection) to see which items actually have to
+> come first.
 
 ### M3: Mesh renderer in the app (developer switch)
 
-- [ ] **R9-01** Mesh renderer behind a new developer switch: pages draw page colour, background
-  meshes, images and ink meshes in their own widgets under `CustomInteractiveViewer`.
-  Pages outside the screen must not draw (today's `Column` paints every loaded page; R7-01).
-- [ ] **R9-02** API: tile parts replaced by mesh calls (open/close/change pages return chunks).
-- [ ] **R9-03** Live stroke: begin / add points / end; only the canvas repaints (no `setState` per
-  pointer move).
-- [ ] **R9-04** Pen-up: live mesh moved into the page unchanged; Dart stores the same points. Check
-  with a recording that nothing changes.
+- [~] **R9-01** Mesh renderer behind a developer switch: pages draw page colour, background
+  meshes, images and ink meshes under `CustomInteractiveViewer`. **Done** (R12-01; switch in
+  **Settings → Advanced → Mesh renderer (experimental)**, applies to documents opened afterwards).
+  **Missing:** pages outside the screen still paint: `DocumentWidget` is a `Column` that paints
+  every loaded page. Rust only holds the loaded window (current page ± `lazyLoadRange` = 1), so
+  this is cheap today, but matters once more pages stay loaded (R9-06) (R7-01).
+- [x] **R9-02** API: mesh calls instead of tile parts (`rust/src/api/mesh.rs`): open / close page,
+  close document, add strokes (with positions, so undo restores the order), remove strokes, hide
+  strokes, set background, fetch page meshes (built on a Rust worker thread), mesh for one stroke.
+- [~] **R9-03** Live stroke. **Done:** active strokes (pen, shapes, lines) are drawn with
+  `meshStroke`, the same geometry as the page, cached per stroke. **Missing:** every pointer move
+  still calls `setState` on the whole `PageWidget` (`page_widget.dart`, pointer move handler);
+  only the canvas should repaint. The live mesh is rebuilt from all points instead of growing
+  per event (begin / add points / end).
+- [~] **R9-04** Pen-up. **Done:** the committed stroke stays drawn as an active stroke until its
+  page mesh is on screen (same geometry), so pen-up shows no change (checked on the tablet).
+  **Missing:** the automated check that stored points equal the input points (T-02).
+- [ ] **R9-07** Zooming and scrolling feel slow and the momentum (fling) gets lost, with both
+  renderers and already before R8-03 (project owner, 2026-11-28). Not analysed yet. Candidates
+  from reading the code: page changes while scrolling (`setCurrentPageIndex` loads/unloads pages,
+  reads the file, builds meshes; frequent when zoomed out), `_onTransformationChanged` correcting
+  and writing back the transform on every move, level changes refetching all loaded pages.
+  First step: a measurement build that logs dropped frames (duration), page loads and level
+  changes with timestamps while the project owner zooms and scrolls; decide the fix from that.
 - [ ] **R9-05** Motion prediction (own, about one frame ahead) with a setting to turn it off.
   In-app pen-event-to-frame timing as regression check against the Dart renderer.
-- [ ] **R9-06** Undo/redo through the change API; recently seen pages keep their meshes (memory limit).
+- [~] **R9-06** Undo/redo. **Done:** undo/redo goes through the change API (add / remove strokes,
+  positions restored, 2026-11-28). **Missing:** recently seen pages keep their meshes after they
+  leave the loaded window (memory limit); today a page's meshes are dropped when it is hidden and
+  rebuilt when it comes back.
 
 ### M4: Tools on the mesh renderer (one item each; the switch can't become default before all are done)
 
-- [ ] **R10-01** Shapes and lines (live mesh while dragging, moved in at release).
-- [ ] **R10-02** Eraser: spatial index per page, swept hit test on the drawn geometry, one bridge
-  call per event (hit + hide + chunk re-send + IDs for undo). Report hit positions too (partial
-  eraser later).
-- [ ] **R10-03** Lasso/rect selection in Rust (both rules), selected group drawn with an extra
-  transform while moving, rebuilt on drop; selection highlight mesh.
-- [ ] **R10-04** Laser (meshes with fading opacity; check overlap darkening visually).
-- [ ] **R10-05** Images in the right layer order; eraser cursor and lasso outline as Flutter UI.
+- [x] **R10-01** Shapes and lines: live mesh while dragging, moved into the page at release
+  (R12-01).
+- [~] **R10-02** Eraser. **Done:** strokes hit while dragging are hidden in Rust
+  (`meshSetHidden`), the erase is one `modifyElements` at pen-up. **Missing:** the hit test is
+  still in Dart (`strokeHitByEraser` over all page strokes per pointer move); planned: spatial
+  index per page, swept hit test on the drawn geometry, one bridge call per event (hit + hide +
+  chunk re-send + IDs for undo). Report hit positions too (partial eraser later).
+- [~] **R10-03** Lasso/rect selection. **Done:** selected strokes are hidden in the page mesh
+  while moving and drawn as active strokes. **Missing:** hit test in Rust (both rules), the
+  moving group drawn with an extra transform instead of rebuilt meshes, selection highlight mesh.
+- [ ] **R10-04** Laser: still drawn by the Dart path (`drawStrokes` in `ActivePainter`). Planned:
+  meshes with fading opacity; check overlap darkening visually.
+- [x] **R10-05** Images: drawn between background and ink, so all ink lies on top of images. This is
+  the intended order (project owner, 2026-11-28) and the same as in the Dart renderer; no
+  per-element layer order. Eraser cursor and lasso outline stay Flutter UI (already the case).
 
 ### M5: Default on Android and Linux
 

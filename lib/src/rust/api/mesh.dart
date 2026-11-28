@@ -75,16 +75,44 @@ BigInt meshSetBackground({
   strokes: strokes,
 );
 
-/// All chunks of a page (None if it isn't open). Runs on a worker thread.
+/// All chunks of a page at a detail level (None if the page isn't open). Runs on a worker thread.
 Future<MeshPageData?> meshFetchPage({
   required PlatformInt64 doc,
   required PlatformInt64 page,
-}) => RustLib.instance.api.crateApiMeshMeshFetchPage(doc: doc, page: page);
+  required int level,
+}) => RustLib.instance.api.crateApiMeshMeshFetchPage(
+  doc: doc,
+  page: page,
+  level: level,
+);
 
-/// Mesh of one stroke (being drawn), same geometry as the page meshes. Usually one chunk; very
-/// long strokes are split.
-List<MeshChunk> meshStroke({required MeshStroke stroke}) =>
-    RustLib.instance.api.crateApiMeshMeshStroke(stroke: stroke);
+/// Builds a page's meshes of a detail level ahead (for zooming in), without returning them. Runs on
+/// a worker thread.
+Future<void> meshPrepareLevel({
+  required PlatformInt64 doc,
+  required PlatformInt64 page,
+  required int level,
+}) => RustLib.instance.api.crateApiMeshMeshPrepareLevel(
+  doc: doc,
+  page: page,
+  level: level,
+);
+
+/// Coarser overview levels on or off (developer setting). Dart fetches the open pages again.
+void meshSetCoarseOverview({required bool enabled}) =>
+    RustLib.instance.api.crateApiMeshMeshSetCoarseOverview(enabled: enabled);
+
+/// Detail level for a view with `px_per_mm` device pixels per mm (zoom × device pixel ratio) while
+/// `current` is shown; `current` stays near its range boundaries (hysteresis).
+int meshLevelFor({required double pxPerMm, required int current}) => RustLib
+    .instance
+    .api
+    .crateApiMeshMeshLevelFor(pxPerMm: pxPerMm, current: current);
+
+/// Mesh of one stroke (being drawn) at a detail level, same geometry as the page meshes of that
+/// level. Usually one chunk; very long strokes are split.
+List<MeshChunk> meshStroke({required MeshStroke stroke, required int level}) =>
+    RustLib.instance.api.crateApiMeshMeshStroke(stroke: stroke, level: level);
 
 /// Triangles of one colour; `indices` refer to x, y pairs in `positions`.
 class MeshChunk {
@@ -113,17 +141,36 @@ class MeshChunk {
 
 class MeshPageData {
   final BigInt version;
+
+  /// Detail level of the chunks (R8-03).
+  final int level;
+
+  /// Measurement: Rust time for building missing stroke meshes / packing (µs), meshes built.
+  final BigInt buildUs;
+  final BigInt packUs;
+  final int built;
   final List<MeshChunk> background;
   final List<MeshChunk> ink;
 
   const MeshPageData({
     required this.version,
+    required this.level,
+    required this.buildUs,
+    required this.packUs,
+    required this.built,
     required this.background,
     required this.ink,
   });
 
   @override
-  int get hashCode => version.hashCode ^ background.hashCode ^ ink.hashCode;
+  int get hashCode =>
+      version.hashCode ^
+      level.hashCode ^
+      buildUs.hashCode ^
+      packUs.hashCode ^
+      built.hashCode ^
+      background.hashCode ^
+      ink.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -131,6 +178,10 @@ class MeshPageData {
       other is MeshPageData &&
           runtimeType == other.runtimeType &&
           version == other.version &&
+          level == other.level &&
+          buildUs == other.buildUs &&
+          packUs == other.packUs &&
+          built == other.built &&
           background == other.background &&
           ink == other.ink;
 }

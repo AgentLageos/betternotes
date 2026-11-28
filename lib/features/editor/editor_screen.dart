@@ -14,6 +14,7 @@ import 'components/document_widget.dart';
 
 
 import 'package:betternotes/core/providers/global_providers.dart';
+import 'package:betternotes/features/editor/rendering/mesh_page_renderer.dart';
 
 
 
@@ -92,13 +93,14 @@ class _EditorState extends ConsumerState<Editor> with WidgetsBindingObserver {
 
     WidgetsBinding.instance.addObserver(this);
     _customTransformationController.addListener(_onTransformationChanged);
+    _customTransformationController.addListener(_updateDetailLevel);
 
   }
 
   double middle = 0;
 
   double minScale = 0.2;
-  double maxScale = 8.0;
+  double maxScale = 16.0;
 
 
   bool _lastTapWasFinger = false;
@@ -180,6 +182,7 @@ class _EditorState extends ConsumerState<Editor> with WidgetsBindingObserver {
 
     _customTransformationController
         .removeListener(_onTransformationChanged);
+    _customTransformationController.removeListener(_updateDetailLevel);
     _customTransformationController.dispose();
 
     _scrollController.dispose();
@@ -283,6 +286,21 @@ class _EditorState extends ConsumerState<Editor> with WidgetsBindingObserver {
   int counter = 0;
 
   double oldZoom = 0;
+
+  /// Mesh renderer of this document (null with the Dart renderer).
+  late final MeshPageRenderer? _meshRenderer = switch (ref.read(documentProvider(docID).notifier).renderer) {
+    MeshPageRenderer r => r,
+    _ => null,
+  };
+
+  /// Tells the mesh renderer the detail level for the current zoom (R8-03). Only a level change
+  /// does work (the open pages are fetched at the new level); no widget rebuilds.
+  void _updateDetailLevel() {
+    final renderer = _meshRenderer;
+    if (renderer == null || !mounted) return;
+    final scale = _customTransformationController.value.getMaxScaleOnAxis();
+    renderer.setLevel(docID, renderer.levelForScale(docID, scale, MediaQuery.devicePixelRatioOf(context)));
+  }
 
   Future<void> _onTransformationChanged() async {
 

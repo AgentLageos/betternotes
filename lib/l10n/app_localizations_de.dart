@@ -168,6 +168,12 @@ class AppLocalizationsDe extends AppLocalizations {
   String get mesh_renderer_hint => 'Neuer Renderer in Entwicklung; gilt für danach geöffnete Dokumente';
 
   @override
+  String get coarse_overview => 'Gröbere Übersichtsstufen';
+
+  @override
+  String get coarse_overview_hint => 'Mesh-Renderer: weniger Vertices bei starkem Herauszoomen; kleine Schleifen wirken eckig';
+
+  @override
   String get manage_app_permissions => 'App Berechtigungen Verwalten';
 
   @override
