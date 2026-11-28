@@ -1,8 +1,10 @@
 import 'dart:async';
+import 'dart:developer' show Timeline;
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 // FRB's own Int64List (BigInt-based on the web) for i64 vectors.
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart' as frb show Int64List;
@@ -19,10 +21,31 @@ import 'page_renderer.dart';
 /// `Canvas.drawVertices`. Strokes being drawn get their mesh from [meshStroke], with the same
 /// geometry, so a stroke looks the same before and after pen-up.
 ///
-/// First in-app version: one detail level, all chunks of a page are re-sent after a change.
+/// Detail levels (R8-03): each document draws at the level for its current zoom ([setLevel]); a
+/// page keeps showing its previous level until the new one arrives. All chunks of a page are
+/// re-sent after a change (R8-02 not done yet).
 class MeshPageRenderer implements PageRenderer {
   MeshPageRenderer() {
     meshReset(); // Rust may still hold pages from before a hot restart
+    if (measure) SchedulerBinding.instance.addTimingsCallback(_logSlowFrames);
+  }
+
+  /// Measurement build (R8-03 stutter at level switches): logs level switches, every fetch with its
+  /// timings and every frame over the 120 Hz budget, prefixed `bn_measure:`. Times are ms on the
+  /// monotonic clock that frame timings use too, so the lines can be correlated.
+  static const bool measure = false;
+
+  static String _now() => (Timeline.now / 1000).toStringAsFixed(1);
+
+  static void _logSlowFrames(List<ui.FrameTiming> timings) {
+    for (final t in timings) {
+      final build = t.buildDuration.inMicroseconds / 1000;
+      final raster = t.rasterDuration.inMicroseconds / 1000;
+      if (build < 8.3 && raster < 8.3) continue;
+      final start = t.timestampInMicroseconds(ui.FramePhase.vsyncStart) / 1000;
+      print('bn_measure: frame at ${start.toStringAsFixed(1)} build ${build.toStringAsFixed(1)} ms '
+          'raster ${raster.toStringAsFixed(1)} ms total ${(t.totalSpan.inMicroseconds / 1000).toStringAsFixed(1)} ms');
+    }
   }
 
   /// Pages open in Rust, with the latest version reported.
@@ -31,6 +54,40 @@ class MeshPageRenderer implements PageRenderer {
 
   /// Pages with a fetch running, and whether another one is needed when it returns.
   final Map<PageKey, bool> _fetching = {};
+
+  /// Detail level per document (0 = finest); level 1 until the editor reports its zoom.
+  final Map<int, int> _levels = {};
+
+  int levelOf(int docID) => _levels[docID] ?? 1;
+
+  /// Sets the detail level of a document (from its zoom, see [levelForScale]); its open pages are
+  /// fetched again at that level.
+  void setLevel(int docID, int level) {
+    if (levelOf(docID) == level) return;
+    if (measure) print('bn_measure: ${_now()} level ${levelOf(docID)} -> $level (doc $docID)');
+    _levels[docID] = level;
+    for (final key in _open.keys) {
+      if (key.docID == docID) _fetch(key);
+    }
+  }
+
+  /// Detail level of [docID] for a zoom of [scale] logical pixels per mm with [devicePixelRatio];
+  /// the current level stays near its range boundaries, so zooming there doesn't switch back and forth.
+  int levelForScale(int docID, double scale, double devicePixelRatio) =>
+      meshLevelFor(pxPerMm: scale * devicePixelRatio, current: levelOf(docID));
+
+  bool _coarseOverview = false;
+
+  /// Coarser overview levels (developer setting, see `OVERVIEW_FROM` in `mesh_page.rs`): Rust drops
+  /// their meshes, the open pages are fetched again.
+  void setCoarseOverview(bool on) {
+    if (on == _coarseOverview) return;
+    _coarseOverview = on;
+    meshSetCoarseOverview(enabled: on);
+    for (final key in _open.keys.toList()) {
+      _fetch(key);
+    }
+  }
 
   /// Futures waiting until a page version is shown.
   final Map<PageKey, List<(BigInt, Completer<void>)>> _waiters = {};
@@ -68,6 +125,7 @@ class MeshPageRenderer implements PageRenderer {
   void closeDocument(int docID) {
     final keys = [for (final k in _open.keys) if (k.docID == docID) k];
     meshCloseDocument(doc: docID);
+    _levels.remove(docID);
     for (final key in keys) {
       _open.remove(key);
       _drop(key);
@@ -122,9 +180,13 @@ class MeshPageRenderer implements PageRenderer {
 
   /// Paints a stroke that isn't part of the page meshes yet (being drawn, a pending committed
   /// stroke, a moved selection). Its mesh is cached until its points change.
-  void paintStroke(Canvas canvas, Stroke stroke) {
+  /// Built at the document's detail level, like the page meshes, so pen-up shows no change.
+  void paintStroke(Canvas canvas, Stroke stroke, int docID) {
     if (stroke.points.isEmpty) return;
+    final level = levelOf(docID);
     final signature = Object.hashAll([
+      level,
+      _coarseOverview,
       stroke.color.toARGB32(),
       stroke.kind,
       for (final p in stroke.points) ...[p.pos.dx, p.pos.dy, p.width],
@@ -133,7 +195,7 @@ class MeshPageRenderer implements PageRenderer {
     if (cached == null || cached.signature != signature) {
       cached?.dispose();
       cached = _StrokeMeshCache(signature, [
-        for (final c in meshStroke(stroke: _strokeData([stroke]).single)) _ColorMesh.fromChunk(c),
+        for (final c in meshStroke(stroke: _strokeData([stroke]).single, level: level)) _ColorMesh.fromChunk(c),
       ]);
       _strokeCache[stroke] = cached;
     }
@@ -152,18 +214,44 @@ class MeshPageRenderer implements PageRenderer {
     return completer.future;
   }
 
-  /// Fetches the page's meshes; a change during a running fetch triggers one more fetch.
+  /// Fetches the page's meshes at the document's level; a change (or level change) during a
+  /// running fetch triggers one more fetch.
   void _fetch(PageKey key) {
     if (_fetching.containsKey(key)) {
       _fetching[key] = true;
       return;
     }
     _fetching[key] = false;
-    meshFetchPage(doc: key.docID, page: key.pageID).then((data) {
+    final level = levelOf(key.docID);
+    final watch = Stopwatch()..start();
+    meshFetchPage(doc: key.docID, page: key.pageID, level: level).then((data) {
+      final total = watch.elapsedMicroseconds / 1000;
       final again = _fetching.remove(key) ?? false;
       if (data != null && _open.containsKey(key)) {
+        final applyWatch = Stopwatch()..start();
         meshes(key)._apply(data);
+        if (measure) {
+          final chunks = data.ink.length + data.background.length;
+          final vertices = [...data.ink, ...data.background].fold<int>(0, (n, c) => n + c.positions.length ~/ 2);
+          print('bn_measure: ${_now()} fetch page ${key.pageID} L$level: total ${total.toStringAsFixed(1)} ms '
+              '(rust build ${(data.buildUs.toInt() / 1000).toStringAsFixed(1)} ms for ${data.built} strokes, '
+              'pack ${(data.packUs.toInt() / 1000).toStringAsFixed(1)} ms), '
+              'apply on UI thread ${(applyWatch.elapsedMicroseconds / 1000).toStringAsFixed(1)} ms, '
+              '$chunks chunks, $vertices vertices');
+        }
         _completeWaiters(key, data.version);
+        // Build the next finer level ahead, so zooming in shows it quickly.
+        if (!again && level > 0 && level == levelOf(key.docID)) {
+          final prepareWatch = Stopwatch()..start();
+          meshPrepareLevel(doc: key.docID, page: key.pageID, level: level - 1).then((_) {
+            if (measure) {
+              print('bn_measure: ${_now()} prepared page ${key.pageID} L${level - 1}: '
+                  '${(prepareWatch.elapsedMicroseconds / 1000).toStringAsFixed(1)} ms');
+            }
+          }).catchError((Object e) {
+            print('mesh_page_renderer: preparing level ${level - 1} of $key failed: $e');
+          });
+        }
       }
       if (again && _open.containsKey(key)) _fetch(key);
     }, onError: (Object e) {
@@ -207,13 +295,16 @@ class PageMeshes extends ChangeNotifier {
   PageMeshes._();
 
   BigInt _version = BigInt.zero;
+  int _level = -1;
   List<_ColorMesh> _background = const [];
   List<_ColorMesh> _ink = const [];
 
   void _apply(MeshPageData data) {
-    if (data.version <= _version && _version != BigInt.zero) return; // older than what is shown
+    // Older than what is shown, or the same version and level again.
+    if (data.version < _version || (data.version == _version && data.level == _level)) return;
     final old = [..._background, ..._ink];
     _version = data.version;
+    _level = data.level;
     _background = [for (final c in data.background) _ColorMesh.fromChunk(c)];
     _ink = [for (final c in data.ink) _ColorMesh.fromChunk(c)];
     notifyListeners();
@@ -230,6 +321,7 @@ class PageMeshes extends ChangeNotifier {
     _background = const [];
     _ink = const [];
     _version = BigInt.zero;
+    _level = -1;
     notifyListeners();
   }
 
@@ -277,7 +369,21 @@ class _StrokeMeshCache {
 
 /// The mesh renderer, shared by all documents that use it. Only created when the developer
 /// setting is on (the Rust library must be loaded).
-final meshPageRendererProvider = Provider<MeshPageRenderer>((ref) => MeshPageRenderer());
+final meshPageRendererProvider = Provider<MeshPageRenderer>((ref) {
+  final renderer = MeshPageRenderer()..setCoarseOverview(ref.read(meshCoarseOverviewProvider));
+  ref.listen(meshCoarseOverviewProvider, (_, on) => renderer.setCoarseOverview(on));
+  return renderer;
+});
+
+/// Coarser overview levels in the mesh renderer (developer setting). Set by the settings notifier.
+final meshCoarseOverviewProvider = NotifierProvider<MeshCoarseOverviewNotifier, bool>(MeshCoarseOverviewNotifier.new);
+
+class MeshCoarseOverviewNotifier extends Notifier<bool> {
+  @override
+  bool build() => false;
+
+  void set(bool value) => state = value;
+}
 
 /// Whether newly opened documents use the mesh renderer (developer setting, R12-01). Set by the
 /// settings notifier; a separate provider so documents don't depend on the settings file (tests).

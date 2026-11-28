@@ -168,6 +168,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get mesh_renderer_hint => 'New renderer in development; applies to documents opened afterwards';
 
   @override
+  String get coarse_overview => 'Coarser overview levels';
+
+  @override
+  String get coarse_overview_hint => 'Mesh renderer: fewer vertices when zoomed far out; small loops look angular';
+
+  @override
   String get manage_app_permissions => 'Manage App Permissions';
 
   @override

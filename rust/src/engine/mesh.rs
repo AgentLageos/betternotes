@@ -24,6 +24,9 @@ const JOIN_ANGLE_COARSE: f32 = 1.2;
 /// From this tolerance (mm) on, a level counts as coarse: input points are reduced and fewer joins
 /// are rounded (R7-02).
 const COARSE_FROM: f32 = 0.02;
+/// `join_angle` that never inserts round joins (overview levels, where strokes are thinner than a
+/// pixel and a join's shape can't be seen).
+pub const NO_ROUND_JOINS: f32 = 4.0;
 /// Upper bound for segments per curve piece and per arc.
 const MAX_SEGMENTS: usize = 32;
 
@@ -65,6 +68,18 @@ pub struct StrokeMesh {
 impl StrokeMesh {
     pub fn vertex_count(&self) -> usize {
         self.positions.len() / 2
+    }
+
+    /// Bounding box of the triangles: [min x, min y, max x, max y] (empty mesh: inverted box).
+    pub fn bounds(&self) -> [f32; 4] {
+        let mut b = [f32::INFINITY, f32::INFINITY, f32::NEG_INFINITY, f32::NEG_INFINITY];
+        for v in self.positions.chunks_exact(2) {
+            b[0] = b[0].min(v[0]);
+            b[1] = b[1].min(v[1]);
+            b[2] = b[2].max(v[0]);
+            b[3] = b[3].max(v[1]);
+        }
+        b
     }
 
     pub fn triangle_count(&self) -> usize {
@@ -220,12 +235,15 @@ fn build_outline(mesh: &mut StrokeMesh, line: &[Point], params: &MeshParams) {
             let (mut nx, mut ny, mut scale) = (-iy, ix, 1.0f32);
             if j < m - 1 {
                 let (ox, oy) = dirs[j];
-                nx = -iy - oy;
-                ny = ix + ox;
-                let len = (nx * nx + ny * ny).sqrt();
-                nx /= len;
-                ny /= len;
-                scale = (1.0 / (turn / 2.0).cos()).min(2.0);
+                let (bx, by) = (-iy - oy, ix + ox);
+                let len = (bx * bx + by * by).sqrt();
+                // A reversal (turn near ±π, only without round joins) has no bisector: keep the
+                // incoming normal.
+                if len > 1e-4 {
+                    nx = bx / len;
+                    ny = by / len;
+                    scale = (1.0 / (turn / 2.0).cos()).min(2.0);
+                }
             }
             let l = mesh.vertex(p.x + nx * h * scale, p.y + ny * h * scale);
             let r = mesh.vertex(p.x - nx * h * scale, p.y - ny * h * scale);
@@ -471,6 +489,19 @@ mod tests {
         // Pen-up keeps the live mesh; rebuilding from the stored points must give the same mesh.
         let pts: Vec<Point> = (0..50).map(|i| Point::new(i as f32 * 0.1, (i as f32 * 0.3).sin(), 0.5)).collect();
         assert_eq!(stroke_mesh(&pts, true, &params()), stroke_mesh(&pts, true, &params()));
+    }
+
+    #[test]
+    fn reversals_without_round_joins_stay_finite() {
+        // Overview levels bend the strip at every turn; a stroke going back on itself must not
+        // produce NaN vertices.
+        let pts = [Point::new(0.0, 0.0, 0.5), Point::new(5.0, 0.0, 0.5), Point::new(0.0, 0.0, 0.5), Point::new(0.0, 5.0, 0.5)];
+        let params = MeshParams { tolerance: 0.2, point_tolerance: 0.0, join_angle: NO_ROUND_JOINS };
+        for smooth in [false, true] {
+            let m = stroke_mesh(&pts, smooth, &params);
+            valid(&m);
+            assert!(m.positions.iter().all(|v| v.is_finite()), "smooth={smooth}");
+        }
     }
 
     #[test]

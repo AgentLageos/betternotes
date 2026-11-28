@@ -66,6 +66,8 @@
  "debug_mode": "Entwicklermodus",
  "mesh_renderer": "Mesh-Renderer (experimentell)",
  "mesh_renderer_hint": "Neuer Renderer in Entwicklung; gilt für danach geöffnete Dokumente",
+ "coarse_overview": "Gröbere Übersichtsstufen",
+ "coarse_overview_hint": "Mesh-Renderer: weniger Vertices bei starkem Herauszoomen; kleine Schleifen wirken eckig",
  "manage_app_permissions":"App Berechtigungen Verwalten",
 
 

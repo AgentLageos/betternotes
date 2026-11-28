@@ -413,6 +413,18 @@ abstract class AppLocalizations {
   /// **'New renderer in development; applies to documents opened afterwards'**
   String get mesh_renderer_hint;
 
+  /// No description provided for @coarse_overview.
+  ///
+  /// In en, this message translates to:
+  /// **'Coarser overview levels'**
+  String get coarse_overview;
+
+  /// No description provided for @coarse_overview_hint.
+  ///
+  /// In en, this message translates to:
+  /// **'Mesh renderer: fewer vertices when zoomed far out; small loops look angular'**
+  String get coarse_overview_hint;
+
   /// No description provided for @manage_app_permissions.
   ///
   /// In en, this message translates to:

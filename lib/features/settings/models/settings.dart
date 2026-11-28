@@ -30,6 +30,8 @@ class Settings {
   final bool debugMode; //when enabled shows additional information like grid of page-tiles and pageID
   /// Use the mesh renderer (R12-01) for documents opened afterwards.
   final bool meshRenderer;
+  /// Coarser overview levels in the mesh renderer (R8-03, developer setting).
+  final bool coarseOverview;
 
 
 
@@ -51,6 +53,7 @@ class Settings {
     bool? showPageNumbers,
     bool? debugMode,
     bool? meshRenderer,
+    bool? coarseOverview,
     ThemeData? theme,
     bool? restartRequest,
   }) : darkMode = darkMode ?? false,
@@ -68,6 +71,7 @@ class Settings {
         showPageNumbers = showPageNumbers ?? true,
         debugMode = debugMode ?? false,
         meshRenderer = meshRenderer ?? false,
+        coarseOverview = coarseOverview ?? false,
         theme = theme ?? ThemeData(colorScheme: ColorScheme.fromSeed(seedColor: Colors.blue ,brightness: Brightness.light,)),
         restartRequest = restartRequest ?? false
   ;
@@ -90,6 +94,7 @@ class Settings {
     bool? showPageNumbers,
     bool? debugMode,
     bool? meshRenderer,
+    bool? coarseOverview,
     ThemeData? theme,
     bool? restartRequest,
 
@@ -111,6 +116,7 @@ class Settings {
       showPageNumbers: showPageNumbers ?? this.showPageNumbers,
       debugMode: debugMode ?? this.debugMode,
       meshRenderer: meshRenderer ?? this.meshRenderer,
+      coarseOverview: coarseOverview ?? this.coarseOverview,
       theme: theme ?? this.theme,
       restartRequest: restartRequest ?? this.restartRequest,
 

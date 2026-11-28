@@ -265,7 +265,10 @@ mesh build in Dart 90 ms on the tablet. Auto-zoom 1×↔8×, 12 s, 4 s period.
 
 - **Zoom stays with `CustomInteractiveViewer`** (option A); each page paints its meshes in its own
   widget. Switch to one document canvas only if A shows concrete problems.
-- **Zoom range 0.2–8** stays.
+- **Zoom range 0.2–8** stays. *(Changed 2026-11-28 with R8-03: max zoom 16. The range is the
+  absolute scale, 1 = 1 logical px per mm, not relative to fit width; on the Pad 6 fit width is
+  ~13.6 device px/mm in landscape and ~8.4 in portrait, max zoom 16 = 40 px/mm. The benchmarks'
+  "1×↔8×" was relative to fit width, i.e. a larger range than the app had.)*
 - **Gate G5 (to measure in the benchmark before building):** pinch zoom 0.2×↔1× over a document
   of dense pages, no lost frames. If it fails: simplified meshes for small zoom, switched where
   the difference is below a pixel. No cached raster images (they bring back async handoffs).

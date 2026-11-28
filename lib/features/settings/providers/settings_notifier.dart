@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/providers/global_providers.dart';
-import '../../editor/rendering/mesh_page_renderer.dart' show meshRendererEnabledProvider;
+import '../../editor/rendering/mesh_page_renderer.dart' show meshCoarseOverviewProvider, meshRendererEnabledProvider;
 import 'package:path/path.dart' as p;
 
 
@@ -138,6 +138,14 @@ class SettingsNotifier extends Notifier<Settings> {
     await file.writeAsString(jsonEncode(config), flush: true,);
   }
 
+  Future<void> setCoarseOverview(bool value) async {
+    state = state.copyWith(coarseOverview: value);
+    ref.read(meshCoarseOverviewProvider.notifier).set(value);
+    final config = await loadConfig();
+    config['coarseOverview'] = value;
+    await file.writeAsString(jsonEncode(config), flush: true,);
+  }
+
 
   Future<void> setDebugMode(bool value) async {
     state = state.copyWith(debugMode: value);
@@ -266,6 +274,7 @@ class SettingsNotifier extends Notifier<Settings> {
       onError: Color(config['onError']),
       debugMode: config['debugMode'],
       meshRenderer: config['meshRenderer'] == true,
+      coarseOverview: config['coarseOverview'] == true,
       theme: ThemeData(colorScheme: ColorScheme(
         brightness: brightness,
         primary: Color(config['primary']),
@@ -283,6 +292,7 @@ class SettingsNotifier extends Notifier<Settings> {
       ),
     );
     ref.read(meshRendererEnabledProvider.notifier).set(state.meshRenderer);
+    ref.read(meshCoarseOverviewProvider.notifier).set(state.coarseOverview);
   }
 
   Future<void> writeColorsToConfig(bool darkMode, ColorScheme colorScheme)async {

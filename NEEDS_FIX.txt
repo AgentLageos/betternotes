@@ -1,0 +1,5 @@
+fixes that should come after the roadmap is completed in a separate branch
+
+
+moving pictures does not move the live
+lazy loading pages temporarily displays a4 page not matter the actual page size (causes no issues, but it doesnt look good)
