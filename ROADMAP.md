@@ -413,8 +413,18 @@ manual).
   (`v0.2.0-beta1`) become pre-releases. To release: raise `version:` in `pubspec.yaml` through a
   PR, then tag the merge commit on `master`: `git tag v0.1.0 && git push origin v0.1.0`.
   Signed with the release key (CI-04).
-- [ ] **CI-06** Linux build (`flutter build linux --release`, GTK/ninja/clang packages, Rust) as
+- [~] **CI-06** Linux build (`flutter build linux --release`, GTK/ninja/clang packages, Rust) as
   `.tar.gz`. Open decision: AppImage / Flatpak later.
+  Built 2026-11-28 (`linux` job in `build.yml`): Ubuntu 24.04 runner (the archive needs glibc
+  2.39+), cargokit builds `rust/` in the CMake build; `betternotes-<ref>-linux-x64.tar.gz` with a
+  `betternotes/` folder (run `betternotes/betternotes`). Releases attach it next to the APK (the
+  release job now collects all `betternotes-<ref>-<sha>-*` artifacts). `build.yml` also runs on PRs
+  that change it, so workflow changes are built before the merge. **Missing:** first green run and
+  a start of the CI archive on Linux.
+  Decided with the project owner 2026-11-28: Linux and Windows now; macOS and iOS (CI-08) once the
+  app is more finished. Test device for iOS later: iPad 6th gen, iPadOS 17 (its last version; Flutter
+  3.47 needs iOS 15, `ios/` still says 12.0 and needs raising). Without a Mac: unsigned `.ipa` from
+  CI + SideStore with a free Apple ID (7-day signatures), or TestFlight with the paid account.
 - [ ] **CI-07** Windows build (`flutter build windows`, zip of the release folder). Installer
   (MSIX / Inno Setup) later. **(low)**
 - [ ] **CI-08** macOS / iOS. Unsigned macOS builds work on GitHub's macOS runners; iOS needs a paid
