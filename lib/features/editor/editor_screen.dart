@@ -14,16 +14,14 @@ import 'components/document_widget.dart';
 
 
 import 'package:betternotes/core/providers/global_providers.dart';
+import 'package:betternotes/features/editor/rendering/mesh_page_renderer.dart';
 
-import 'package:vector_math/vector_math_64.dart' as vect;
 
 
 
 final editorIndex = 0;
 
 class Editor extends ConsumerStatefulWidget {
-  //final String pathToFile;
-
 
 
   const Editor({
@@ -43,7 +41,6 @@ class Editor extends ConsumerStatefulWidget {
 
 class _EditorState extends ConsumerState<Editor> with WidgetsBindingObserver {
 
-  //String currentFileName = 'noFileName';
   String pathToFile = 'noFileName';
   Orientation? _lastOrientation;
 
@@ -53,7 +50,6 @@ class _EditorState extends ConsumerState<Editor> with WidgetsBindingObserver {
   double zoomedInSideSpace = 5.0;
 
 
-  final GlobalKey<DocumentWidgetState> _documentWidgetKey = GlobalKey<DocumentWidgetState>();
 
   final ValueNotifier<int> currentPage = ValueNotifier<int>(0);
   int newCurrentPage = 0;
@@ -61,11 +57,15 @@ class _EditorState extends ConsumerState<Editor> with WidgetsBindingObserver {
   bool _isZooming = false;
   Timer? _zoomStabilityTimer;
 
-  int docIndex=0;
+  /// The document this editor shows (set by the file manager before opening the editor).
+  late final int docID = ref.read(activeDocumentProvider)!;
 
-  late final doc= ref.read(documentsProvider)[docIndex];
-  late final docCurrentPage = doc.currentPageIndex;
-  late final double pageWidth = doc.pages[docCurrentPage].pageWidth;
+  /// Width of the current page, for zooming. [DocumentModel.currentPageIndex] is a position in
+  /// the page list, not in the loaded window, so the page is looked up by ID.
+  double get currentPageWidth {
+    final doc = ref.read(documentProvider(docID));
+    return (doc.currentPage ?? doc.pages.where((p) => !p.isTemp).firstOrNull)?.pageWidth ?? 210;
+  }
 
 
 
@@ -81,9 +81,7 @@ class _EditorState extends ConsumerState<Editor> with WidgetsBindingObserver {
 
 
 
-    //currentFileName = Provider.of<GlobalState>(context, listen: false).currentFileName;
-    //pathToFile = widget.pathToFile;
-    pathToFile = ref.read(documentsProvider)[0].pathToFile;
+    pathToFile = ref.read(documentProvider(docID)).pathToFile;
     print("editor: pathToFile: $pathToFile");
     WidgetsBinding.instance.addPostFrameCallback((_) {
       setState(() {
@@ -95,13 +93,14 @@ class _EditorState extends ConsumerState<Editor> with WidgetsBindingObserver {
 
     WidgetsBinding.instance.addObserver(this);
     _customTransformationController.addListener(_onTransformationChanged);
+    _customTransformationController.addListener(_updateDetailLevel);
 
   }
 
   double middle = 0;
 
   double minScale = 0.2;
-  double maxScale = 8.0;
+  double maxScale = 16.0;
 
 
   bool _lastTapWasFinger = false;
@@ -109,19 +108,18 @@ class _EditorState extends ConsumerState<Editor> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {                        //actucally visible elements
 
-    //late final doc= ref.read(documentsProvider)[docIndex];
 
     final setup =ref.read(editorSetupProvider.select((setup) => setup[editorIndex]));
     Tool selectedTool = ref.watch(editorSetupProvider)[editorIndex].tools[setup.toolIndex];
     bool finger = !selectedTool.finger;
 
-    final currentPage = ref.watch(documentsProvider)[docIndex].currentPageIndex;
+    final currentPage = ref.watch(documentProvider(docID).select((d) => d.currentPageIndex));
 
 
     return Scaffold(
       //backgroundColor: Colors.grey[300],                                //background behind pages
       backgroundColor: HSLColor.fromColor(Theme.of(context).colorScheme.surface).withLightness((HSLColor.fromColor(Theme.of(context).colorScheme.surface).lightness * 0.8).clamp(0.0, 1.0)).toColor(),
-      appBar: EditorTopBar(
+      appBar: EditorTopBar(docID: docID,
           //onAddPage: _addPage, onRemovePage: _removePage, onSave: saveAsBnf, onUndo: undo, onRedo: redo, currentPage: currentPage, page: _documentWidgetKey.currentState?.getPage(currentPage.value)
       ),           //topbar menu
       body: LayoutBuilder(                                              //pages
@@ -148,27 +146,13 @@ class _EditorState extends ConsumerState<Editor> with WidgetsBindingObserver {
                     maxScale: maxScale,
                     child: SizedBox(
                         width: constraints.maxWidth,
-                        //height: constraints.maxHeight,
-                        child: DocumentWidget()
+                        child: DocumentWidget(docID: docID)
                     ),
                   ),
                 ),
               ),
-              Positioned(right: 16, bottom: 16, child: Text("currentPageIndex: ${currentPage}", style: TextStyle(fontSize: 24, color: Colors.blueGrey),),),
+              Positioned(right: 16, bottom: 16, child: Text("currentPageIndex: $currentPage", style: TextStyle(fontSize: 24, color: Colors.blueGrey),),),
 
-
-              /*
-              Positioned(
-                top: constraints.maxHeight / 2,
-                left: 0,
-                right: 0,
-                child: Container(
-                  height: 1,
-                  color: Colors.red,
-                ),
-              ),
-
-               */
 
             ],
 
@@ -198,6 +182,7 @@ class _EditorState extends ConsumerState<Editor> with WidgetsBindingObserver {
 
     _customTransformationController
         .removeListener(_onTransformationChanged);
+    _customTransformationController.removeListener(_updateDetailLevel);
     _customTransformationController.dispose();
 
     _scrollController.dispose();
@@ -218,9 +203,7 @@ class _EditorState extends ConsumerState<Editor> with WidgetsBindingObserver {
   }
 
   void adjustZoom() {
-    late final doc= ref.read(documentsProvider)[docIndex];
-    late final docCurrentPage = doc.currentPageIndex;
-    late final double pageWidth = doc.pages[docCurrentPage].pageWidth;
+    final double pageWidth = currentPageWidth;
     double translateX = _customTransformationController.value.getTranslation().x;
     double translateY = _customTransformationController.value.getTranslation().y;
     double zoom = (MediaQuery.of(context).size.width - 2*zoomedInSideSpace) / pageWidth;
@@ -233,9 +216,7 @@ class _EditorState extends ConsumerState<Editor> with WidgetsBindingObserver {
   }
 
   void doubleTap(Offset position) {
-    late final doc= ref.read(documentsProvider)[docIndex];
-    late final docCurrentPage = doc.currentPageIndex;
-    late final double pageWidth = doc.pages[docCurrentPage].pageWidth;
+    final double pageWidth = currentPageWidth;
     final transformation = _customTransformationController.value;
     final currentZoom = transformation.getMaxScaleOnAxis();
     double translateY = transformation.getTranslation().y;
@@ -261,9 +242,7 @@ class _EditorState extends ConsumerState<Editor> with WidgetsBindingObserver {
 
   void _onOrientationChanged(Orientation newOrientation) {                      //when user rotates device
     WidgetsBinding.instance.addPostFrameCallback((_) {                          //has to be done 1 frame later
-      late final doc= ref.read(documentsProvider)[docIndex];
-      late final docCurrentPage = doc.currentPageIndex;
-      late final double pageWidth = doc.pages[docCurrentPage].pageWidth;
+      final double pageWidth = currentPageWidth;
 
       final screenSize = MediaQuery.of(context).size;
       final screenWidth = screenSize.width;
@@ -308,18 +287,31 @@ class _EditorState extends ConsumerState<Editor> with WidgetsBindingObserver {
 
   double oldZoom = 0;
 
+  /// Mesh renderer of this document (null with the Dart renderer).
+  late final MeshPageRenderer? _meshRenderer = switch (ref.read(documentProvider(docID).notifier).renderer) {
+    MeshPageRenderer r => r,
+    _ => null,
+  };
+
+  /// Tells the mesh renderer the detail level for the current zoom (R8-03). Only a level change
+  /// does work (the open pages are fetched at the new level); no widget rebuilds.
+  void _updateDetailLevel() {
+    final renderer = _meshRenderer;
+    if (renderer == null || !mounted) return;
+    final scale = _customTransformationController.value.getMaxScaleOnAxis();
+    renderer.setLevel(docID, renderer.levelForScale(docID, scale, MediaQuery.devicePixelRatioOf(context)));
+  }
+
   Future<void> _onTransformationChanged() async {
 
-    late final doc= ref.read(documentsProvider)[docIndex];
+    final doc = ref.read(documentProvider(docID));
     int currentPage = doc.currentPageIndex;
     if (currentPage>doc.pageHeights.length-1) {
       currentPage = doc.pageHeights.length-1;
     }
 
-    //print("editor: ref currentPage: $currentPage");
 
-    //print(currentPage);
-    late final double pageWidth = doc.pages[0].pageWidth;
+    final double pageWidth = currentPageWidth;
 
 
 
@@ -388,7 +380,7 @@ class _EditorState extends ConsumerState<Editor> with WidgetsBindingObserver {
           currentPage = newCurrentPage;
           print("editor: scrollY = $scrollY, zoom=$zoom translateY = $translateY");
           print("editor: setcurrentpage $newCurrentPage");
-          ref.read(documentsProvider.notifier).setCurrentPageIndex3(0, newCurrentPage);
+          unawaited(ref.read(documentProvider(docID).notifier).setCurrentPageIndex(newCurrentPage));
         }
       }
 
@@ -396,7 +388,6 @@ class _EditorState extends ConsumerState<Editor> with WidgetsBindingObserver {
 
       counter++;
       if (counter > 10) {
-        //ref.read(documentsProvider.notifier).checkPagesMapped(0);
         counter = 0;
       }
 
@@ -404,7 +395,6 @@ class _EditorState extends ConsumerState<Editor> with WidgetsBindingObserver {
         ..translate(translateX, translateY)
         ..scale(zoom);
 
-      //_customTransformationController.value = matrix;
 
       if (!_matrixEquals(_customTransformationController.value, matrix)) {
         _customTransformationController.value = matrix;
