@@ -29,9 +29,16 @@ jobs:
           channel: stable
           flutter-version: ${{ env.FLUTTER_VERSION }}
           cache: true
+      # Widget tests that use the mesh renderer (T-02) load the Rust library from rust/target/release/.
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust
       - run: flutter pub get
       # Infos are not fatal: some deprecations are left on purpose (ROADMAP P2-01 notes).
       - run: flutter analyze --no-fatal-infos
+      - run: cargo build --release --locked
+        working-directory: rust
       - run: flutter test
 
   rust:
