@@ -1,0 +1,176 @@
+import 'dart:io';
+
+import 'package:betternotes/core/providers/global_providers.dart';
+import 'package:betternotes/core/providers/platform_notifier.dart';
+import 'package:betternotes/features/editor/components/page_widget.dart';
+import 'package:betternotes/features/editor/data/document_file.dart';
+import 'package:betternotes/features/editor/models/page/document_model.dart';
+import 'package:betternotes/features/editor/models/page/editor_setup.dart';
+import 'package:betternotes/features/editor/models/page/page_model.dart';
+import 'package:betternotes/features/editor/models/page/stroke.dart';
+import 'package:betternotes/features/editor/models/tools/pen_tool.dart';
+import 'package:betternotes/features/editor/models/tools/shape_tool.dart';
+import 'package:betternotes/features/editor/rendering/mesh_page_renderer.dart';
+import 'package:betternotes/features/settings/models/settings.dart';
+import 'package:betternotes/features/settings/providers/settings_notifier.dart';
+import 'package:betternotes/features/editor/providers/editor_setup_notifier.dart';
+import 'package:betternotes/src/rust/frb_generated.dart';
+import 'package:flutter/gestures.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as p;
+
+/// ROADMAP T-02: drawing through the mesh renderer doesn't change document data. Stylus events go
+/// through a real [PageWidget] with the real Rust library; the strokes stored at pen-up (in memory,
+/// after the page mesh is on screen, after undo/redo and after close/reopen) must equal what the
+/// widget drew.
+///
+/// Needs the release build of the Rust library (`cargo build --release` in `rust/`), which
+/// `RustLib.init` loads from `rust/target/release/`.
+
+/// Settings without the config file (it would also reset the mesh renderer switch).
+class _TestSettings extends SettingsNotifier {
+  @override
+  Settings build() => Settings();
+}
+
+/// Editor setup without the config file: pen, then a rectangle shape tool.
+class _TestEditorSetup extends EditorSetupNotifier {
+  @override
+  List<EditorSetup> build() => [EditorSetup(tools: [PenTool(), ShapeTool(shape: ShapeShape.rect)], toolIndex: 0)];
+
+  void useTool(int index) => state = [state[0].copyWith(toolIndex: index)];
+}
+
+typedef _Points = List<(Offset, double)>;
+
+_Points _points(Stroke s) => [for (final pt in s.points) (pt.pos, pt.width)];
+
+void main() {
+  late Directory dir;
+  late ProviderContainer container;
+
+  setUpAll(() async => RustLib.init());
+
+  setUp(() async {
+    dir = await Directory.systemTemp.createTemp('mesh_pen_up_test');
+    container = ProviderContainer(overrides: [
+      platformProvider.overrideWith(() => PlatformSettingsNotifier(dir.path, dir.path)),
+      settingsProvider.overrideWith(_TestSettings.new),
+      editorSetupProvider.overrideWith(_TestEditorSetup.new),
+    ]);
+    container.read(meshRendererEnabledProvider.notifier).set(true);
+  });
+
+  tearDown(() async {
+    container.dispose();
+    await dir.delete(recursive: true);
+  });
+
+  testWidgets('strokes drawn through the mesh renderer are stored unchanged', (tester) async {
+    final path = p.join(dir.path, 'doc.bnf');
+    final page = PageModel(pageWidth: 210, pageHeight: 297);
+    final pageID = page.pageID;
+
+    late int docID;
+    await tester.runAsync(() async {
+      await (await createDocumentFile(path, DocumentModel(
+        pages: [page],
+        created: DateTime(2026),
+        author: 'a',
+        title: 't',
+        pageList: [pageID],
+        pageHeights: [page.pageHeight],
+      ))).close();
+      docID = (await container.read(openDocumentsProvider.notifier).open(path))!;
+      await container.read(documentProvider(docID).notifier).loadWindowPages();
+    });
+    DocumentNotifier notifier() => container.read(documentProvider(docID).notifier);
+    List<Stroke> stored() => container.read(documentProvider(docID)).loadedPage(pageID)!.strokes;
+
+    expect(notifier().renderer, isA<MeshPageRenderer>());
+
+    await tester.pumpWidget(UncontrolledProviderScope(
+      container: container,
+      child: MaterialApp(home: Material(child: PageWidget(docID: docID, pageIndex: 0, pageID: pageID))),
+    ));
+    await tester.pump();
+
+    final state = tester.state<PageWidgetState>(find.byType(PageWidget));
+    // Top left of the page canvas: the stack centred in the PageWidget has the page's size.
+    final origin = tester.getTopLeft(find.descendant(of: find.byType(PageWidget), matching: find.byType(Stack)).first);
+
+    /// Waits until the committed strokes are part of the page mesh (the widget stops drawing them
+    /// as pending strokes then); the Rust worker needs real time.
+    Future<void> waitForMesh() async {
+      for (var i = 0; i < 200 && state.pendingStrokes.isNotEmpty; i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
+        await tester.pump();
+      }
+      expect(state.pendingStrokes, isEmpty, reason: 'page mesh never arrived');
+    }
+
+    /// Draws [positions] (page coordinates) with the stylus; returns the active stroke as the widget
+    /// had it right before pen-up.
+    Future<Stroke> draw(List<Offset> positions) async {
+      final gesture = await tester.startGesture(origin + positions.first, kind: PointerDeviceKind.stylus);
+      for (final pos in positions.skip(1)) {
+        await gesture.moveTo(origin + pos);
+        await tester.pump();
+      }
+      final drawn = state.activeStrokes.single;
+      final snapshot = drawn.copyWith(points: [...drawn.points]);
+      await gesture.up();
+      await tester.pump();
+      await waitForMesh();
+      return snapshot;
+    }
+
+    // Pen: a curve with irregular spacing, points well apart so the widget keeps all of them.
+    final penInput = [for (var i = 0; i < 20; i++) Offset(30 + i * 4.5 + (i % 3) * 0.37, 60 + (i * i % 7) * 3.1)];
+    final pen = await draw(penInput);
+    // The widget's screen -> page conversion rounds in the last bits; everything after it is exact.
+    expect(pen.points.length, penInput.length, reason: 'the widget dropped points');
+    for (var i = 0; i < penInput.length; i++) {
+      expect((pen.points[i].pos - penInput[i]).distance, lessThan(1e-9), reason: 'point $i');
+      expect(pen.points[i].width, 0.4);
+    }
+    expect(stored().length, 1);
+    expect(stored().single.kind, StrokeKind.freehand);
+    expect(stored().single.color.toARGB32(), Colors.black.toARGB32());
+    expect(_points(stored().single), _points(pen));
+
+    // Shape: a rectangle (corner points computed by the widget).
+    (container.read(editorSetupProvider.notifier) as _TestEditorSetup).useTool(1);
+    await tester.pump();
+    final rect = await draw([const Offset(40, 150), const Offset(70, 170), const Offset(120.5, 201.25)]);
+    expect(stored().length, 2);
+    expect(stored().last.kind, StrokeKind.shape);
+    expect(_points(stored().last), _points(rect));
+    expect(_points(stored().first), _points(pen), reason: 'the pen stroke changed after the shape was added');
+
+    final expected = [_points(pen), _points(rect)];
+    _Points? pointsOf(int i) => stored().length > i ? _points(stored()[i]) : null;
+
+    // Undo removes the shape, redo brings it back unchanged.
+    await tester.runAsync(() => notifier().undo());
+    await tester.pump();
+    expect(stored().length, 1);
+    expect(pointsOf(0), expected[0]);
+    await tester.runAsync(() => notifier().redo());
+    await tester.pump();
+    expect([pointsOf(0), pointsOf(1)], expected);
+
+    // Close (saves) and reopen: the file holds the same points.
+    await tester.pumpWidget(const SizedBox());
+    await tester.runAsync(() async {
+      await container.read(openDocumentsProvider.notifier).close(docID);
+      docID = (await container.read(openDocumentsProvider.notifier).open(path))!;
+      await container.read(documentProvider(docID).notifier).loadWindowPages();
+    });
+    expect([pointsOf(0), pointsOf(1)], expected);
+    expect([for (final s in stored()) s.kind], [StrokeKind.freehand, StrokeKind.shape]);
+    await tester.runAsync(() => container.read(openDocumentsProvider.notifier).close(docID));
+  });
+}

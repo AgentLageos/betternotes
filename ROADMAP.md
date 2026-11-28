@@ -378,6 +378,8 @@ manual).
   (`rust/`), and a check that the committed `flutter_rust_bridge` output (`lib/src/rust/`,
   `rust/src/frb_generated.rs`) matches what codegen produces. `flutter test` doesn't build the
   Rust library (no test calls `RustLib.init`); if that changes, the job has to build it first.
+  *(Changed with T-02: the `flutter` job now installs Rust and runs `cargo build --release` in
+  `rust/` before `flutter test`.)*
   `FLUTTER_VERSION` pinned to `3.47.6` (local version, 2026-11-28). `flutter analyze` runs with
   `--no-fatal-infos`: warnings and errors fail the job, infos don't (the deprecations left on
   purpose in P2-01 are infos). The 8 remaining warnings and the leftover `Color.value` uses were
@@ -436,10 +438,23 @@ documents, history cap).
     Checked on the tablet (Xiaomi Pad 6, release build) with both renderers: black stroke under a
     red one, black erased, undo -> black back under red; the order also survives close/reopen.
     Not checked on the device: undo of a selection move (covered by `undo_redo_test`).
-- [ ] **T-02** The renderer doesn't change document data: points stored after pen-up through the
+- [x] **T-02** The renderer doesn't change document data: points stored after pen-up through the
   mesh path equal the input points (automates the check in R9-04).
-- [ ] **T-03** Smoke widget test: the app starts and the file manager lists the files of a temp
+  Done 2026-11-28: `test/mesh_pen_up_test.dart`, a widget test with the **real Rust library**
+  (decided by the project owner): stylus events through a `PageWidget` with the mesh renderer on;
+  a freehand pen stroke and a rectangle (shape tool) must be stored exactly as the widget drew
+  them, after the page mesh is on screen (`pendingStrokes` empty), after undo/redo and after
+  close/reopen. The widget's own screen → page conversion rounds in the last bits, so only the
+  input check uses a tolerance (1e-9 mm); everything after it is compared exactly. Checked that it
+  fails when pen-up drops a point. Needs `cargo build --release` in `rust/` (`RustLib.init` loads
+  `rust/target/release/libbn_renderer.so`); the CI `flutter` job builds it before `flutter test`.
+  Settings and editor setup are test subclasses without config files (loading the settings file
+  would reset the mesh switch).
+- [x] **T-03** Smoke widget test: the app starts and the file manager lists the files of a temp
   directory.
+  Done 2026-11-28: `test/app_smoke_test.dart` runs `loadStartupConfig` (mocked SharedPreferences
+  pointing at a temp home) and `MyApp` with the same override as `main()`, then expects two
+  `.bnf` files and a folder in the list. No Rust needed.
 
 ---
 
@@ -553,8 +568,12 @@ thread; R7-05 passes with **~8k-vertex chunks**.
   tool's dotted branch is empty today, so there is nothing to render yet.
   Original scope: Catmull-Rom smoothing (fine enough for max zoom), round
   joins and caps, per-point width, dotted strokes; must not rule out a later highlighter technique.
-- [~] **R8-03** Detail levels by zoom (R7-02), built 2026-11-28; **waiting for the check on the
-  tablet**. Decided with the project owner:
+- [~] **R8-03** Detail levels by zoom (R7-02), built 2026-11-28. **No longer a priority
+  (project owner, 2026-11-28):** the remaining zoomed-out slowness and the small lag at level
+  switches persist, but they can only really be fixed with GPU rendering (e.g. GPU-side geometry /
+  levels instead of building meshes on the CPU and copying them to the UI thread). Leave as is;
+  don't spend more time tuning this on the CPU path. The tablet check of the coarser overview
+  levels is optional. Decided with the project owner:
   - **Max zoom raised from 8 to 16** (`editor_screen.dart`; 12 first, project owner: "it just
     needs a bit more zooming in"). The zoom limits are absolute (1 = 1 logical px per mm), not
     relative to fit width: on the tablet (device pixel ratio 2.5) fit width is ~13.6 device px/mm
@@ -620,8 +639,8 @@ thread; R7-05 passes with **~8k-vertex chunks**.
 > - Not visible in normal use: R9-03 (whole `PageWidget` rebuilt per pen move) and R8-02 (whole page
 >   re-sent per change) are efficiency; they only show on very dense pages or weaker devices.
 >   R10-02/R10-03 (hit tests in Dart) only get slow with thousands of strokes per page.
-> - Can be visible: R8-03 (zooming far out over several dense pages may stutter; built, check
->   pending), R10-04 (laser
+> - Can be visible: R8-03 (zooming far out over several dense pages may stutter; persists, no
+>   longer a priority, really fixable only with GPU rendering), R10-04 (laser
 >   still drawn by the old Dart path, may look slightly different).
 >
 > **Open decision:** make the mesh renderer the default sooner (R11-01/R11-02) and treat the rest
@@ -645,9 +664,9 @@ thread; R7-05 passes with **~8k-vertex chunks**.
   still calls `setState` on the whole `PageWidget` (`page_widget.dart`, pointer move handler);
   only the canvas should repaint. The live mesh is rebuilt from all points instead of growing
   per event (begin / add points / end).
-- [~] **R9-04** Pen-up. **Done:** the committed stroke stays drawn as an active stroke until its
+- [x] **R9-04** Pen-up. **Done:** the committed stroke stays drawn as an active stroke until its
   page mesh is on screen (same geometry), so pen-up shows no change (checked on the tablet).
-  **Missing:** the automated check that stored points equal the input points (T-02).
+  Automated check that stored points equal the input points: T-02 (done).
 - [ ] **R9-07** Zooming and scrolling feel slow and the momentum (fling) gets lost, with both
   renderers and already before R8-03 (project owner, 2026-11-28). Not analysed yet. Candidates
   from reading the code: page changes while scrolling (`setCurrentPageIndex` loads/unloads pages,
