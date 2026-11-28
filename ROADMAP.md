@@ -374,14 +374,14 @@ manual).
 
 ### CI
 
-- [~] **CI-01** `checks.yml` on every push and PR: `flutter analyze`, `flutter test`, `cargo test`
+- [x] **CI-01** `checks.yml` on every push and PR: `flutter analyze`, `flutter test`, `cargo test`
   (`rust/`), and a check that the committed `flutter_rust_bridge` output (`lib/src/rust/`,
   `rust/src/frb_generated.rs`) matches what codegen produces. `flutter test` doesn't build the
   Rust library (no test calls `RustLib.init`); if that changes, the job has to build it first.
   `FLUTTER_VERSION` pinned to `3.47.6` (local version, 2026-11-28). `flutter analyze` runs with
   `--no-fatal-infos`: warnings and errors fail the job, infos don't (the deprecations left on
   purpose in P2-01 are infos). The 8 remaining warnings and the leftover `Color.value` uses were
-  fixed. All four steps pass locally; **open:** first green run on GitHub.
+  fixed. First green run on GitHub 2026-11-28 (commit `cf1d3ea`, push and PR #1).
 - [ ] **CI-02** Ruleset on `master` (D19): PR required, the `checks` jobs must pass, no bypass,
   no required approvals. Turn on after `update/rework` is merged through a PR with green checks.
 - [~] **CI-03** `build.yml`: Flutter (pinned, D18) + Java 17 + Rust with Android targets
