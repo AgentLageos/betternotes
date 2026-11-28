@@ -30,14 +30,18 @@ void meshCloseDocument({required PlatformInt64 doc}) =>
     RustLib.instance.api.crateApiMeshMeshCloseDocument(doc: doc);
 
 /// Adds strokes (same ID replaces). Returns the page version after the change (0: not open).
+/// `positions` empty: new strokes go on top. Otherwise one per stroke, its index in the page's
+/// stroke list after the change, strokes sorted by it (undo puts strokes back where they were).
 BigInt meshAddStrokes({
   required PlatformInt64 doc,
   required PlatformInt64 page,
   required List<MeshStroke> strokes,
+  required List<int> positions,
 }) => RustLib.instance.api.crateApiMeshMeshAddStrokes(
   doc: doc,
   page: page,
   strokes: strokes,
+  positions: positions,
 );
 
 BigInt meshRemoveStrokes({

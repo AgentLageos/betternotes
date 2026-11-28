@@ -425,9 +425,17 @@ documents, history cap).
     page were gone (scroll away from a page right after drawing and back). `loadPages` now waits
     for queued saves. Without the fix 35 of 40 seeds fail. Regression test:
     `test/document_store_test.dart`.
-  - **Open (behaviour, not data loss):** undoing an erase appends the stroke at the end of the
-    page's stroke list, so it is drawn on top of strokes it was under before. The test compares
-    strokes without order for that reason. Decide whether undo should restore the position.
+  - **Fixed 2026-11-28 (decided by the project owner, option A):** undoing an erase or a move put
+    the stroke on top of strokes it was under before. `ModifyElementsCommand` now stores the
+    positions of removed strokes and images (`removedStrokeIndexes`, `removedImageIndexes`); undo
+    inserts them there. The renderers take the drawing order from `page.strokes`
+    (`addedStrokePositions` in `page_renderer.dart`): the mesh renderer inserts at those positions
+    (`mesh_add_strokes(..., positions)`), Dart tiles re-sort their pieces by page order. Moving a
+    selection still brings it to the front. The random test compares stroke order again (38 of 40
+    seeds fail without the fix); `undo_redo_test` and `stroke_order_test` cover it directly.
+    Checked on the tablet (Xiaomi Pad 6, release build) with both renderers: black stroke under a
+    red one, black erased, undo -> black back under red; the order also survives close/reopen.
+    Not checked on the device: undo of a selection move (covered by `undo_redo_test`).
 - [ ] **T-02** The renderer doesn't change document data: points stored after pen-up through the
   mesh path equal the input points (automates the check in R9-04).
 - [ ] **T-03** Smoke widget test: the app starts and the file manager lists the files of a temp

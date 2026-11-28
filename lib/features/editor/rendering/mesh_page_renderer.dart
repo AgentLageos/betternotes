@@ -85,7 +85,11 @@ class MeshPageRenderer implements PageRenderer {
       version = meshRemoveStrokes(doc: key.docID, page: key.pageID, ids: frb.Int64List.fromList(removedStrokeIDs));
     }
     if (added.isNotEmpty) {
-      version = meshAddStrokes(doc: key.docID, page: key.pageID, strokes: _strokeData(added));
+      final positions = addedStrokePositions(page.strokes, added);
+      version = positions == null
+          ? meshAddStrokes(doc: key.docID, page: key.pageID, strokes: _strokeData(added), positions: const [])
+          : meshAddStrokes(doc: key.docID, page: key.pageID,
+              strokes: _strokeData([for (final p in positions) p.stroke]), positions: [for (final p in positions) p.index]);
     }
     return _changed(key, version);
   }

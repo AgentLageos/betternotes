@@ -332,6 +332,16 @@ class Tile extends ChangeNotifier{
 
   }
 
+  /// Sorts the stroke pieces of this tile by [pageOrder] (stroke ID -> index in the page's stroke
+  /// list); pieces of one stroke keep their order. Strokes not in [pageOrder] go last.
+  void sortByPageOrder(Map<int, int> pageOrder) {
+    final keyed = [for (var i = 0; i < aStrokes.length; i++) (piece: aStrokes[i], order: pageOrder[aStrokes[i].strokeID] ?? 1 << 52, i: i)];
+    keyed.sort((a, b) => a.order != b.order ? a.order.compareTo(b.order) : a.i.compareTo(b.i));
+    aStrokes
+      ..clear()
+      ..addAll(keyed.map((k) => k.piece));
+  }
+
   bool addStrokesAsAbstractStrokes(List<Stroke> strokes) {
 
     List<AbstractStroke> newAStrokes = [];

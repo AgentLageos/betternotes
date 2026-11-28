@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/page/page_model.dart';
 import '../models/page/stroke.dart';
 import '../models/page/tile.dart';
+import 'page_renderer.dart' show addedStrokePositions;
 
 /// Render state of the current Dart renderer: one tile grid per page, keyed by document and page
 /// (the same file can be open twice, with the same page IDs).
@@ -109,6 +110,9 @@ Future<List<List<Tile>>> renderPageTiles(PageModel page) async {
 Future<void> updateTileGrid(List<List<Tile>> tiles, List<Stroke> pageStrokes, List<Stroke> newStrokes,
     List<int> erasedStrokeIDs, List<Stroke> newBackgroundStrokes) async {
   final Set<Point<int>> changedTiles = {};
+  // Strokes added between others (undo of an erase): tiles put their pieces in page order.
+  final positions = addedStrokePositions(pageStrokes, newStrokes);
+  final pageOrder = positions == null ? null : {for (var i = 0; i < pageStrokes.length; i++) pageStrokes[i].strokeID: i};
 
   for (int i = 0; i < tiles.length; i++) {
     for (int j = 0; j < tiles[i].length; j++) {
@@ -123,6 +127,7 @@ Future<void> updateTileGrid(List<List<Tile>> tiles, List<Stroke> pageStrokes, Li
       }
 
       final changed = tiles[i][j].addStrokesAsAbstractStrokes(newStrokes);
+      if (changed && pageOrder != null) tiles[i][j].sortByPageOrder(pageOrder);
       if (changed || newBackgroundStrokes.isNotEmpty) changedTiles.add(Point(i, j));
     }
   }

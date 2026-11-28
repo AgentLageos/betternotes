@@ -77,9 +77,11 @@ pub fn mesh_close_document(doc: i64) {
 }
 
 /// Adds strokes (same ID replaces). Returns the page version after the change (0: not open).
+/// `positions` empty: new strokes go on top. Otherwise one per stroke, its index in the page's
+/// stroke list after the change, strokes sorted by it (undo puts strokes back where they were).
 #[frb(sync)]
-pub fn mesh_add_strokes(doc: i64, page: i64, strokes: Vec<MeshStroke>) -> u64 {
-    PAGES.add_strokes((doc, page), inputs(strokes))
+pub fn mesh_add_strokes(doc: i64, page: i64, strokes: Vec<MeshStroke>, positions: Vec<u32>) -> u64 {
+    PAGES.add_strokes((doc, page), inputs(strokes), &positions)
 }
 
 #[frb(sync)]
