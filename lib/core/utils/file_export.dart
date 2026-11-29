@@ -31,11 +31,11 @@ Future<String> exportEntities(List<FileSystemEntity> entities, Uri target) async
 const _channel = MethodChannel('betternotes/export');
 
 /// Copies [entities] (files and folders, recursively) into [targetDir]. A name that already exists
-/// there gets a suffix (`name_1.ext`, `name_2.ext`, …), the same rule as import; inside a newly
-/// created folder there are no clashes.
+/// there gets a counter ([freeName]), the same rule as import and as Android's export; inside a
+/// newly created folder there are no clashes.
 Future<void> copyEntitiesToDirectory(List<FileSystemEntity> entities, String targetDir) async {
   for (final entity in entities) {
-    final name = await _freeName(targetDir, p.basename(entity.path));
+    final name = await freeName(targetDir, p.basename(entity.path));
     await _copy(entity, p.join(targetDir, name));
   }
 }
@@ -51,8 +51,9 @@ Future<void> _copy(FileSystemEntity entity, String destination) async {
   }
 }
 
-/// [name], or [name] with a counter before the extension, whichever doesn't exist in [dir] yet.
-Future<String> _freeName(String dir, String name) async {
+/// [name], or [name] with a counter before the extension (`name (1).ext`, `name (2).ext`, …, like
+/// Android's document providers), whichever doesn't exist in [dir] yet. Used by import and export.
+Future<String> freeName(String dir, String name) async {
   var candidate = name;
   final base = p.basenameWithoutExtension(name);
   final extension = p.extension(name);
@@ -60,7 +61,7 @@ Future<String> _freeName(String dir, String name) async {
       await FileSystemEntity.type(p.join(dir, candidate), followLinks: false) !=
           FileSystemEntityType.notFound;
       counter++) {
-    candidate = '${base}_$counter$extension';
+    candidate = '$base ($counter)$extension';
   }
   return candidate;
 }

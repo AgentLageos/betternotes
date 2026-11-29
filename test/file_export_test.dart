@@ -40,7 +40,7 @@ void main() {
 
   test('existing files and folders in the target are never overwritten', () async {
     write(target.path, 'a.bnf', 'old');
-    write(target.path, 'a_1.bnf', 'old 1');
+    write(target.path, 'a (1).bnf', 'old 1');
     write(target.path, 'folder/b.bnf', 'old B');
     final a = write(source.path, 'a.bnf', 'new');
     write(source.path, 'folder/b.bnf', 'new B');
@@ -48,9 +48,9 @@ void main() {
     await copyEntitiesToDirectory([a, Directory(p.join(source.path, 'folder'))], target.path);
 
     expect(read('a.bnf'), 'old');
-    expect(read('a_1.bnf'), 'old 1');
-    expect(read('a_2.bnf'), 'new');
+    expect(read('a (1).bnf'), 'old 1');
+    expect(read('a (2).bnf'), 'new');
     expect(read('folder/b.bnf'), 'old B');
-    expect(read('folder_1/b.bnf'), 'new B');
+    expect(read('folder (1)/b.bnf'), 'new B');
   });
 }

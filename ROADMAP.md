@@ -1139,8 +1139,8 @@ thread; R7-05 passes with **~8k-vertex chunks**.
     `MainActivity` (channel `betternotes/export`, `exportToTree`), which creates files and folders
     through `DocumentsContract` on a background thread and copies from the paths (no file content
     over the channel). Desktop keeps the `dart:io` copy (file URI). Exports never overwrite: on
-    Android the provider renames (`name (1).ext`), on desktop `name_1.ext` like import (test
-    `file_export_test.dart`). Removed `MANAGE_EXTERNAL_STORAGE`, `READ/WRITE_EXTERNAL_STORAGE`,
+    Android the provider renames (`name (1).ext`), on desktop the same `name (1).ext` (`freeName`),
+    now also used by import (was `name_1.ext`, project owner) (test `file_export_test.dart`). Removed `MANAGE_EXTERNAL_STORAGE`, `READ/WRITE_EXTERNAL_STORAGE`,
     `READ_MEDIA_IMAGES`, `READ_MEDIA_DOWNLOADS` (merged manifest checked: none left).
     **Missing:** check on the tablet (one file, several files, folder with subfolders, name clash,
     Drive / SD card if available, import and image insert still work).
