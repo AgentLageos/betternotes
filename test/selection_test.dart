@@ -158,4 +158,64 @@ void main() {
     expect(SelectionTool.fromJson(old).controlColor, Colors.red);
     expect(SelectionTool().selectionColor, Colors.blue);
   });
+
+  testWidgets('a side handle scales along one axis only', (tester) async {
+    final strokes = [
+      for (final y in [40.0, 60.0])
+        Stroke(color: Colors.black, width: -1, points: [for (var x = 40.0; x <= 80; x += 2) PointModel(pos: Offset(x, y), width: 0.5)]),
+    ];
+    final page = PageModel(pageWidth: 210, pageHeight: 297, strokes: strokes);
+    final path = p.join(dir.path, 'doc.bnf');
+    late int docID;
+    await tester.runAsync(() async {
+      await (await createDocumentFile(path, DocumentModel(
+        pages: [page], created: DateTime(2026), author: 'a', title: 't',
+        pageList: [page.pageID], pageHeights: [page.pageHeight],
+      ))).close();
+      docID = (await container.read(openDocumentsProvider.notifier).open(path))!;
+      await container.read(documentProvider(docID).notifier).loadWindowPages();
+    });
+    await tester.pumpWidget(UncontrolledProviderScope(
+      container: container,
+      child: MaterialApp(home: Material(child: PageWidget(docID: docID, pageIndex: 0, pageID: page.pageID))),
+    ));
+    await tester.pump();
+    final state = tester.state<PageWidgetState>(find.byType(PageWidget));
+    final origin = tester.getTopLeft(find.descendant(of: find.byType(PageWidget), matching: find.byType(Stack)).first);
+
+    final lasso = await tester.startGesture(origin + const Offset(30, 30), kind: PointerDeviceKind.stylus);
+    for (final pos in const [Offset(30, 30), Offset(90, 30), Offset(90, 70), Offset(30, 70), Offset(30, 31)]) {
+      await lasso.moveTo(origin + pos);
+    }
+    await lasso.up();
+    await tester.pump();
+    expect(state.selectionActive, isTrue);
+
+    // Right side handle: middle of the right edge. Dragged 10 mm to the right (and 5 mm down,
+    // which must not matter).
+    final outline = state.selectionStrokes.last.points.map((p) => p.pos).toList();
+    final handle = (outline[3] + outline[2]) / 2;
+    final center = Rect.fromPoints(outline[0], outline[2]).center;
+    final drag = await tester.startGesture(origin + handle, kind: PointerDeviceKind.stylus);
+    await tester.pump();
+    expect(state.selectionOperation, 3, reason: 'side handle');
+    for (var i = 1; i <= 5; i++) {
+      await drag.moveTo(origin + handle + Offset(2.0 * i, 1.0 * i));
+    }
+    await drag.up();
+    await tester.pump();
+
+    final k = (handle.dx + 10 - center.dx) / (handle.dx - center.dx);
+    for (var s = 0; s < 2; s++) {
+      final original = strokes[s].points, scaled = state.activeStrokes[s].points;
+      for (var j = 0; j < original.length; j++) {
+        expect(scaled[j].pos.dx, closeTo(center.dx + (original[j].pos.dx - center.dx) * k, 1e-6));
+        expect(scaled[j].pos.dy, closeTo(original[j].pos.dy, 1e-9), reason: 'height unchanged');
+        expect(scaled[j].width, original[j].width);
+      }
+    }
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.runAsync(() => container.read(openDocumentsProvider.notifier).close(docID));
+  });
 }

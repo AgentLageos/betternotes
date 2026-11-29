@@ -6,6 +6,24 @@ import 'package:betternotes/features/editor/models/page/stroke.dart';
 import 'dart:core';
 
 
+/// The side handles of a selection outline (corners p0 top left, p1 bottom left, p2 bottom right,
+/// p3 top right): the middle of each edge and the unit axis it scales along (R10-03). Left and
+/// right scale along the top edge's direction, top and bottom along the left edge's.
+List<({Offset position, Offset axis})> selectionSideHandles(Stroke outline) {
+  final p = [for (final point in outline.points.take(4)) point.pos];
+  if (p.length < 4) return const [];
+  Offset unit(Offset v) => v.distance < 1e-9 ? Offset.zero : v / v.distance;
+  final across = unit(p[3] - p[0]);
+  final down = unit(p[1] - p[0]);
+  return [
+    (position: (p[0] + p[1]) / 2, axis: across),
+    (position: (p[3] + p[2]) / 2, axis: across),
+    (position: (p[0] + p[3]) / 2, axis: down),
+    (position: (p[1] + p[2]) / 2, axis: down),
+  ];
+}
+
+
 class SelectionDrawer extends StatelessWidget {
   final double width;
   final double height;
@@ -169,6 +187,10 @@ class SelectionPainter extends CustomPainter {
         canvas.drawRect(Rect.fromCenter(center: p1, width: size, height: size), paint);
         canvas.drawRect(Rect.fromCenter(center: p2, width: size, height: size), paint);
         canvas.drawRect(Rect.fromCenter(center: p3, width: size, height: size), paint);
+        // side handles (one axis) as dots, so they read differently from the corners
+        for (final handle in selectionSideHandles(stroke)) {
+          canvas.drawCircle(handle.position, size / 2, paint);
+        }
 
 
         Offset middlePoint = p1+(p3-p1)/2;

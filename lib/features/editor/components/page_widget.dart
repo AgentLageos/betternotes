@@ -99,7 +99,7 @@ class PageWidgetState extends ConsumerState<PageWidget> {
             transform: _selectionTransform,
             images: activeImages,
             // no highlight while scaling: its copies would be rebuilt on every move too
-            highlight: ref.read(settingsProvider).selectionHighlight && selectionOperation != 2
+            highlight: ref.read(settingsProvider).selectionHighlight && selectionOperation != 2 && selectionOperation != 3
                 ? _selectionColor
                 : null,
           )
@@ -631,6 +631,14 @@ class PageWidgetState extends ConsumerState<PageWidget> {
       selectionOperation = 2;           //scaling selection
 
     }
+    else if (tool is SelectionTool && selectionSideHandles(stroke).any((h) => (pointer - h.position).distance < hitRadius)) {
+      // side handle: scaling along one axis of the selection rectangle (R10-03)
+      final handle = selectionSideHandles(stroke).firstWhere((h) => (pointer - h.position).distance < hitRadius);
+      selectionOperation = 3;
+      _scaleAxis = handle.axis;
+      scaleCenter = null;
+      _lastAlong = null;
+    }
     else if (rect.contains(pointer)  && (tool is SelectionTool)) {
       selectionOperation = 0;       //moving selection
       lastDistance = null;
@@ -673,7 +681,7 @@ class PageWidgetState extends ConsumerState<PageWidget> {
     }
 
 
-    if(selectionOperation==0 || selectionOperation==1 || selectionOperation==2) {
+    if(selectionOperation==0 || selectionOperation==1 || selectionOperation==2 || selectionOperation==3) {
 
 
       for(final image in activeImages){
@@ -684,7 +692,13 @@ class PageWidgetState extends ConsumerState<PageWidget> {
       }
       // The drag starts here, so its first move isn't lost (it used to only set the start).
       final canvasBox = _canvasKey.currentContext?.findRenderObject() as RenderBox?;
-      if (canvasBox != null && selectionOperation != 2) oldPosition = canvasBox.globalToLocal(event.position);
+      if (canvasBox != null && selectionOperation != 2 && selectionOperation != 3) oldPosition = canvasBox.globalToLocal(event.position);
+      final axis = _scaleAxis;
+      if (canvasBox != null && selectionOperation == 3 && axis != null) {
+        final center = scaleCenter ??= selectionStrokes.last.getStrokeBounds().center;
+        final start = canvasBox.globalToLocal(event.position) - center;
+        _lastAlong = start.dx * axis.dx + start.dy * axis.dy;
+      }
       // Once per drag: hides the selection menu (moves themselves don't rebuild, R10-03).
       if (mounted) setState(() {});
     }
@@ -703,6 +717,9 @@ class PageWidgetState extends ConsumerState<PageWidget> {
     }
     else if(selectionOperation==2){
       scaleSelectionXY(currentPosition);
+    }
+    else if(selectionOperation==3){
+      scaleSelectionAxis(currentPosition);
     }
 
 
@@ -804,6 +821,42 @@ class PageWidgetState extends ConsumerState<PageWidget> {
 
 
   Offset? lastVector;
+
+  /// Side handle scaling (R10-03): the unit axis of the selection rectangle it scales along, and
+  /// the pointer's last distance from the centre along it.
+  Offset? _scaleAxis;
+  double? _lastAlong;
+
+  /// Scales the selection along [_scaleAxis] only, about its centre. Like the corner handles,
+  /// strokes with per-point widths keep them; images are stretched through their corners.
+  void scaleSelectionAxis(Offset currentPosition) {
+    final axis = _scaleAxis;
+    if (axis == null) return;
+    scaleCenter ??= selectionStrokes.last.getStrokeBounds().center;
+    final center = scaleCenter!;
+    double along(Offset p) => (p - center).dx * axis.dx + (p - center).dy * axis.dy;
+
+    final current = along(currentPosition);
+    final last = _lastAlong;
+    _lastAlong = current;
+    if (last == null || last.abs() < 0.001) return;
+    final k = current / last;
+
+    Offset scaled(Offset p) => p + axis * (along(p) * (k - 1));
+    activeStrokes = [
+      for (final stroke in activeStrokes)
+        if (stroke.width != -1) stroke.copyWith(width: max(stroke.width * sqrt(k.abs()), 0.001)) else stroke
+    ];
+    _mapSelectionPoints(scaled);
+    activeImages = [
+      for (final image in activeImages)
+        () {
+          final topLeft = scaled(image.position);
+          final bottomRight = scaled(image.position + Offset(image.width, image.height));
+          return image.copyWith(position: topLeft, width: bottomRight.dx - topLeft.dx, height: bottomRight.dy - topLeft.dy);
+        }(),
+    ];
+  }
 
   void scaleSelectionXY(Offset currentPosition) {
 
