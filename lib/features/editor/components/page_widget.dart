@@ -1,3 +1,4 @@
+import 'package:betternotes/core/utils/perf_log.dart';
 import 'dart:async';
 import 'dart:math';
 import 'dart:ui';
@@ -156,6 +157,7 @@ class PageWidgetState extends ConsumerState<PageWidget> {
 
   @override
   Widget build(BuildContext context) {
+    PerfLog.count('page build');
 
 
     final doc = ref.watch(documentProvider(docID));
