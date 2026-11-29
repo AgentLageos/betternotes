@@ -1,8 +1,5 @@
 import 'dart:async';
 import 'dart:io';
-import 'dart:ui' as ui;
-import 'package:betternotes/features/editor/models/page/image_model.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
@@ -11,17 +8,13 @@ import 'package:path/path.dart' as p;
 import 'package:betternotes/features/editor/editor_screen.dart';
 
 import '../../../core/providers/global_providers.dart';
-import '../../editor/data/document_file.dart';
-import '../../editor/models/page/document_model.dart';
-import '../../editor/models/page/page_model.dart';
 import '../../../l10n/app_localizations.dart';
 
-import 'package:pdfx/pdfx.dart';
+import '../providers/pdf_import_notifier.dart';
+import 'pdf_import_banner.dart';
 
 class FileManagerList extends ConsumerWidget implements PreferredSizeWidget {
 
-  /// True while a PDF import is running (see the PDF branch in build).
-  static bool _importRunning = false;
 
 
   final VoidCallback onCancelSelection;
@@ -72,6 +65,7 @@ class FileManagerList extends ConsumerWidget implements PreferredSizeWidget {
           tileColor: isSelected ? Theme.of(context).colorScheme.primaryContainer.withAlpha(128) : null,
 
           onLongPress: () {                                                     //when user long presses on content, the selection mode is enabled
+            if (blockedByPdfImport(context, ref)) return;                       //no file operations during a PDF import
             if (files.isNotEmpty) {onToggleSelection?.call(f);}                 //has to be in if to make sure its not null
           },
           onTap: () async {
@@ -80,6 +74,7 @@ class FileManagerList extends ConsumerWidget implements PreferredSizeWidget {
             } else if (isDir) {
               onLoadDir?.call(Directory(f.path));
             } else if (f.path.endsWith('.bnf') || f.path.endsWith('.bnf2')) {
+              if (blockedByPdfImport(context, ref)) return;
               final stringFile = f.path;
 
               Navigator.push(context, MaterialPageRoute(builder: (_) => const LoadingPage()),);
@@ -111,43 +106,11 @@ class FileManagerList extends ConsumerWidget implements PreferredSizeWidget {
               );
 
             } else if (f.path.toLowerCase().endsWith('.pdf')) {
-
+              if (blockedByPdfImport(context, ref)) return;      //one import at a time
               final shouldImport = await _showImportPdfDialog(context);
-
-              if (!shouldImport) {
-                return;
-              }
-
-              print("HIIII");
-
-              // Only one import at a time: the import uses the editor's document slot, so a second
-              // import (or opening a note) while one is running would replace its document.
-              if (_importRunning || !context.mounted) return;
-              _importRunning = true;
-
-              // (pages done, total pages); null until the PDF is opened
-              final progress = ValueNotifier<(int, int)?>(null);
-              Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => LoadingPage(blockBack: true, progress: progress)),
-              );
-
-              try {
-                await _importPdf(f.path, ref, progress);
-                if (context.mounted) Navigator.pop(context);      //close the loading page
-                onLoadDir?.call(currentDir);                       //show the new note
-              } catch (e) {
-                print("file_manager_list: importPdf failed: $e");
-                if (context.mounted) {
-                  Navigator.pop(context);
-                  await _showImportErrorDialog(context, e);
-                }
-              } finally {
-                _importRunning = false;
-                progress.dispose();
-              }
-
-
+              if (!shouldImport) return;
+              // Runs in pdfImportProvider; the file manager shows its progress in a banner.
+              ref.read(pdfImportProvider.notifier).start(f.path);
             }
 
           },
@@ -182,30 +145,6 @@ class FileManagerList extends ConsumerWidget implements PreferredSizeWidget {
   }
 
 
-  Future<void> _showImportErrorDialog(
-      BuildContext context,
-      Object error,
-      ) async {
-    await showDialog<void>(
-      context: context,
-      builder: (context) {
-        return AlertDialog(
-          title: Text(AppLocalizations.of(context)!.import_failed),
-          content: Text(AppLocalizations.of(context)!.import_pdf_failed(error.toString())),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: Text(AppLocalizations.of(context)!.ok),
-            ),
-          ],
-        );
-      },
-    );
-  }
-
-
-
-
   Future<void> _showOpenErrorDialog(BuildContext context, Object error) async {
     await showDialog<void>(
       context: context,
@@ -225,161 +164,17 @@ class FileManagerList extends ConsumerWidget implements PreferredSizeWidget {
   }
 
 
-  Future<void> _importPdf(String path, WidgetRef ref, ValueNotifier<(int, int)?> progress) async {
-
-    final newPath = await _freeBnfPath(path);
-
-    final document = await PdfDocument.openFile(path);
-
-    print('Page count: ${document.pagesCount}');
-
-    if (document.pagesCount == 0) return;
-
-    final file = File(newPath);
-    final defaultPage = ref.read(editorSetupProvider)[editorIndex].defaultPage;
-    DocumentModel newDoc = DocumentModel(pages: [], defaultPage: defaultPage, author: 'name', title: 'title', created: DateTime.now(), pageHeights: [], pageList: []);
-    await (await createDocumentFile(file.path, newDoc)).close();
-
-
-    final docID = await ref.read(openDocumentsProvider.notifier).open(newPath);
-    if (docID == null) {
-      await document.close();
-      return;
-    }
-
-    progress.value = (0, document.pagesCount);
-
-    for (int i = 1; i <= document.pagesCount; i++) {
-      final page = await document.getPage(i);
-
-      print('Page $i');
-      print('Width: ${page.width}');
-      print('Height: ${page.height}');
-
-      // PDF page sizes are in points (1/72 inch); page units are millimetres.
-      final height = page.height * 25.4 / 72;
-      final width = page.width * 25.4 / 72;
-
-      PageModel newPage = PageModel(pageHeight: height, pageWidth: width);
-
-
-
-      final image = await page.render(
-        width: page.width*2,          //2 px per point (same resolution as before)
-        height: page.height*2,
-      );
-      if (image != null) {
-        final Uint8List bytes = image.bytes;
-
-        final ui.Image uiImage = await bytesToUiImage(bytes);
-
-        final background = ImageModel(height: height, width: width, position: Offset(0,0), rotation: 0, image: uiImage, encodedBytes: bytes);
-        print("file_manager_list: importpdf: $uiImage");
-        newPage = newPage.copyWith(backgroundImage: background);
-
-        print("file_manager_list: importpdf: ${newDoc.pageHeights.length}");
-
-
-
-        if (!ref.read(openDocumentsProvider).contains(docID)) {
-          throw StateError('The document was closed during the import, $newPath is incomplete.');
-        }
-        final notifier = ref.read(documentProvider(docID).notifier);
-        await notifier.modifyPages([newPage], [ref.read(documentProvider(docID)).pageList.length], []);
-        await notifier.saveDoc([newPage]);
-
-
-      }
-      await page.close();
-      progress.value = (i, document.pagesCount);
-    }
-
-    await document.close();
-
-
-    await ref.read(openDocumentsProvider.notifier).close(docID);
-
-
-
-
-
-    return;
-
-  }
-
-
-  /// Path for the note created from the PDF at [pdfPath]: same folder and name with a `.bnf`
-  /// extension. If that file exists, `name (1).bnf`, `name (2).bnf`, ... is used, so neither the
-  /// PDF nor an existing note is overwritten.
-  Future<String> _freeBnfPath(String pdfPath) async {
-    final dir = p.dirname(pdfPath);
-    final name = p.basenameWithoutExtension(pdfPath);
-    String candidate = p.join(dir, '$name.bnf');
-    for (int i = 1; await FileSystemEntity.type(candidate) != FileSystemEntityType.notFound; i++) {
-      candidate = p.join(dir, '$name ($i).bnf');
-    }
-    return candidate;
-  }
-
-
-  Future<ui.Image> bytesToUiImage(Uint8List bytes) async {
-    final codec = await ui.instantiateImageCodec(bytes);
-    final frame = await codec.getNextFrame();
-
-    return frame.image;
-  }
-
-
-
-
-
-
-
-
-
   @override
   Size get preferredSize => Size.fromHeight(height1); // any height
 }
 
 
+/// Spinner shown while a note opens.
 class LoadingPage extends StatelessWidget {
-  /// If true, the back button/gesture can't close the page (used while an import runs).
-  final bool blockBack;
-
-  /// Optional progress as (done, total). Shows a progress bar and "done / total" when set,
-  /// otherwise a spinner.
-  final ValueListenable<(int, int)?>? progress;
-
-  const LoadingPage({super.key, this.blockBack = false, this.progress});
+  const LoadingPage({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return PopScope(
-      canPop: !blockBack,
-      child: Scaffold(
-        body: Center(
-          child: progress == null
-              ? const CircularProgressIndicator()
-              : ValueListenableBuilder<(int, int)?>(
-                  valueListenable: progress!,
-                  builder: (context, value, _) {
-                    if (value == null) return const CircularProgressIndicator();
-                    final (done, total) = value;
-                    return Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 48),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          LinearProgressIndicator(value: total == 0 ? null : done / total),
-                          const SizedBox(height: 12),
-                          Text('$done / $total'),
-                        ],
-                      ),
-                    );
-                  },
-                ),
-        ),
-      ),
-    );
+    return const Scaffold(body: Center(child: CircularProgressIndicator()));
   }
 }

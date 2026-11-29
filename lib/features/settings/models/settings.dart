@@ -45,6 +45,11 @@ class Settings {
   final bool debugMode; //when enabled shows additional information like grid of page-tiles and pageID
   /// Coarser overview levels in the mesh renderer (R8-03, developer setting).
   final bool coarseOverview;
+  /// Resolution of imported PDF pages in pixels per PDF point (1/72 inch), developer setting.
+  /// 6 = 432 dpi (default, project owner 2026-11-29); [pdfResolutions] are the choices.
+  final int pdfPixelsPerPoint;
+  static const pdfResolutions = [2, 3, 4, 6];
+  static const defaultPdfPixelsPerPoint = 6;
 
 
 
@@ -67,6 +72,7 @@ class Settings {
     bool? debugMode,
     RendererChoice? renderer,
     bool? coarseOverview,
+    int? pdfPixelsPerPoint,
     ThemeData? theme,
     bool? restartRequest,
   }) : darkMode = darkMode ?? false,
@@ -85,6 +91,7 @@ class Settings {
         debugMode = debugMode ?? false,
         renderer = renderer ?? RendererChoice.mesh,
         coarseOverview = coarseOverview ?? false,
+        pdfPixelsPerPoint = pdfPixelsPerPoint ?? defaultPdfPixelsPerPoint,
         theme = theme ?? ThemeData(colorScheme: ColorScheme.fromSeed(seedColor: Colors.blue ,brightness: Brightness.light,)),
         restartRequest = restartRequest ?? false
   ;
@@ -108,6 +115,7 @@ class Settings {
     bool? debugMode,
     RendererChoice? renderer,
     bool? coarseOverview,
+    int? pdfPixelsPerPoint,
     ThemeData? theme,
     bool? restartRequest,
 
@@ -130,6 +138,7 @@ class Settings {
       debugMode: debugMode ?? this.debugMode,
       renderer: renderer ?? this.renderer,
       coarseOverview: coarseOverview ?? this.coarseOverview,
+      pdfPixelsPerPoint: pdfPixelsPerPoint ?? this.pdfPixelsPerPoint,
       theme: theme ?? this.theme,
       restartRequest: restartRequest ?? this.restartRequest,
 

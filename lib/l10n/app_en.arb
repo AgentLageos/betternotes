@@ -67,6 +67,8 @@
   "renderer_hint": "Applies to documents opened afterwards. Classic is the older renderer, kept in case the mesh renderer misbehaves on a device.",
   "coarse_overview": "Coarser overview levels",
   "coarse_overview_hint": "Mesh renderer: fewer vertices when zoomed far out; small loops look angular",
+  "pdf_resolution": "PDF import resolution",
+  "pdf_resolution_hint": "Pixels per PDF point for newly imported pages. Higher is sharper but uses more memory and storage and imports slower.",
   "manage_app_permissions":"Manage App Permissions",
 
 
@@ -190,6 +192,13 @@
   "import_failed": "Import failed",
   "import_pdf_failed": "The PDF could not be imported.\n\n{error}",
   "@import_pdf_failed": {"placeholders": {"error": {"type": "String"}}},
+  "pdf_import_progress": "Importing {name}: {done} / {total} pages. Keep the app open.",
+  "@pdf_import_progress": {"placeholders": {"name": {"type": "String"}, "done": {"type": "int"}, "total": {"type": "int"}}},
+  "pdf_import_opening": "Opening {name}…",
+  "@pdf_import_opening": {"placeholders": {"name": {"type": "String"}}},
+  "pdf_import_done": "Imported {name}",
+  "@pdf_import_done": {"placeholders": {"name": {"type": "String"}}},
+  "pdf_import_wait": "Please wait until the PDF import is finished.",
   "invalid_input": "Invalid input",
   "advanced_settings": "Advanced Settings",
   "more_settings_here": "More settings will appear here",

@@ -1125,7 +1125,7 @@ thread; R7-05 passes with **~8k-vertex chunks**.
   `custom_interactive_viewer.dart`) against upstream; document what was changed and reduce to a
   small subclass/wrapper where possible. The gesture detector redefines `RawGestureDetector` and
   `GestureRecognizerFactory` with the same names as Flutter's.
-- [~] **P6-03** Android: `MANAGE_EXTERNAL_STORAGE` will likely be rejected by the Play Store;
+- [x] **P6-03** Android: `MANAGE_EXTERNAL_STORAGE` will likely be rejected by the Play Store;
   switch to scoped storage / SAF where possible. **(high)**
   - Found: export (`exportFilesWithPicker` in `file_manager_screen.dart`) turned the picked folder
     into a path (`FilePicker.getDirectoryPath`, deprecated) and copied with `dart:io`, which fails
@@ -1142,8 +1142,8 @@ thread; R7-05 passes with **~8k-vertex chunks**.
     Android the provider renames (`name (1).ext`), on desktop the same `name (1).ext` (`freeName`),
     now also used by import (was `name_1.ext`, project owner) (test `file_export_test.dart`). Removed `MANAGE_EXTERNAL_STORAGE`, `READ/WRITE_EXTERNAL_STORAGE`,
     `READ_MEDIA_IMAGES`, `READ_MEDIA_DOWNLOADS` (merged manifest checked: none left).
-    **Missing:** check on the tablet (one file, several files, folder with subfolders, name clash,
-    Drive / SD card if available, import and image insert still work).
+    Checked on the tablet by the project owner 2026-11-29: export of files and folders, name
+    clashes, import (`name (1)`) and image insert work without any storage permission.
 - [~] **P6-04** Android release signing: built with CI-04 (`android/key.properties`, see there).
 - [-] **P6-05** CI (GitHub Actions): moved to the CI section (CI-01..CI-08).
 - [ ] **P6-06** README: project status (early), tested platforms, build instructions incl. Rust.
@@ -1154,3 +1154,19 @@ thread; R7-05 passes with **~8k-vertex chunks**.
   (SAF tree URI; needs file access through the URI instead of `dart:io` paths, affects lazy
   loading and saving), automatic export / backup to a picked folder, Android Auto Backup
   (size limits). Found 2026-11-29 during P6-03.
+- [~] **P6-08** PDF import (current pdfx path, until M6): progress and resolution (project owner,
+  2026-11-29, after a 300+ page PDF). Decided with the project owner: a small banner below the file
+  manager's top bar instead of the full-screen loading page; browsing folders and the settings
+  stay usable, opening notes, file operations and a second import are blocked meanwhile (option
+  a); resolution adjustable in the developer settings, default 6 px per PDF point (432 dpi, was 2).
+  Done 2026-11-29 (branch `pdf-import/progress-banner`, based on `p6-03/saf-export`): the import
+  moved from the list widget into `pdfImportProvider` (`pdf_import_notifier.dart`), so it keeps
+  running while the user navigates; `PdfImportBanner` shows "Importing name: n / total pages. Keep
+  the app open." with a progress bar, then "Imported name" (hides after 4 s, list refreshed) or the
+  error (until closed). Long press (selection), opening notes, PDFs and file import are refused
+  with a message while it runs; a running selection / move / copy is cancelled when an import
+  starts; back is blocked. **Settings → Advanced:** "PDF import resolution" 2× / 3× / 4× / 6×
+  (`pdfPixelsPerPoint`), the longest side is capped at 8192 px (GPU texture limit). Test
+  `pdf_import_banner_test.dart`. The old progress bar did move (checked in a test); with 300+
+  pages one page is ~0.3 % of the bar. **Missing:** check on the tablet (import time and memory at
+  6×, banner, blocked actions).
