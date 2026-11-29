@@ -49,8 +49,8 @@ Future<StartupConfig> loadStartupConfig() async {
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await RustLib.init();          //loads the Rust renderer library (bn_renderer, Phase 5)
-  print('main: Rust renderer ${rendererVersion()}');
+  await RustLib.init();          //loads the Rust library (bn_renderer: meshes for the mesh renderer)
+  print('main: Rust library ${rendererVersion()}');
   final config = await loadStartupConfig();
   runApp(
     ProviderScope(

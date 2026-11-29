@@ -1,13 +1,12 @@
 
+import 'dart:ui' as ui;
+
 import 'package:betternotes/core/utils/draw_strokes.dart';
 import 'package:flutter/material.dart';
-
 
 import 'package:betternotes/features/editor/models/page/stroke.dart';
 import 'package:betternotes/features/editor/models/page/point.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-
-import 'dart:core';
 
 import '../../../core/providers/global_providers.dart';
 import '../models/page/image_model.dart';
@@ -18,16 +17,12 @@ import '../rendering/mesh_page_renderer.dart';
 import 'package:betternotes/core/utils/color_channels.dart';
 
 
-
-
-
 class DrawerWidget extends ConsumerStatefulWidget {
   final int pageID;
   final int docID;
   final List<Stroke> activeStrokes;
   final List<Stroke> erasedStrokes;
   final List<Stroke> laserStrokes;
-
 
   const DrawerWidget({
     super.key,
@@ -36,7 +31,6 @@ class DrawerWidget extends ConsumerStatefulWidget {
     required this.activeStrokes,
     required this.erasedStrokes,
     required this.laserStrokes,
-
   });
 
 
@@ -114,7 +108,15 @@ class DrawerWidgetState extends ConsumerState<DrawerWidget> {
 }
 
 
+/// Paints one page: background, images, ink and the strokes being drawn, erased or moved.
+///
+/// Two renderers share this painter (D21): with the mesh renderer [meshes] holds the page and
+/// [tiles] is empty; with the classic Dart renderer [meshes] is null and the page comes from the
+/// raster [tiles]. Strokes in [erasedStrokes] must not show: the mesh renderer hides them in Rust
+/// (`DrawerWidgetState._updateHidden`), the Dart renderer skips the tiles they touch and redraws
+/// those tiles' other strokes directly.
 class ActivePainter extends CustomPainter {
+  /// Raster tiles of the Dart renderer (empty with the mesh renderer).
   final List<List<Tile>> tiles;
   /// Meshes of the mesh renderer (null otherwise); repaints when new ones arrive.
   final PageMeshes? meshes;
@@ -130,146 +132,30 @@ class ActivePainter extends CustomPainter {
   final bool debugMode;
   final List<Stroke> laserStrokes;
 
-  ActivePainter({required this.tiles, this.meshes, this.meshRenderer, required this.docID, //required this.erasedStrokes,
-    required this.activeStrokes, required this.page, required this.images, required this.debugMode, required this.erasedStrokes, required this.laserStrokes, required this.backgroundImage //required this.erasedStrokeIDs
+  ActivePainter({
+    required this.tiles,
+    this.meshes,
+    this.meshRenderer,
+    required this.docID,
+    required this.activeStrokes,
+    required this.page,
+    required this.images,
+    required this.debugMode,
+    required this.erasedStrokes,
+    required this.laserStrokes,
+    required this.backgroundImage,
   }) : super(repaint: meshes);
 
   @override
   void paint(Canvas canvas, Size size) {
     meshes?.paintBackground(canvas);              //background (line pattern)
-
-    var drawnStrokesIDs = <int>[];
-
-
-    final erasedStrokeIDs = erasedStrokes.map((s) => s.strokeID).toList();
-
-    for (int row = 0; row < tiles.length; row++) {
-      for (int col = 0; col < tiles[0].length; col++) {
-        final tile = tiles[row][col];
-
-        if (tile.backgroundImage != null) {
-          canvas.drawImageRect(
-            tile.backgroundImage!,
-            Rect.fromLTWH(
-              0,
-              0,
-              tile.backgroundImage!.width.toDouble(),
-              tile.backgroundImage!.height.toDouble(),
-            ),
-            tile.rect,
-            Paint()..filterQuality = FilterQuality.high,
-          );
-        }
-
-
-        for (int i = 0; i<erasedStrokes.length; i++) {
-          if (tile.checkIfStrokeInRect(erasedStrokes[i])) {                     //check if this tile is affected by erasing
-            canvas.drawRect(tile.rect, Paint()..color = page.pageColor);
-            if (tile.backgroundImage != null) {
-              canvas.drawImageRect(
-                tile.backgroundImage!,
-                Rect.fromLTWH(0, 0, tile.backgroundImage!.width.toDouble(), tile.backgroundImage!.height.toDouble()),
-                tile.rect,
-                  Paint()..filterQuality = FilterQuality.high,
-              );
-            } //else canvas.drawRect(tile.rect, Paint()..color = page.pageColor);
-            break;
-          }
-        }
-
-
-
-
-      }
-    }
-
-
-    Paint paint = Paint();
-
-    final background = backgroundImage?.image;
-    if (backgroundImage != null && background != null) {
-
-      final src = Rect.fromLTWH(0, 0, background.width.toDouble(), background.height.toDouble(),);
-      Rect dst = Rect.fromPoints(backgroundImage!.position, backgroundImage!.position + Offset(backgroundImage!.width, backgroundImage!.height),);
-      final center = dst.center;
-      canvas.save();
-      canvas.translate(center.dx, center.dy);
-      canvas.rotate(backgroundImage!.rotation);
-      canvas.translate(-center.dx, -center.dy);
-      canvas.drawImageRect(background, src, dst, paint);
-      canvas.restore();
-    }
-
-    for(final image in images){         //images lie between background and ink
-      Rect src = Rect.fromLTWH(0, 0, image.image.width.toDouble(), image.image.height.toDouble(),);
-      Rect dst = Rect.fromPoints(image.position, image.position + Offset(image.width, image.height),);
-      final center = dst.center;
-      canvas.save();
-      canvas.translate(center.dx, center.dy);
-      canvas.rotate(image.rotation);
-      canvas.translate(-center.dx, -center.dy);
-      canvas.drawImageRect(image.image, src, dst, paint);
-      canvas.restore();
-    }
-
+    _paintTileBackgrounds(canvas);
+    _paintImages(canvas);                         //images lie between background and ink
     meshes?.paintInk(canvas);                     //ink
+    final redrawIDs = _paintTileInk(canvas);
 
-
-
-
-
-    for (int row = 0; row < tiles.length; row++) {
-      for (int col = 0; col < tiles[0].length; col++) {
-        final tile = tiles[row][col];
-
-        bool drawTile = true;
-
-
-        for (int i = 0; i<erasedStrokes.length; i++) {
-          if (tile.checkIfStrokeInRect(erasedStrokes[i])) {                     //check if this tile is affected by erasing
-
-            if (debugMode) canvas.drawRect(tile.rect, Paint()..color = Colors.red.withValues(alpha: 0.4));
-
-            for (final abs in tile.aStrokes) {          //add the other strokes that the tile touches to the active strokes, but not the ones being erased
-              if (erasedStrokeIDs.any((s) => s == abs.strokeID)) continue;
-              if (!drawnStrokesIDs.contains(abs.strokeID)) {
-                drawnStrokesIDs.add(abs.strokeID);
-              }
-            }
-            drawTile = false;
-            break;
-          }
-        }
-        if (tile.image != null && drawTile) {
-          canvas.drawImageRect(
-            tile.image!,
-            Rect.fromLTWH(0, 0, tile.image!.width.toDouble(),
-                tile.image!.height.toDouble()),
-            tile.rect,
-            Paint()..filterQuality = FilterQuality.high
-
-          );
-        }
-
-        if(debugMode) {
-          final border = Paint()..color = Colors.purpleAccent..style = PaintingStyle.stroke..strokeWidth = 0.3;
-          canvas.drawRect(tile.rect, border);
-        }
-
-
-
-
-      }
-    }
-
-
-    final idSet = drawnStrokesIDs.toSet();
-
-
-    List<Stroke> strokes = page.strokes.where((s) => idSet.contains(s.strokeID)).toList();
-    strokes.addAll(activeStrokes);
-
-
+    final strokes = page.strokes.where((s) => redrawIDs.contains(s.strokeID)).toList()
+      ..addAll(activeStrokes);
     final meshRenderer = this.meshRenderer;
     if (meshRenderer != null) {
       for (final stroke in strokes) {
@@ -279,32 +165,109 @@ class ActivePainter extends CustomPainter {
       drawStrokes(canvas, strokes, 1, 0);
     }
 
-
-    if (laserStrokes.isNotEmpty) {
-
-      List<Stroke> laserCores = [];
-      for (int i = 0; i<laserStrokes.length; i++) {
-        List<PointModel> points= [];
-        for (int j= 0; j<laserStrokes[i].points.length; j++){
-          points.add(PointModel(pos: laserStrokes[i].points[j].pos, width: laserStrokes[i].points[j].width/2));
-        }
-        laserCores.add(Stroke(color: Colors.white.withAlpha(laserStrokes[i].color.alpha8), width: -1, points: points));
-      }
-
-
-      drawStrokes(canvas, laserStrokes, 1, 0);
-      drawStrokes(canvas, laserCores, 1, 0);
-
-    }
-
-
-
+    _paintLaser(canvas);
   }
 
+  bool _touchesErased(Tile tile) => erasedStrokes.any(tile.checkIfStrokeInRect);
+
+  void _drawTileImage(Canvas canvas, Tile tile, ui.Image image) {
+    canvas.drawImageRect(
+      image,
+      Rect.fromLTWH(0, 0, image.width.toDouble(), image.height.toDouble()),
+      tile.rect,
+      Paint()..filterQuality = FilterQuality.high,
+    );
+  }
+
+  /// Dart renderer: background (line pattern) of every tile. Tiles touched by an erased stroke are
+  /// cleared to the page colour first.
+  void _paintTileBackgrounds(Canvas canvas) {
+    for (final row in tiles) {
+      for (final tile in row) {
+        final background = tile.backgroundImage;
+        if (background != null) _drawTileImage(canvas, tile, background);
+
+        if (_touchesErased(tile)) {
+          canvas.drawRect(tile.rect, Paint()..color = page.pageColor);
+          if (background != null) _drawTileImage(canvas, tile, background);
+        }
+      }
+    }
+  }
+
+  /// The page's background image, then its images, each rotated about its centre.
+  void _paintImages(Canvas canvas) {
+    final paint = Paint();
+
+    void drawRotated(ui.Image image, Offset position, double width, double height, double rotation) {
+      final src = Rect.fromLTWH(0, 0, image.width.toDouble(), image.height.toDouble());
+      final dst = Rect.fromPoints(position, position + Offset(width, height));
+      final center = dst.center;
+      canvas.save();
+      canvas.translate(center.dx, center.dy);
+      canvas.rotate(rotation);
+      canvas.translate(-center.dx, -center.dy);
+      canvas.drawImageRect(image, src, dst, paint);
+      canvas.restore();
+    }
+
+    final background = backgroundImage;
+    final backgroundPixels = background?.image;
+    if (background != null && backgroundPixels != null) {
+      drawRotated(backgroundPixels, background.position, background.width, background.height, background.rotation);
+    }
+    for (final image in images) {
+      drawRotated(image.image, image.position, image.width, image.height, image.rotation);
+    }
+  }
+
+  /// Dart renderer: ink of every tile, except tiles touched by an erased stroke. Returns the IDs of
+  /// the other strokes in those skipped tiles; they are drawn directly instead.
+  Set<int> _paintTileInk(Canvas canvas) {
+    final erasedIDs = {for (final s in erasedStrokes) s.strokeID};
+    final redrawIDs = <int>{};
+
+    for (final row in tiles) {
+      for (final tile in row) {
+        if (_touchesErased(tile)) {
+          if (debugMode) canvas.drawRect(tile.rect, Paint()..color = Colors.red.withValues(alpha: 0.4));
+          for (final piece in tile.aStrokes) {
+            if (!erasedIDs.contains(piece.strokeID)) redrawIDs.add(piece.strokeID);
+          }
+        } else {
+          final image = tile.image;
+          if (image != null) _drawTileImage(canvas, tile, image);
+        }
+
+        if (debugMode) {
+          final border = Paint()..color = Colors.purpleAccent..style = PaintingStyle.stroke..strokeWidth = 0.3;
+          canvas.drawRect(tile.rect, border);
+        }
+      }
+    }
+    return redrawIDs;
+  }
+
+  /// Laser strokes (still drawn by the Dart path with both renderers, R10-04): the coloured stroke
+  /// with a white core of half the width.
+  void _paintLaser(Canvas canvas) {
+    if (laserStrokes.isEmpty) return;
+
+    final laserCores = [
+      for (final laser in laserStrokes)
+        Stroke(
+          color: Colors.white.withAlpha(laser.color.alpha8),
+          width: -1,
+          points: [for (final point in laser.points) PointModel(pos: point.pos, width: point.width / 2)],
+        ),
+    ];
+
+    drawStrokes(canvas, laserStrokes, 1, 0);
+    drawStrokes(canvas, laserCores, 1, 0);
+  }
 
   @override
   bool shouldRepaint(covariant ActivePainter oldDelegate) {
     return false;
   }
 }
-

@@ -385,13 +385,14 @@ class MeshCoarseOverviewNotifier extends Notifier<bool> {
   void set(bool value) => state = value;
 }
 
-/// Whether newly opened documents use the mesh renderer (developer setting, R12-01). Set by the
-/// settings notifier; a separate provider so documents don't depend on the settings file (tests).
+/// Whether newly opened documents use the mesh renderer (the default; the classic Dart renderer is
+/// the fallback, Settings → Editor → Renderer, R11-02). Set by the settings notifier; a separate
+/// provider so documents don't depend on the settings file (tests).
 final meshRendererEnabledProvider = NotifierProvider<MeshRendererEnabledNotifier, bool>(MeshRendererEnabledNotifier.new);
 
 class MeshRendererEnabledNotifier extends Notifier<bool> {
   @override
-  bool build() => false;
+  bool build() => true;
 
   void set(bool value) => state = value;
 }

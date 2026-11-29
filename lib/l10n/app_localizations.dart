@@ -401,17 +401,29 @@ abstract class AppLocalizations {
   /// **'Debug Mode'**
   String get debug_mode;
 
-  /// No description provided for @mesh_renderer.
+  /// No description provided for @renderer.
   ///
   /// In en, this message translates to:
-  /// **'Mesh renderer (experimental)'**
-  String get mesh_renderer;
+  /// **'Renderer'**
+  String get renderer;
 
-  /// No description provided for @mesh_renderer_hint.
+  /// No description provided for @renderer_mesh.
   ///
   /// In en, this message translates to:
-  /// **'New renderer in development; applies to documents opened afterwards'**
-  String get mesh_renderer_hint;
+  /// **'Mesh'**
+  String get renderer_mesh;
+
+  /// No description provided for @renderer_classic.
+  ///
+  /// In en, this message translates to:
+  /// **'Classic (fallback)'**
+  String get renderer_classic;
+
+  /// No description provided for @renderer_hint.
+  ///
+  /// In en, this message translates to:
+  /// **'Applies to documents opened afterwards. Classic is the older renderer, kept in case the mesh renderer misbehaves on a device.'**
+  String get renderer_hint;
 
   /// No description provided for @coarse_overview.
   ///

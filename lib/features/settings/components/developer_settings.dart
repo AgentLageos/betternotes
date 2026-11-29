@@ -45,15 +45,6 @@ class _DeveloperSettingsState extends ConsumerState<DeveloperSettings> {
         ),
 
         SwitchListTile(
-          title: Text(language.mesh_renderer),
-          subtitle: Text(language.mesh_renderer_hint),
-          value: settings.meshRenderer,
-          onChanged: (value) async {
-            await ref.read(settingsProvider.notifier).setMeshRenderer(value);
-          },
-        ),
-
-        SwitchListTile(
           title: Text(language.coarse_overview),
           subtitle: Text(language.coarse_overview_hint),
           value: settings.coarseOverview,

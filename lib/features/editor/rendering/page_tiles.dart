@@ -8,12 +8,12 @@ import '../models/page/stroke.dart';
 import '../models/page/tile.dart';
 import 'page_renderer.dart' show addedStrokePositions;
 
-/// Render state of the current Dart renderer: one tile grid per page, keyed by document and page
+/// Render state of the classic Dart renderer (the fallback, D21): one tile grid per page, keyed by document and page
 /// (the same file can be open twice, with the same page IDs).
 ///
 /// Kept out of [PageModel] (P4-01): pages are immutable values shared with older states and the
 /// undo history, while tiles are a mutable cache that the renderer updates in place.
-/// Only [DartPageRenderer] writes to it; widgets read it. Replaced by the Rust renderer in Phase 5 (R5-03).
+/// Only [DartPageRenderer] writes to it; widgets read it. The mesh renderer doesn't use it.
 
 /// Identifies a page of an open document.
 typedef PageKey = ({int docID, int pageID});

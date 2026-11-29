@@ -8,9 +8,8 @@ import 'page_renderer.dart';
 import 'page_tiles.dart';
 import 'tile_renderer.dart';
 
-/// The current Dart renderer behind [PageRenderer]: 20 mm tiles rendered by the [TileRenderer]
+/// The classic Dart renderer behind [PageRenderer] (the fallback, D21; the mesh renderer is the default): 20 mm tiles rendered by the [TileRenderer]
 /// isolate pool, stored in [pageTilesProvider] where `DrawerWidget` paints them from.
-/// Replaced by the Rust renderer in Phase 5 (R5-03).
 class DartPageRenderer implements PageRenderer {
   DartPageRenderer(this._ref);
 
