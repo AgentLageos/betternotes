@@ -714,14 +714,17 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   MeshStroke dco_decode_mesh_stroke(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 5)
-      throw Exception('unexpected arr length: expect 5 but see ${arr.length}');
+    if (arr.length != 8)
+      throw Exception('unexpected arr length: expect 8 but see ${arr.length}');
     return MeshStroke(
       id: dco_decode_i_64(arr[0]),
       color: dco_decode_u_32(arr[1]),
       smooth: dco_decode_bool(arr[2]),
       marker: dco_decode_bool(arr[3]),
-      points: dco_decode_list_prim_f_32_strict(arr[4]),
+      dashOn: dco_decode_f_32(arr[4]),
+      dashOff: dco_decode_f_32(arr[5]),
+      solidFrom: dco_decode_u_32(arr[6]),
+      points: dco_decode_list_prim_f_32_strict(arr[7]),
     );
   }
 
@@ -909,12 +912,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_color = sse_decode_u_32(deserializer);
     var var_smooth = sse_decode_bool(deserializer);
     var var_marker = sse_decode_bool(deserializer);
+    var var_dashOn = sse_decode_f_32(deserializer);
+    var var_dashOff = sse_decode_f_32(deserializer);
+    var var_solidFrom = sse_decode_u_32(deserializer);
     var var_points = sse_decode_list_prim_f_32_strict(deserializer);
     return MeshStroke(
       id: var_id,
       color: var_color,
       smooth: var_smooth,
       marker: var_marker,
+      dashOn: var_dashOn,
+      dashOff: var_dashOff,
+      solidFrom: var_solidFrom,
       points: var_points,
     );
   }
@@ -1123,6 +1132,9 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_u_32(self.color, serializer);
     sse_encode_bool(self.smooth, serializer);
     sse_encode_bool(self.marker, serializer);
+    sse_encode_f_32(self.dashOn, serializer);
+    sse_encode_f_32(self.dashOff, serializer);
+    sse_encode_u_32(self.solidFrom, serializer);
     sse_encode_list_prim_f_32_strict(self.points, serializer);
   }
 

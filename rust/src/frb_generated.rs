@@ -718,12 +718,18 @@ impl SseDecode for crate::api::mesh::MeshStroke {
         let mut var_color = <u32>::sse_decode(deserializer);
         let mut var_smooth = <bool>::sse_decode(deserializer);
         let mut var_marker = <bool>::sse_decode(deserializer);
+        let mut var_dashOn = <f32>::sse_decode(deserializer);
+        let mut var_dashOff = <f32>::sse_decode(deserializer);
+        let mut var_solidFrom = <u32>::sse_decode(deserializer);
         let mut var_points = <Vec<f32>>::sse_decode(deserializer);
         return crate::api::mesh::MeshStroke {
             id: var_id,
             color: var_color,
             smooth: var_smooth,
             marker: var_marker,
+            dash_on: var_dashOn,
+            dash_off: var_dashOff,
+            solid_from: var_solidFrom,
             points: var_points,
         };
     }
@@ -876,6 +882,9 @@ impl flutter_rust_bridge::IntoDart for crate::api::mesh::MeshStroke {
             self.color.into_into_dart().into_dart(),
             self.smooth.into_into_dart().into_dart(),
             self.marker.into_into_dart().into_dart(),
+            self.dash_on.into_into_dart().into_dart(),
+            self.dash_off.into_into_dart().into_dart(),
+            self.solid_from.into_into_dart().into_dart(),
             self.points.into_into_dart().into_dart(),
         ]
         .into_dart()
@@ -1018,6 +1027,9 @@ impl SseEncode for crate::api::mesh::MeshStroke {
         <u32>::sse_encode(self.color, serializer);
         <bool>::sse_encode(self.smooth, serializer);
         <bool>::sse_encode(self.marker, serializer);
+        <f32>::sse_encode(self.dash_on, serializer);
+        <f32>::sse_encode(self.dash_off, serializer);
+        <u32>::sse_encode(self.solid_from, serializer);
         <Vec<f32>>::sse_encode(self.points, serializer);
     }
 }

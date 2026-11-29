@@ -26,7 +26,8 @@ use std::sync::{Arc, Mutex};
 
 use super::geometry::Point;
 use super::marker;
-use super::mesh::{stroke_mesh, MeshParams, StrokeMesh, NO_ROUND_JOINS};
+use super::dash::Dash;
+use super::mesh::{stroke_mesh_dashed, MeshParams, StrokeMesh, NO_ROUND_JOINS};
 
 /// Soft size limit of a chunk (R7-05: ~8k vertices keeps re-sending a chunk under 1 ms).
 pub const CHUNK_VERTICES: usize = 8000;
@@ -115,7 +116,16 @@ pub struct StrokeInput {
     /// Marker (ET-02): drawn see-through under the ink, merged with the page's other markers of
     /// its colour.
     pub marker: bool,
+    /// Dash pattern (ET-03), None for solid strokes.
+    pub dash: Option<Dash>,
     pub points: Vec<Point>,
+}
+
+impl StrokeInput {
+    /// The stroke's mesh with the given parameters (dashed if it has a pattern).
+    pub fn mesh(&self, params: &MeshParams) -> StrokeMesh {
+        stroke_mesh_dashed(&self.points, self.smooth, self.dash.as_ref(), params)
+    }
 }
 
 /// Triangles of one colour, ready for `Vertices.raw`.
@@ -422,7 +432,7 @@ impl MeshPages {
         let built: HashMap<i64, (StrokeInput, Arc<StrokeMesh>)> = todo
             .into_iter()
             .map(|s| {
-                let mesh = Arc::new(stroke_mesh(&s.points, s.smooth, &params));
+                let mesh = Arc::new(s.mesh(&params));
                 (s.id, (s, mesh))
             })
             .collect();
@@ -438,8 +448,12 @@ impl MeshPages {
         for e in p_ref.background.iter_mut().chain(p_ref.ink.iter_mut()) {
             if e.meshes[level].is_none() {
                 e.meshes[level] = Some(match built.get(&e.input.id) {
-                    Some((input, mesh)) if input.smooth == e.input.smooth && input.points == e.input.points => mesh.clone(),
-                    _ => Arc::new(stroke_mesh(&e.input.points, e.input.smooth, &params)),
+                    Some((input, mesh))
+                        if input.smooth == e.input.smooth && input.dash == e.input.dash && input.points == e.input.points =>
+                    {
+                        mesh.clone()
+                    }
+                    _ => Arc::new(e.input.mesh(&params)),
                 });
             }
         }
@@ -574,9 +588,10 @@ fn append_split(chunks: &mut Vec<ColorChunk>, color: u32, mesh: &StrokeMesh) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::engine::mesh::stroke_mesh;
 
     fn line(id: i64, color: u32, y: f32) -> StrokeInput {
-        StrokeInput { id, color, smooth: true, marker: false, points: vec![Point::new(0.0, y, 0.5), Point::new(10.0, y, 0.5)] }
+        StrokeInput { id, color, smooth: true, marker: false, dash: None, points: vec![Point::new(0.0, y, 0.5), Point::new(10.0, y, 0.5)] }
     }
 
     fn vertices(chunks: &[ColorChunk]) -> usize {
@@ -685,7 +700,7 @@ mod tests {
                     id: i,
                     color: colors[(rnd() * 3.0) as usize % 3],
                     smooth: true,
-                    marker: false,
+                    marker: false, dash: None,
                     points: (0..8).map(|k| Point::new(x + dx * k as f32 / 7.0, y + dy * (k as f32 / 7.0).powi(2), 0.3 + rnd() * 0.6)).collect(),
                 }
             })
@@ -717,7 +732,7 @@ mod tests {
                 id: i,
                 color: if i % 2 == 0 { 0xff000000 } else { 0xff0000ff },
                 smooth: true,
-                marker: false,
+                marker: false, dash: None,
                 points: (0..20).map(|k| Point::new((i % 40) as f32 * 5.0 + k as f32 * 0.2, (i / 40) as f32 * 3.0, 0.4)).collect(),
             })
             .collect();
@@ -752,7 +767,7 @@ mod tests {
             id: 7,
             color: 0xff000000,
             smooth: true,
-            marker: false,
+            marker: false, dash: None,
             points: (0..80).map(|i| Point::new(i as f32 * 0.1, (i as f32 * 0.2).sin(), 0.4)).collect(),
         };
         let mut single = Vec::new();
@@ -795,7 +810,7 @@ mod tests {
             id: 1,
             color: 0xff000000,
             smooth: true,
-            marker: false,
+            marker: false, dash: None,
             points: (0..200).map(|i| Point::new(i as f32 * 0.05, (i as f32 * 0.1).sin() * 3.0, 0.4)).collect(),
         };
         let pages = MeshPages::default();
@@ -843,7 +858,7 @@ mod tests {
             id: 8,
             color: 0xff000000,
             smooth: true,
-            marker: false,
+            marker: false, dash: None,
             points: (0..200).map(|i| Point::new(i as f32 * 0.05, (i as f32 * 0.1).sin() * 3.0, 0.4)).collect(),
         };
         let pages = MeshPages::default();
@@ -885,7 +900,7 @@ mod tests {
                 id: i,
                 color: 0xff000000,
                 smooth: true,
-                marker: false,
+                marker: false, dash: None,
                 points: (0..40).map(|k| Point::new(k as f32 * 0.2, (k as f32 * 0.7 + i as f32).sin(), 0.4)).collect(),
             })
             .collect();
