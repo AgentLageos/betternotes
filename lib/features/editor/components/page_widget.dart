@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:betternotes/features/editor/components/drawer_widget.dart';
 import 'package:betternotes/features/editor/components/laser_trail.dart';
 import 'package:betternotes/features/editor/editing/partial_erase.dart';
+import 'package:betternotes/features/editor/editing/lasso.dart';
 import 'package:betternotes/features/editor/models/tools/eraser_tool.dart';
 import 'package:betternotes/features/editor/models/tools/laser_tool.dart';
 import 'package:betternotes/features/editor/models/tools/selection_tool.dart';
@@ -89,9 +90,52 @@ class PageWidgetState extends ConsumerState<PageWidget> {
   /// The live layer (strokes being drawn, pending strokes, laser). Pen moves call
   /// [LiveStrokes.changed] instead of `setState`, so only that layer repaints (R9-03).
   late final LiveStrokes _live = LiveStrokes(
-    active: () => [...pendingStrokes, ...activeStrokes, for (final piece in _erasePieces) piece.stroke],
+    // While a selection is active, activeStrokes are the selected strokes, drawn by selection.
+    active: () => [...pendingStrokes, if (!selectionActive) ...activeStrokes, for (final piece in _erasePieces) piece.stroke],
     laser: () => _laser.traces(),
+    selection: () => selectionActive
+        ? LiveSelection(
+            strokes: activeStrokes,
+            transform: _selectionTransform,
+            images: activeImages,
+            // no highlight while scaling: its copies would be rebuilt on every move too
+            highlight: ref.read(settingsProvider).selectionHighlight && selectionOperation != 2 && selectionOperation != 3
+                ? _selectionColor
+                : null,
+          )
+        : null,
   );
+
+  /// Move and rotate of the selection since the last pointer-up (R10-03): applied when drawing,
+  /// so the selected strokes keep their meshes while dragging; moved into their points at pen-up
+  /// ([_applySelectionTransform]). Scaling changes the points directly (exact preview, decided
+  /// with the project owner 2026-11-29: a stretched transform would also stretch line widths).
+  Matrix4 _selectionTransform = Matrix4.identity();
+
+  /// Colours of the selection being made or edited, from its selection tool (taken when the lasso
+  /// starts): area (fill, outline, highlight) and controls (handles, menu).
+  Color _selectionColor = Colors.blue;
+  Color _selectionControlColor = Colors.red;
+
+  /// Applies [step] to the selection: to its matrix and to the outline (4 points, cheap).
+  void _transformSelection(Matrix4 step) {
+    _selectionTransform = step.multiplied(_selectionTransform);
+    final outline = selectionStrokes.last;
+    selectionStrokes[selectionStrokes.length - 1] = outline.copyWith(points: [
+      for (final p in outline.points) p.copyWith(pos: MatrixUtils.transformPoint(step, p.pos)),
+    ]);
+  }
+
+  /// Moves the pending move / rotation into the selected strokes' points.
+  void _applySelectionTransform() {
+    if (_selectionTransform.isIdentity()) return;
+    final m = _selectionTransform;
+    activeStrokes = [
+      for (final stroke in activeStrokes)
+        stroke.copyWith(points: [for (final p in stroke.points) p.copyWith(pos: MatrixUtils.transformPoint(m, p.pos))]),
+    ];
+    _selectionTransform = Matrix4.identity();
+  }
 
   /// Partial eraser (R10-02), during one drag: the pieces of the strokes it cut (those are hidden
   /// through [erasedStrokes]), drawn in the live layer, each with the ID of the page stroke it came
@@ -176,7 +220,10 @@ class PageWidgetState extends ConsumerState<PageWidget> {
     final setup =ref.read(editorSetupProvider.select((setup) => setup[editorIndex]));
 
     Tool selectedTool = ref.read(editorSetupProvider)[editorIndex].tools[setup.toolIndex];
-    final selectionColor = setup.selectionColor;
+    final selectionColor = _selectionControlColor;      //the selection menu's buttons
+    // The colour the colour button applies (colorSelection), shown on the button; watched alone, so
+    // only a colour change rebuilds.
+    final penColor = ref.watch(editorSetupProvider.select((s) => s[editorIndex].colors[s[editorIndex].colorIndex]));
 
 
     final page = doc.pages.where((p) => p.pageID == pageID).firstOrNull;
@@ -237,9 +284,9 @@ class PageWidgetState extends ConsumerState<PageWidget> {
 
                 child: Stack(
                     children: [
-                      DrawerWidget(pageID: pageID, docID: docID, live: _live, erasedStrokes: erasedStrokes),
+                      DrawerWidget(pageID: pageID, docID: docID, live: _live, erasedStrokes: erasedStrokes, erasedImages: selectionActive ? erasedImages : const []),
                       //VVV  displaying selection outline and selection menu   VVV
-                      SelectionDrawer(width: pageWidth, height: pageHeight, selectionStrokes: selectionStrokes, selectionActive: selectionActive, selectionOperation: selectionOperation, selectionColor: selectionColor, deleteSelection: () { deleteSelection(); }, copySelection: () { copySelection();}, colorSelection: () { colorSelection(ref); },),
+                      SelectionDrawer(repaint: _live, controlColor: _selectionControlColor, applyColor: penColor, width: pageWidth, height: pageHeight, selectionStrokes: selectionStrokes, selectionActive: selectionActive, selectionOperation: selectionOperation, selectionColor: selectionColor, deleteSelection: () { deleteSelection(); }, copySelection: () { copySelection();}, colorSelection: () { colorSelection(ref); },),
                       if (settings.debugMode) Positioned(right: 16, bottom: 16, child: Text("$pageID    ${pageIndex + 1}", style: TextStyle(fontSize: 12, color: Colors.grey.shade700),),)       //displaying pagenumber and pageid, NEEDS TO BE HERE SO STYLUS IS RECOGNIZED OVER TEXT AND DOESNT GET OVERLAYED WHILE ERASING
                       else Positioned(right: 16, bottom: 16, child: Text("${pageIndex + 1}", style: TextStyle(fontSize: 12, color: Colors.grey.shade700),),),
                       // Loading indicator until the Dart renderer has tiles (the mesh renderer is fast enough without).
@@ -376,14 +423,18 @@ class PageWidgetState extends ConsumerState<PageWidget> {
 
 
       else if (selectedTool is SelectionTool && selectionActive==false) {
-        addPointsToSelectionStrokes(setup.selectionColor, PointModel(pos : localPosition, width: 0.3), selectedTool);
+        if (selectionStrokes.isEmpty) {
+          _selectionColor = selectedTool.selectionColor;
+          _selectionControlColor = selectedTool.controlColor;
+        }
+        addPointsToSelectionStrokes(_selectionColor, PointModel(pos : localPosition, width: 0.3), selectedTool);
         setState(() {});
 
       }
       else if (selectedTool is SelectionTool && selectionActive==true) {
-        setState(() {
-          handleSelectionAction(localPosition);
-        });
+        // Only the live layer and the outline repaint (no page widget rebuild per move, R10-03).
+        handleSelectionAction(localPosition);
+        _live.changed();
 
 
       }
@@ -403,8 +454,7 @@ class PageWidgetState extends ConsumerState<PageWidget> {
     final selectedTool = setup.tools[setup.toolIndex];
 
 
-    if(selectionOperation == 0){
-    }
+    _applySelectionTransform();           //end of a move / rotation: into the points
 
     oldPosition=Offset(0,0);
     selectionOperation = -1;
@@ -457,6 +507,7 @@ class PageWidgetState extends ConsumerState<PageWidget> {
         Rect selectionHighlight = Rect.fromLTRB(0, 0, 0, 0);
 
         final setup = ref.read(editorSetupProvider.select((setup) => setup[editorIndex]));
+        final lasso = Lasso([for (final p in selectionStrokes.last.points) p.pos]);
 
         for (int i = 0; i<strokes.length; i++) {
 
@@ -466,12 +517,12 @@ class PageWidgetState extends ConsumerState<PageWidget> {
             continue;
           }
 
-          if(setup.selectionMode==false && strokeInsideLasso(strokes[i], selectionStrokes.last)) {
+          if(setup.selectionMode==false && lasso.inside(strokes[i])) {
             erasedStrokes.add(strokes[i]);
             activeStrokes.add(strokes[i]);
             selectionHighlight=adjustSelectionHighlight(selectionHighlight, strokeBounds);
           }
-          else if (setup.selectionMode==true && strokeTouchesLasso(strokes[i], selectionStrokes.last)){
+          else if (setup.selectionMode==true && lasso.touches(strokes[i])){
             erasedStrokes.add(strokes[i]);
             activeStrokes.add(strokes[i]);
             selectionHighlight=adjustSelectionHighlight(selectionHighlight, strokeBounds);
@@ -489,14 +540,15 @@ class PageWidgetState extends ConsumerState<PageWidget> {
             continue;
           }
 
-          final imgStroke = Stroke(color: Colors.white, width: 0, points: [PointModel(pos: img.position, width:  0), PointModel(pos: img.position+Offset(0, img.height), width:  0), PointModel(pos: img.position+Offset(img.width, img.height), width:  0), PointModel(pos: img.position+Offset(img.width, 0), width:  0),]);
+          // the image's outline, closed
+          final imgStroke = Stroke(color: Colors.white, width: 0, points: [PointModel(pos: img.position, width:  0), PointModel(pos: img.position+Offset(0, img.height), width:  0), PointModel(pos: img.position+Offset(img.width, img.height), width:  0), PointModel(pos: img.position+Offset(img.width, 0), width:  0), PointModel(pos: img.position, width:  0),]);
 
-          if(setup.selectionMode==false && strokeInsideLasso(imgStroke, selectionStrokes.last)) {
+          if(setup.selectionMode==false && lasso.inside(imgStroke)) {
             activeImages.add(img);
             erasedImages.add(img);
             selectionHighlight=adjustSelectionHighlight(selectionHighlight, imgBounds);
           }
-          else if (setup.selectionMode==true && strokeTouchesLasso(imgStroke, selectionStrokes.last)){
+          else if (setup.selectionMode==true && lasso.touches(imgStroke)){
             activeImages.add(img);
             erasedImages.add(img);
             selectionHighlight=adjustSelectionHighlight(selectionHighlight, imgBounds);
@@ -579,6 +631,14 @@ class PageWidgetState extends ConsumerState<PageWidget> {
       selectionOperation = 2;           //scaling selection
 
     }
+    else if (tool is SelectionTool && selectionSideHandles(stroke).any((h) => (pointer - h.position).distance < hitRadius)) {
+      // side handle: scaling along one axis of the selection rectangle (R10-03)
+      final handle = selectionSideHandles(stroke).firstWhere((h) => (pointer - h.position).distance < hitRadius);
+      selectionOperation = 3;
+      _scaleAxis = handle.axis;
+      scaleCenter = null;
+      _lastAlong = null;
+    }
     else if (rect.contains(pointer)  && (tool is SelectionTool)) {
       selectionOperation = 0;       //moving selection
       lastDistance = null;
@@ -621,7 +681,7 @@ class PageWidgetState extends ConsumerState<PageWidget> {
     }
 
 
-    if(selectionOperation==0 || selectionOperation==1 || selectionOperation==2) {
+    if(selectionOperation==0 || selectionOperation==1 || selectionOperation==2 || selectionOperation==3) {
 
 
       for(final image in activeImages){
@@ -630,6 +690,17 @@ class PageWidgetState extends ConsumerState<PageWidget> {
       for(final stroke in activeStrokes) {
         rememberActiveStrokes.add(stroke);
       }
+      // The drag starts here, so its first move isn't lost (it used to only set the start).
+      final canvasBox = _canvasKey.currentContext?.findRenderObject() as RenderBox?;
+      if (canvasBox != null && selectionOperation != 2 && selectionOperation != 3) oldPosition = canvasBox.globalToLocal(event.position);
+      final axis = _scaleAxis;
+      if (canvasBox != null && selectionOperation == 3 && axis != null) {
+        final center = scaleCenter ??= selectionStrokes.last.getStrokeBounds().center;
+        final start = canvasBox.globalToLocal(event.position) - center;
+        _lastAlong = start.dx * axis.dx + start.dy * axis.dy;
+      }
+      // Once per drag: hides the selection menu (moves themselves don't rebuild, R10-03).
+      if (mounted) setState(() {});
     }
 
   }
@@ -647,6 +718,9 @@ class PageWidgetState extends ConsumerState<PageWidget> {
     else if(selectionOperation==2){
       scaleSelectionXY(currentPosition);
     }
+    else if(selectionOperation==3){
+      scaleSelectionAxis(currentPosition);
+    }
 
 
   }
@@ -661,7 +735,7 @@ class PageWidgetState extends ConsumerState<PageWidget> {
 
 
 
-    _mapSelectionPoints((pos) => pos + delta);
+    _transformSelection(Matrix4.translationValues(delta.dx, delta.dy, 0));
     activeImages = [for (final image in activeImages) image.copyWith(position: image.position + delta)];
 
     oldPosition = currentPosition;
@@ -694,7 +768,9 @@ class PageWidgetState extends ConsumerState<PageWidget> {
 
     final double deltaAngle = newAngle - oldAngle;
 
-    _mapSelectionPoints((pos) => rotatePoint(pos, center, deltaAngle));
+    _transformSelection(Matrix4.translationValues(center.dx, center.dy, 0)
+      ..rotateZ(deltaAngle)
+      ..translate(-center.dx, -center.dy));
     activeImages = [for (final image in activeImages) image.copyWith(rotation: image.rotation + deltaAngle)];
 
     oldPosition = currentPosition;
@@ -745,6 +821,42 @@ class PageWidgetState extends ConsumerState<PageWidget> {
 
 
   Offset? lastVector;
+
+  /// Side handle scaling (R10-03): the unit axis of the selection rectangle it scales along, and
+  /// the pointer's last distance from the centre along it.
+  Offset? _scaleAxis;
+  double? _lastAlong;
+
+  /// Scales the selection along [_scaleAxis] only, about its centre. Like the corner handles,
+  /// strokes with per-point widths keep them; images are stretched through their corners.
+  void scaleSelectionAxis(Offset currentPosition) {
+    final axis = _scaleAxis;
+    if (axis == null) return;
+    scaleCenter ??= selectionStrokes.last.getStrokeBounds().center;
+    final center = scaleCenter!;
+    double along(Offset p) => (p - center).dx * axis.dx + (p - center).dy * axis.dy;
+
+    final current = along(currentPosition);
+    final last = _lastAlong;
+    _lastAlong = current;
+    if (last == null || last.abs() < 0.001) return;
+    final k = current / last;
+
+    Offset scaled(Offset p) => p + axis * (along(p) * (k - 1));
+    activeStrokes = [
+      for (final stroke in activeStrokes)
+        if (stroke.width != -1) stroke.copyWith(width: max(stroke.width * sqrt(k.abs()), 0.001)) else stroke
+    ];
+    _mapSelectionPoints(scaled);
+    activeImages = [
+      for (final image in activeImages)
+        () {
+          final topLeft = scaled(image.position);
+          final bottomRight = scaled(image.position + Offset(image.width, image.height));
+          return image.copyWith(position: topLeft, width: bottomRight.dx - topLeft.dx, height: bottomRight.dy - topLeft.dy);
+        }(),
+    ];
+  }
 
   void scaleSelectionXY(Offset currentPosition) {
 
@@ -822,45 +934,6 @@ class PageWidgetState extends ConsumerState<PageWidget> {
 
 
 
-
-
-  bool strokeInsideLasso(Stroke stroke, Stroke lasso) {
-
-    for (final p in stroke.points) {
-      if (!pointInPolygon(p, lasso)) {
-        return false;
-      }
-    }
-    return true;
-  }
-
-  bool strokeTouchesLasso(Stroke stroke, Stroke lasso) {
-    for (final p in stroke.points) {
-      if (pointInPolygon(p, lasso)) {
-        return true;
-      }
-    }
-    return false;
-  }
-
-  bool pointInPolygon(PointModel point, Stroke polygon) {
-    bool inside = false;
-
-    for (int i = 0, j = polygon.points.length - 1; i < polygon.points.length; j = i++) {
-      final xi = polygon.points[i].pos.dx;
-      final yi = polygon.points[i].pos.dy;
-      final xj = polygon.points[j].pos.dx;
-      final yj = polygon.points[j].pos.dy;
-
-      final intersect = ((yi > point.pos.dy) != (yj > point.pos.dy)) &&
-          (point.pos.dx <
-              (xj - xi) * (point.pos.dy - yi) / (yj - yi + 0.0000001) + xi);
-
-      if (intersect) inside = !inside;
-    }
-
-    return inside;
-  }
 
 
   Rect adjustSelectionHighlight(Rect a, Rect b) {

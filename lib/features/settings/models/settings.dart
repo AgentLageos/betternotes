@@ -40,6 +40,8 @@ class Settings {
   //editor
   /// Renderer for documents opened afterwards (R11-02): mesh by default, classic as fallback.
   final RendererChoice renderer;
+  /// Selected strokes are drawn over a wider copy in the selection colour (R10-03).
+  final bool selectionHighlight;
 
   //danger zone
   final bool debugMode; //when enabled shows additional information like grid of page-tiles and pageID
@@ -71,6 +73,7 @@ class Settings {
     bool? showPageNumbers,
     bool? debugMode,
     RendererChoice? renderer,
+    bool? selectionHighlight,
     bool? coarseOverview,
     int? pdfPixelsPerPoint,
     ThemeData? theme,
@@ -90,6 +93,7 @@ class Settings {
         showPageNumbers = showPageNumbers ?? true,
         debugMode = debugMode ?? false,
         renderer = renderer ?? RendererChoice.mesh,
+        selectionHighlight = selectionHighlight ?? true,
         coarseOverview = coarseOverview ?? false,
         pdfPixelsPerPoint = pdfPixelsPerPoint ?? defaultPdfPixelsPerPoint,
         theme = theme ?? ThemeData(colorScheme: ColorScheme.fromSeed(seedColor: Colors.blue ,brightness: Brightness.light,)),
@@ -114,6 +118,7 @@ class Settings {
     bool? showPageNumbers,
     bool? debugMode,
     RendererChoice? renderer,
+    bool? selectionHighlight,
     bool? coarseOverview,
     int? pdfPixelsPerPoint,
     ThemeData? theme,
@@ -137,6 +142,7 @@ class Settings {
       showPageNumbers: showPageNumbers ?? this.showPageNumbers,
       debugMode: debugMode ?? this.debugMode,
       renderer: renderer ?? this.renderer,
+      selectionHighlight: selectionHighlight ?? this.selectionHighlight,
       coarseOverview: coarseOverview ?? this.coarseOverview,
       pdfPixelsPerPoint: pdfPixelsPerPoint ?? this.pdfPixelsPerPoint,
       theme: theme ?? this.theme,

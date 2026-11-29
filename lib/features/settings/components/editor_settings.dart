@@ -76,6 +76,14 @@ class EditorSettings extends ConsumerWidget {
         ),
         const SizedBox(height: 12),
 
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: Text(language.selection_highlight),
+          subtitle: Text(language.selection_highlight_hint),
+          value: ref.watch(settingsProvider.select((s) => s.selectionHighlight)),
+          onChanged: (value) => ref.read(settingsProvider.notifier).setSelectionHighlight(value),
+        ),
+
       ],
     );
   }

@@ -3,6 +3,7 @@ import 'package:betternotes/core/utils/perf_log.dart';
 import 'dart:ui' as ui;
 
 import 'package:betternotes/core/utils/draw_strokes.dart';
+import 'package:flutter/foundation.dart' show setEquals;
 import 'package:flutter/material.dart';
 
 import 'package:betternotes/features/editor/models/page/stroke.dart';
@@ -11,6 +12,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/providers/global_providers.dart';
 import '../models/page/page_model.dart';
+import '../models/page/image_model.dart';
 import '../models/page/tile.dart';
 import '../rendering/page_tiles.dart';
 import '../rendering/mesh_page_renderer.dart';
@@ -23,12 +25,26 @@ import 'laser_trail.dart';
 /// [changed] on pen moves: only the live layer repaints, the page layer and the page widget are
 /// not rebuilt (R9-03).
 class LiveStrokes extends ChangeNotifier {
-  LiveStrokes({required this.active, required this.laser});
+  LiveStrokes({required this.active, required this.laser, required this.selection});
 
   final List<Stroke> Function() active;
   final List<LaserTrace> Function() laser;
+  final LiveSelection? Function() selection;
 
   void changed() => notifyListeners();
+}
+
+
+/// The selection being edited (R10-03): its strokes are drawn with [transform] (move and rotate
+/// change only the matrix, so the strokes' meshes are reused while dragging), on top of a wider
+/// copy in [highlight] colour if set; its images are drawn at their current place.
+class LiveSelection {
+  final List<Stroke> strokes;
+  final Matrix4 transform;
+  final List<ImageModel> images;
+  final Color? highlight;
+
+  const LiveSelection({required this.strokes, required this.transform, required this.images, this.highlight});
 }
 
 
@@ -37,6 +53,8 @@ class DrawerWidget extends ConsumerStatefulWidget {
   final int docID;
   final LiveStrokes live;
   final List<Stroke> erasedStrokes;
+  /// Images not drawn by the page (selected; the live layer draws them where they are moved).
+  final List<ImageModel> erasedImages;
 
   const DrawerWidget({
     super.key,
@@ -44,6 +62,7 @@ class DrawerWidget extends ConsumerStatefulWidget {
     required this.docID,
     required this.live,
     required this.erasedStrokes,
+    this.erasedImages = const [],
   });
 
 
@@ -110,6 +129,7 @@ class DrawerWidgetState extends ConsumerState<DrawerWidget> {
                 tilesVersion: tiles?.version ?? 0,
                 meshes: meshes,
                 erasedStrokes: List.unmodifiable(erasedStrokes),
+                hiddenImageIDs: {for (final image in widget.erasedImages) image.imageID},
                 page: page,
                 debugMode: debugMode,
               ),
@@ -125,6 +145,20 @@ class DrawerWidgetState extends ConsumerState<DrawerWidget> {
       ),
     );
   }
+}
+
+
+/// Draws [image] into the rectangle at [position] with [width] × [height], rotated about its centre.
+void _drawRotated(Canvas canvas, ui.Image image, Offset position, double width, double height, double rotation) {
+  final src = Rect.fromLTWH(0, 0, image.width.toDouble(), image.height.toDouble());
+  final dst = Rect.fromPoints(position, position + Offset(width, height));
+  final center = dst.center;
+  canvas.save();
+  canvas.translate(center.dx, center.dy);
+  canvas.rotate(rotation);
+  canvas.translate(-center.dx, -center.dy);
+  canvas.drawImageRect(image, src, dst, Paint());
+  canvas.restore();
 }
 
 
@@ -144,6 +178,8 @@ class PagePainter extends CustomPainter {
   final PageMeshes? meshes;
   /// A snapshot: the page widget changes its list in place.
   final List<Stroke> erasedStrokes;
+  /// Images drawn by [LivePainter] instead (selected and being moved).
+  final Set<int> hiddenImageIDs;
   final PageModel page;
   final bool debugMode;
 
@@ -152,6 +188,7 @@ class PagePainter extends CustomPainter {
     required this.tilesVersion,
     this.meshes,
     required this.erasedStrokes,
+    this.hiddenImageIDs = const {},
     required this.page,
     required this.debugMode,
   }) : super(repaint: meshes);
@@ -196,29 +233,17 @@ class PagePainter extends CustomPainter {
     }
   }
 
-  /// The page's background image, then its images, each rotated about its centre.
+  /// The page's background image, then its images (except the selected ones), each rotated about
+  /// its centre.
   void _paintImages(Canvas canvas) {
-    final paint = Paint();
-
-    void drawRotated(ui.Image image, Offset position, double width, double height, double rotation) {
-      final src = Rect.fromLTWH(0, 0, image.width.toDouble(), image.height.toDouble());
-      final dst = Rect.fromPoints(position, position + Offset(width, height));
-      final center = dst.center;
-      canvas.save();
-      canvas.translate(center.dx, center.dy);
-      canvas.rotate(rotation);
-      canvas.translate(-center.dx, -center.dy);
-      canvas.drawImageRect(image, src, dst, paint);
-      canvas.restore();
-    }
-
     final background = page.backgroundImage;
     final backgroundPixels = background?.image;
     if (background != null && backgroundPixels != null) {
-      drawRotated(backgroundPixels, background.position, background.width, background.height, background.rotation);
+      _drawRotated(canvas, backgroundPixels, background.position, background.width, background.height, background.rotation);
     }
     for (final image in page.images) {
-      drawRotated(image.image, image.position, image.width, image.height, image.rotation);
+      if (hiddenImageIDs.contains(image.imageID)) continue;
+      _drawRotated(canvas, image.image, image.position, image.width, image.height, image.rotation);
     }
   }
 
@@ -256,6 +281,7 @@ class PagePainter extends CustomPainter {
       tilesVersion != oldDelegate.tilesVersion ||
       !identical(meshes, oldDelegate.meshes) ||
       debugMode != oldDelegate.debugMode ||
+      !setEquals(hiddenImageIDs, oldDelegate.hiddenImageIDs) ||
       !_sameStrokes(erasedStrokes, oldDelegate.erasedStrokes);
 
   static bool _sameStrokes(List<Stroke> a, List<Stroke> b) {
@@ -283,6 +309,8 @@ class LivePainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     PerfLog.count('live paint');
+    final selection = live.selection();
+    if (selection != null) _paintSelection(canvas, selection);
     final strokes = live.active();
     final meshRenderer = this.meshRenderer;
     if (meshRenderer != null) {
@@ -314,6 +342,51 @@ class LivePainter extends CustomPainter {
       }
       if (trace.opacity < 1) canvas.restore();
     }
+  }
+
+  /// The selection (R10-03): images at their current place, then the strokes through the
+  /// selection's matrix, over their highlight. The highlight copies are drawn opaque into one
+  /// layer of [highlightOpacity], so overlapping copies don't add up.
+  void _paintSelection(Canvas canvas, LiveSelection selection) {
+    for (final image in selection.images) {
+      _drawRotated(canvas, image.image, image.position, image.width, image.height, image.rotation);
+    }
+    if (selection.strokes.isEmpty) return;
+    canvas.save();
+    canvas.transform(selection.transform.storage);
+    final highlight = selection.highlight;
+    if (highlight != null) {
+      canvas.saveLayer(null, _layerPaint(highlightOpacity));
+      for (final stroke in selection.strokes) {
+        _paintOpaque(canvas, _highlightOf(stroke, highlight));
+      }
+      canvas.restore();
+    }
+    for (final stroke in selection.strokes) {
+      _paintOpaque(canvas, stroke);
+    }
+    canvas.restore();
+  }
+
+  static const highlightOpacity = 0.45;
+  /// The highlight is this much wider than the stroke on each side (mm).
+  static const highlightMargin = 0.6;
+
+  /// A wider copy of [stroke] in [color], kept per stroke so its mesh stays cached.
+  static final Expando<Stroke> _highlights = Expando();
+
+  static Stroke _highlightOf(Stroke stroke, Color color) {
+    final opaque = color.withValues(alpha: 1);
+    final cached = _highlights[stroke];
+    if (cached != null && cached.color == opaque) return cached;
+    final copy = Stroke(
+      color: opaque,
+      width: -1,
+      kind: stroke.kind,
+      points: [for (final p in stroke.points) PointModel(pos: p.pos, width: p.width + 2 * highlightMargin)],
+    );
+    _highlights[stroke] = copy;
+    return copy;
   }
 
   void _paintOpaque(Canvas canvas, Stroke stroke) {
