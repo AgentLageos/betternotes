@@ -39,22 +39,36 @@ class OpenDocumentsNotifier extends Notifier<List<int>> {
         : PageModel(pageWidth: 297, pageHeight: 210, pageColor: Colors.white70);
 
     var pageHeights = ((metadata['pageHeights'] as List?) ?? [0.0]).map((e) => (e as num).toDouble()).toList();
+    List<double>? pageWidths = (metadata['pageWidths'] as List?)?.map((e) => (e as num).toDouble()).toList();
     var pageList = ((metadata['pageList'] as List?) ?? []).map((e) => (e as num).toInt()).toList();
 
     // Drop pages that are listed but not stored (e.g. added, then the app died before saving).
     final missing = pageList.where((id) => !store.hasPage(id)).toSet();
     if (missing.isNotEmpty) {
       print('open_documents: open: missing pages $missing');
-      if (pageHeights.length == pageList.length) {
-        pageHeights = [
-          for (var i = 0; i < pageList.length; i++)
-            if (!missing.contains(pageList[i])) pageHeights[i],
-        ];
-      }
+      List<double> withoutMissing(List<double> values) => [
+            for (var i = 0; i < pageList.length; i++)
+              if (!missing.contains(pageList[i])) values[i],
+          ];
+      if (pageHeights.length == pageList.length) pageHeights = withoutMissing(pageHeights);
+      if (pageWidths != null && pageWidths.length == pageList.length) pageWidths = withoutMissing(pageWidths);
       pageList = pageList.where((id) => !missing.contains(id)).toList();
     }
 
     final pages = await store.loadPages(pageList.take(DocumentNotifier.lazyLoadRange + 1).toList());
+
+    // Files from before pageWidths: guess the first page's width. Each page's real size is
+    // recorded when it loads (here and in DocumentNotifier.loadWindowPages) and saved with the
+    // document.
+    if (pageWidths == null || pageWidths.length != pageHeights.length) {
+      pageWidths = List.filled(pageHeights.length, pages.firstOrNull?.pageWidth ?? defaultPage.pageWidth);
+    }
+    for (final page in pages) {
+      final index = pageList.indexOf(page.pageID);
+      if (index == -1 || index >= pageHeights.length) continue;
+      pageWidths[index] = page.pageWidth;
+      pageHeights[index] = page.pageHeight;
+    }
 
     final document = DocumentModel(
       pathToFile: path,
@@ -65,6 +79,7 @@ class OpenDocumentsNotifier extends Notifier<List<int>> {
       title: metadata['title'] as String? ?? '?',
       created: metadata['created'] != null ? DateTime.parse(metadata['created'] as String) : DateTime.now(),
       pageHeights: pageHeights,
+      pageWidths: pageWidths,
       pageList: pageList,
     );
 

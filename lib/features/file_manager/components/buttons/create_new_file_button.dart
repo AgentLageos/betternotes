@@ -116,7 +116,7 @@ Future<void> createBnfFile(String name, dynamic currentDir, WidgetRef ref) async
 
 
   final defaultPage = ref.read(editorSetupProvider)[editorIndex].defaultPage;
-  DocumentModel newDoc = DocumentModel(pages: [defaultPage], defaultPage: defaultPage, author: 'name', title: 'title', created: DateTime.now(), pageHeights: [defaultPage.pageHeight], pageList: [defaultPage.pageID]);
+  DocumentModel newDoc = DocumentModel(pages: [defaultPage], defaultPage: defaultPage, author: 'name', title: 'title', created: DateTime.now(), pageHeights: [defaultPage.pageHeight], pageWidths: [defaultPage.pageWidth], pageList: [defaultPage.pageID]);
   final repository = await createDocumentFile(file.path, newDoc);
   await repository.close();
 }

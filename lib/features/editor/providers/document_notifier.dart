@@ -187,6 +187,7 @@ class DocumentNotifier extends Notifier<DocumentModel> {
 
     final pages = [...doc.pages];
     final pageHeights = [...doc.pageHeights];
+    final pageWidths = [...doc.pageWidths];
     var pageList = [...doc.pageList];
 
     // addPageIndexes are positions in pageList (the whole document). pages is only the loaded
@@ -196,6 +197,7 @@ class DocumentNotifier extends Notifier<DocumentModel> {
       final position = addPageIndexes[i].clamp(0, pageList.length);
       pages.add(addPages[i]);
       pageHeights.insert(position, addPages[i].pageHeight);
+      pageWidths.insert(position, addPages[i].pageWidth);
       pageList.insert(position, addPages[i].pageID);
     }
 
@@ -207,6 +209,7 @@ class DocumentNotifier extends Notifier<DocumentModel> {
       ..sort((a, b) => b.compareTo(a));
     for (final index in indices) {
       pageHeights.removeAt(index);
+      pageWidths.removeAt(index);
     }
     pageList = pageList.where((id) => !removePageIDs.contains(id)).toList();
 
@@ -214,6 +217,7 @@ class DocumentNotifier extends Notifier<DocumentModel> {
       pages: pages.where((page) => !removePageIDs.contains(page.pageID)).toList(),
       pageList: pageList,
       pageHeights: pageHeights,
+      pageWidths: pageWidths,
     );
 
     final currentPage = doc.currentPageIndex.clamp(0, pageList.isEmpty ? 0 : pageList.length - 1);
@@ -253,7 +257,10 @@ class DocumentNotifier extends Notifier<DocumentModel> {
     for (int i = currentPage - lazyLoadRange; i < currentPage + lazyLoadRange + 1; i++) {
       if (i < 0 || i >= doc.pageList.length) continue;
       final id = doc.pageList[i];
-      newPages.add(doc.pages.where((p) => p.pageID == id).firstOrNull ?? PageModel(isTemp: true, pageID: id));
+      newPages.add(doc.pages.where((p) => p.pageID == id).firstOrNull ??
+          PageModel(isTemp: true, pageID: id,     //placeholder in the page's real size
+              pageWidth: i < doc.pageWidths.length ? doc.pageWidths[i] : doc.defaultPage.pageWidth,
+              pageHeight: i < doc.pageHeights.length ? doc.pageHeights[i] : doc.defaultPage.pageHeight));
     }
 
     final removePages = doc.pages.where((page) => !newPages.contains(page)).toList();
@@ -304,7 +311,16 @@ class DocumentNotifier extends Notifier<DocumentModel> {
     // The state may have changed while the pages were loading (undo/redo, pages added or removed,
     // window moved). Apply the loaded pages to the current state, replacing only placeholders.
     if (loadedByID.isNotEmpty) {
-      state = state.copyWith(pages: [
+      // Record the loaded pages' sizes (files from before pageWidths only had a guess for them).
+      final heights = [...state.pageHeights];
+      final widths = [...state.pageWidths];
+      for (final page in loadedByID.values) {
+        final index = state.pageList.indexOf(page.pageID);
+        if (index == -1) continue;
+        heights[index] = page.pageHeight;
+        widths[index] = page.pageWidth;
+      }
+      state = state.copyWith(pageHeights: heights, pageWidths: widths, pages: [
         for (final page in state.pages)
           if (page.isTemp && loadedByID[page.pageID] != null) loadedByID[page.pageID]! else page,
       ]);
@@ -335,15 +351,19 @@ class DocumentNotifier extends Notifier<DocumentModel> {
   // Page setup (loaded pages only, not undoable; see roadmap)
   // ============================================================
 
-  /// Applies [change] to every loaded page and keeps [DocumentModel.pageHeights] in sync.
+  /// Applies [change] to every loaded page and keeps [DocumentModel.pageHeights] and
+  /// [DocumentModel.pageWidths] in sync.
   void _changeLoadedPages(PageModel Function(PageModel page) change, {Color? docBackgroundColor}) {
     final pages = [for (final p in state.pages) p.isTemp ? p : change(p)];
     final heights = [...state.pageHeights];
+    final widths = [...state.pageWidths];
     for (final page in pages) {
       final index = state.pageList.indexOf(page.pageID);
       if (!page.isTemp && index != -1 && index < heights.length) heights[index] = page.pageHeight;
+      if (!page.isTemp && index != -1 && index < widths.length) widths[index] = page.pageWidth;
     }
-    state = state.copyWith(pages: pages, pageHeights: heights, docBackgroundColor: docBackgroundColor);
+    state = state.copyWith(pages: pages, pageHeights: heights, pageWidths: widths,
+        docBackgroundColor: docBackgroundColor);
   }
 
   Future<void> setAllPageSizes(double width, double height) async {
