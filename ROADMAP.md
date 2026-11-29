@@ -1154,7 +1154,7 @@ thread; R7-05 passes with **~8k-vertex chunks**.
   (SAF tree URI; needs file access through the URI instead of `dart:io` paths, affects lazy
   loading and saving), automatic export / backup to a picked folder, Android Auto Backup
   (size limits). Found 2026-11-29 during P6-03.
-- [~] **P6-08** PDF import (current pdfx path, until M6): progress and resolution (project owner,
+- [x] **P6-08** PDF import (current pdfx path, until M6): progress and resolution (project owner,
   2026-11-29, after a 300+ page PDF). Decided with the project owner: a small banner below the file
   manager's top bar instead of the full-screen loading page; browsing folders and the settings
   stay usable, opening notes, file operations and a second import are blocked meanwhile (option
@@ -1168,9 +1168,9 @@ thread; R7-05 passes with **~8k-vertex chunks**.
   starts; back is blocked. **Settings → Advanced:** "PDF import resolution" 2× / 3× / 4× / 6×
   (`pdfPixelsPerPoint`), the longest side is capped at 8192 px (GPU texture limit). Test
   `pdf_import_banner_test.dart`. The old progress bar did move (checked in a test); with 300+
-  pages one page is ~0.3 % of the bar. **Missing:** check on the tablet (import time and memory at
-  6×, banner, blocked actions).
-- [~] **FX-02** Pages that aren't loaded yet showed as A4 until they loaded, in every document with
+  pages one page is ~0.3 % of the bar. Checked on the tablet by the project owner 2026-11-29
+  (300+ page PDF at 6×, banner, blocked actions): "perfect".
+- [x] **FX-02** Pages that aren't loaded yet showed as A4 until they loaded, in every document with
   other page sizes (project owner, 2026-11-29; old issue, was in `NEEDS_FIX.txt`). Cause: the
   placeholders of the lazy-loading window were `PageModel(isTemp: true)` with the default size
   210×297; only page heights were stored in the file. Done 2026-11-29 (branch
@@ -1179,4 +1179,4 @@ thread; R7-05 passes with **~8k-vertex chunks**.
   placeholders get the page's width and height. Files from before: widths are guessed from the
   first page, and each page's real size is recorded when it loads (on open and in
   `loadWindowPages`) and saved with the document. Test `placeholder_size_test.dart`.
-  **Missing:** check on the tablet (a PDF note, a document with mixed page sizes).
+  Checked on the tablet by the project owner 2026-11-29.
