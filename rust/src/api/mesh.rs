@@ -11,7 +11,7 @@ use std::sync::LazyLock;
 use flutter_rust_bridge::frb;
 
 use crate::engine::geometry::Point;
-use crate::engine::mesh::stroke_mesh;
+use crate::engine::dash::Dash;
 use crate::engine::mesh_page::{self, ColorChunk, MeshPages, StrokeInput};
 
 static PAGES: LazyLock<MeshPages> = LazyLock::new(MeshPages::default);
@@ -25,6 +25,11 @@ pub struct MeshStroke {
     pub smooth: bool,
     /// Marker (ET-02): see-through under the ink; returned merged in [`MeshPageData::markers`].
     pub marker: bool,
+    /// Dash pattern (ET-03): dash length and gap in mm (`dash_off` 0: solid; `dash_on` 0: dots),
+    /// points from `solid_from` on drawn solid (arrow heads).
+    pub dash_on: f32,
+    pub dash_off: f32,
+    pub solid_from: u32,
     pub points: Vec<f32>,
 }
 
@@ -55,6 +60,7 @@ fn input(s: MeshStroke) -> StrokeInput {
         color: s.color,
         smooth: s.smooth,
         marker: s.marker,
+        dash: (s.dash_off > 0.0).then_some(Dash { on: s.dash_on, off: s.dash_off, solid_from: s.solid_from as usize }),
         points: s.points.chunks_exact(3).map(|p| Point::new(p[0], p[1], p[2])).collect(),
     }
 }
@@ -150,7 +156,7 @@ pub fn mesh_level_for(px_per_mm: f32, current: u32) -> u32 {
 #[frb(sync)]
 pub fn mesh_stroke(stroke: MeshStroke, level: u32) -> Vec<MeshChunk> {
     let s = input(stroke);
-    let mesh = stroke_mesh(&s.points, s.smooth, &PAGES.params(level as usize));
+    let mesh = s.mesh(&PAGES.params(level as usize));
     let mut chunks = Vec::new();
     if !mesh.indices.is_empty() {
         mesh_page::append(&mut chunks, s.color, &mesh);

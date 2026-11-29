@@ -204,6 +204,12 @@ class MeshStroke {
 
   /// Marker (ET-02): see-through under the ink; returned merged in [`MeshPageData::markers`].
   final bool marker;
+
+  /// Dash pattern (ET-03): dash length and gap in mm (`dash_off` 0: solid; `dash_on` 0: dots),
+  /// points from `solid_from` on drawn solid (arrow heads).
+  final double dashOn;
+  final double dashOff;
+  final int solidFrom;
   final Float32List points;
 
   const MeshStroke({
@@ -211,6 +217,9 @@ class MeshStroke {
     required this.color,
     required this.smooth,
     required this.marker,
+    required this.dashOn,
+    required this.dashOff,
+    required this.solidFrom,
     required this.points,
   });
 
@@ -220,6 +229,9 @@ class MeshStroke {
       color.hashCode ^
       smooth.hashCode ^
       marker.hashCode ^
+      dashOn.hashCode ^
+      dashOff.hashCode ^
+      solidFrom.hashCode ^
       points.hashCode;
 
   @override
@@ -231,5 +243,8 @@ class MeshStroke {
           color == other.color &&
           smooth == other.smooth &&
           marker == other.marker &&
+          dashOn == other.dashOn &&
+          dashOff == other.dashOff &&
+          solidFrom == other.solidFrom &&
           points == other.points;
 }

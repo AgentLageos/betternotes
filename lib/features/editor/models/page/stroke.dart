@@ -39,6 +39,28 @@ extension StrokeInkExtension on StrokeInk {
   static StrokeInk fromJson(String value) => StrokeInk.values.firstWhere((e) => e.name == value);
 }
 
+/// Dash pattern of a stroke (ET-03), drawn by the Rust geometry; the stroke stays one object.
+/// Lengths in mm along the stroke: dashes of [on] separated by gaps of [off] ([on] 0: dots of the
+/// stroke width). Points from [solidFrom] on are drawn solid (an arrow's head).
+class StrokeDash {
+  final double on;
+  final double off;
+  final int solidFrom;
+
+  const StrokeDash({required this.on, required this.off, required this.solidFrom});
+
+  @override
+  bool operator ==(Object other) => other is StrokeDash && other.on == on && other.off == off && other.solidFrom == solidFrom;
+
+  @override
+  int get hashCode => Object.hash(on, off, solidFrom);
+
+  Map<String, dynamic> toJson() => {'on': on, 'off': off, 'solidFrom': solidFrom};
+
+  factory StrokeDash.fromJson(Map<String, dynamic> json) =>
+      StrokeDash(on: (json['on'] as num).toDouble(), off: (json['off'] as num).toDouble(), solidFrom: json['solidFrom'] as int);
+}
+
 /// A stroke. Immutable (D1): all fields are final, changes produce a new stroke.
 ///
 /// [points] is stored as given, without copying, so the stroke being drawn can grow its own list
@@ -57,6 +79,9 @@ class Stroke {
 
   /// Pen or marker. Defaults to pen.
   final StrokeInk ink;
+
+  /// Dash pattern, null for solid strokes.
+  final StrokeDash? dash;
 
   /// Opacity markers are drawn with (their stored colour is solid).
   static const double markerOpacity = 0.4;
@@ -78,6 +103,7 @@ class Stroke {
     StrokeType? strokeType,
     StrokeKind? kind,
     StrokeInk? ink,
+    this.dash,
     bool frozen = false,
   }) : strokeID = strokeID ?? IdGenerator.next(),
       strokeType = strokeType ?? StrokeType.normal,
@@ -115,6 +141,7 @@ class Stroke {
     StrokeType? strokeType,
     StrokeKind? kind,
     StrokeInk? ink,
+    StrokeDash? dash,
   }) {
     return Stroke(
       color: color ?? this.color,
@@ -124,6 +151,7 @@ class Stroke {
       strokeType: strokeType ?? this.strokeType,
       kind: kind ?? this.kind,
       ink: ink ?? this.ink,
+      dash: dash ?? this.dash,
       frozen: points == null && _isFrozen,
     );
   }
@@ -180,6 +208,7 @@ class Stroke {
         strokeType: strokeType,
         kind: kind,
         ink: ink,
+        dash: dash,
         frozen: true,
       );
 
@@ -193,6 +222,7 @@ class Stroke {
       'strokeType': strokeType.toJson(),
       'kind': kind.toJson(),
       'ink': ink.toJson(),
+      if (dash != null) 'dash': dash!.toJson(),
       //'strokeID': strokeID,
     };
   }
@@ -205,6 +235,7 @@ class Stroke {
       strokeType: StrokeTypeExtension.fromJson(json['strokeType'] ?? 'normal'),
       kind: StrokeKindExtension.fromJson(json['kind'] ?? 'freehand'),
       ink: StrokeInkExtension.fromJson(json['ink'] ?? 'pen'),
+      dash: json['dash'] == null ? null : StrokeDash.fromJson(Map<String, dynamic>.from(json['dash'])),
       //strokeID: json['strokeID'] ?? IdGenerator.next(), // strokeID from the JSON or a newly generated ID
     );
   }
@@ -249,6 +280,17 @@ class Stroke {
 
     // After the points, so strokes saved before markers existed still read (as pen).
     builder.addByte(ink.index);
+
+    // Dash pattern (ET-03): flag, then on, off (f64) and solidFrom (u32).
+    final dash = this.dash;
+    builder.addByte(dash == null ? 0 : 1);
+    if (dash != null) {
+      final d = ByteData(20)
+        ..setFloat64(0, dash.on, Endian.little)
+        ..setFloat64(8, dash.off, Endian.little)
+        ..setUint32(16, dash.solidFrom, Endian.little);
+      builder.add(d.buffer.asUint8List());
+    }
 
     return builder.takeBytes();
   }
@@ -299,8 +341,18 @@ class Stroke {
 
     // Missing in strokes saved before markers existed (ET-02).
     final ink = offset < bytes.length ? StrokeInk.values[data.getUint8(offset)] : StrokeInk.pen;
+    offset += 1;
+    // Missing in strokes saved before dashes existed (ET-03).
+    StrokeDash? dash;
+    if (offset < bytes.length && data.getUint8(offset) == 1) {
+      dash = StrokeDash(
+        on: data.getFloat64(offset + 1, Endian.little),
+        off: data.getFloat64(offset + 9, Endian.little),
+        solidFrom: data.getUint32(offset + 17, Endian.little),
+      );
+    }
 
-    return Stroke(color: color, width: width, points: points, strokeID: strokeID, strokeType: strokeType, kind: kind, ink: ink).frozen();
+    return Stroke(color: color, width: width, points: points, strokeID: strokeID, strokeType: strokeType, kind: kind, ink: ink, dash: dash).frozen();
   }
 
 

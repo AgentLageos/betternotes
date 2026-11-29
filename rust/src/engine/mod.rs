@@ -6,6 +6,7 @@
 //! and handed to Flutter as triangle chunks for `Canvas.drawVertices`.
 //!
 //! Units: page coordinates are millimetres (like the Dart models).
+pub mod dash;
 pub mod geometry;
 pub mod marker;
 pub mod mesh;

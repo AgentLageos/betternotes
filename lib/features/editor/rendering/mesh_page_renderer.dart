@@ -189,6 +189,7 @@ class MeshPageRenderer implements PageRenderer {
       _coarseOverview,
       stroke.color.toARGB32(),
       stroke.kind,
+      stroke.dash,
       for (final p in stroke.points) ...[p.pos.dx, p.pos.dy, p.width],
     ]);
     var cached = _strokeCache[stroke];
@@ -284,6 +285,9 @@ class MeshPageRenderer implements PageRenderer {
             color: stroke.color.toARGB32(),
             smooth: stroke.kind == StrokeKind.freehand,
             marker: stroke.isMarker,
+            dashOn: stroke.dash?.on ?? 0,
+            dashOff: stroke.dash?.off ?? 0,
+            solidFrom: stroke.dash?.solidFrom ?? 0,
             points: stroke.meshPoints,
           ),
       ];
