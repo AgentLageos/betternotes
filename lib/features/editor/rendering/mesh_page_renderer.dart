@@ -283,9 +283,7 @@ class MeshPageRenderer implements PageRenderer {
             id: stroke.strokeID,
             color: stroke.color.toARGB32(),
             smooth: stroke.kind == StrokeKind.freehand,
-            points: Float32List.fromList([
-              for (final p in stroke.points) ...[p.pos.dx, p.pos.dy, p.width],
-            ]),
+            points: stroke.meshPoints,
           ),
       ];
 }

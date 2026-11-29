@@ -10,6 +10,10 @@ import 'package:betternotes/core/utils/id_generator.dart';
 
 
 
+/// A page decoded without its images ([PageModel.decodeWithoutImages]): the page and the encoded
+/// records of its images and background image.
+typedef DecodedPage = ({PageModel page, List<Uint8List> images, Uint8List? backgroundImage});
+
 /// One page. Immutable (D1): all fields are final, lists are unmodifiable, changes go through
 /// [copyWith]. Render state (the tile grid) lives in `pageTilesProvider`, not here.
 class PageModel {
@@ -259,7 +263,14 @@ class PageModel {
 
 
   /// Decodes bytes produced by [encode]. [readImage] returns the content of an image block.
-  static Future<PageModel> decode(Uint8List bytes, Future<Uint8List?> Function(int blockID) readImage) async {
+  static Future<PageModel> decode(Uint8List bytes, Future<Uint8List?> Function(int blockID) readImage) =>
+      withImages(decodeWithoutImages(bytes), readImage);
+
+  /// Decodes bytes produced by [encode] except the images, which need the UI isolate
+  /// (`instantiateImageCodec`). Plain Dart, so it can run in a background isolate (R9-07). The
+  /// page comes without images; their encoded records are returned for [withImages]. The strokes'
+  /// [Stroke.meshPoints] are built here too, so the renderer doesn't build them on the UI thread.
+  static DecodedPage decodeWithoutImages(Uint8List bytes) {
     final data = ByteData.sublistView(bytes);
 
     int offset = 0;
@@ -323,34 +334,48 @@ class PageModel {
 
     final imageCount = data.getUint32(offset, Endian.little,);
     offset += 4;
-    final images = <ImageModel>[];
+    final images = <Uint8List>[];
     for (int i = 0; i < imageCount; i++) {
-      images.add(await ImageModel.decode(
-          Uint8List.sublistView(bytes, offset, offset + ImageModel.encodedLength), readImage));
+      images.add(bytes.sublist(offset, offset + ImageModel.encodedLength));
       offset += ImageModel.encodedLength;
     }
 
-    ImageModel? backgroundImage;
+    Uint8List? backgroundImage;
     final hasBackgroundImage = data.getUint8(offset) == 1;
     offset += 1;
     if (hasBackgroundImage) {
-      backgroundImage = await ImageModel.decode(
-          Uint8List.sublistView(bytes, offset, offset + ImageModel.encodedLength), readImage);
+      backgroundImage = bytes.sublist(offset, offset + ImageModel.encodedLength);
       offset += ImageModel.encodedLength;
     }
 
-    return PageModel(
+    for (final stroke in strokes) {
+      stroke.meshPoints;
+    }
+    for (final stroke in backgroundStrokes) {
+      stroke.meshPoints;
+    }
+
+    final page = PageModel(
       strokes: strokes,
       backgroundStrokes: backgroundStrokes,
-      images: images,
       pageHeight: pageHeight,
       pageWidth: pageWidth,
       pageColor: pageColor,
       pageID: pageID,
       verticalSpaces: verticalSpaces,
       horizontalSpaces: horizontalSpaces,
-      backgroundImage: backgroundImage,
     );
+    return (page: page, images: images, backgroundImage: backgroundImage);
+  }
+
+  /// Adds the images of a page from [decodeWithoutImages] (on the UI isolate). [readImage]
+  /// returns the content of an image block.
+  static Future<PageModel> withImages(DecodedPage decoded, Future<Uint8List?> Function(int blockID) readImage) async {
+    final backgroundRecord = decoded.backgroundImage;
+    if (decoded.images.isEmpty && backgroundRecord == null) return decoded.page;
+    final images = [for (final record in decoded.images) await ImageModel.decode(record, readImage)];
+    final backgroundImage = backgroundRecord == null ? null : await ImageModel.decode(backgroundRecord, readImage);
+    return decoded.page.copyWith(images: images, backgroundImage: backgroundImage);
   }
 
 
