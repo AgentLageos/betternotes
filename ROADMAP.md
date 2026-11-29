@@ -426,13 +426,14 @@ manual).
   app is more finished. Test device for iOS later: iPad 6th gen, iPadOS 17 (its last version; Flutter
   3.47 needs iOS 15, `ios/` still says 12.0 and needs raising). Without a Mac: unsigned `.ipa` from
   CI + SideStore with a free Apple ID (7-day signatures), or TestFlight with the paid account.
-- [~] **CI-07** Windows build (`flutter build windows`, zip of the release folder). Installer
+- [x] **CI-07** Windows build (`flutter build windows`, zip of the release folder). Installer
   (MSIX / Inno Setup) later. **(low)**
   Built 2026-11-29 (`windows` job in `build.yml`, `windows-latest`, bash steps, archive with
   `Compress-Archive`): `betternotes-<ref>-windows-x64.zip` with a `betternotes/` folder (run
   `betternotes\betternotes.exe`), attached to releases. Unsigned: SmartScreen warns on the first
   start. First Windows build of the project; can't be built locally (no Windows machine).
-  **Missing:** green run, a start on a Windows machine.
+  Done 2026-11-29: green in the PR; tested by the project owner on a ThinkPad E14 Gen 5 (AMD):
+  runs, performance good.
 - [ ] **CI-08** macOS / iOS. Unsigned macOS builds work on GitHub's macOS runners; iOS needs a paid
   Apple Developer account for signing. **(low, future)**
 
