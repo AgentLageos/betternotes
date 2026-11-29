@@ -341,12 +341,13 @@ class LivePainter extends CustomPainter {
   }
 
   /// The white core of a laser stroke, kept per stroke (so its mesh stays cached) and rebuilt only
-  /// when the stroke changed (points are only appended, or the last one moved).
+  /// when the stroke changed (points are appended or removed at the start, or the last one moved).
   static final Expando<({int signature, Stroke core})> _cores = Expando();
 
   static Stroke _laserCore(Stroke stroke) {
     final last = stroke.points.last;
-    final signature = Object.hash(stroke.points.length, last.pos, last.width);
+    // trail mode removes points at the start, so the first point is part of it too
+    final signature = Object.hash(stroke.points.length, stroke.points.first.pos, last.pos, last.width);
     final cached = _cores[stroke];
     if (cached != null && cached.signature == signature) return cached.core;
     final core = Stroke(

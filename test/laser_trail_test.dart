@@ -54,7 +54,7 @@ void main() {
 
   testWidgets('without fade-out the stroke disappears at pen-up', (tester) async {
     trail = LaserTrail(onChanged: () => changes++, clock: () => now);
-    final noFade = LaserTool(fadeOut: false);
+    final noFade = LaserTool(end: LaserEnd.instant);
     trail.addPoint(Colors.red, PointModel(pos: Offset.zero, width: 1), noFade);
     trail.addPoint(Colors.red, PointModel(pos: const Offset(5, 0), width: 1), noFade);
     expect(trail.traces().single.stroke.points.length, 2);
@@ -74,5 +74,43 @@ void main() {
     expect(traces.last.opacity, 1.0);
     expect(traces.last.stroke.points.single.pos, const Offset(50, 50));
     trail.dispose();
+  });
+
+  testWidgets('trail: points vanish from the first one onwards, the pen position stays while drawing',
+      (tester) async {
+    trail = LaserTrail(onChanged: () => changes++, clock: () => now);
+    final trailTool = LaserTool(end: LaserEnd.trail, fadeOutDuration: 1);      //each point stays 1 s
+    List<Offset> visible() => [for (final p in trail.traces().single.stroke.points) p.pos];
+
+    for (var i = 0; i < 5; i++) {
+      now = i * 300;                     //points at 0, 300, 600, 900, 1200 ms
+      trail.addPoint(Colors.red, PointModel(pos: Offset(i * 10.0, 0), width: 1), trailTool);
+    }
+    expect(trail.traces().single.opacity, 1.0);        //no fade in trail mode
+
+    now = 1350;
+    await tester.pump(const Duration(milliseconds: 16));
+    expect(visible(), const [Offset(20, 0), Offset(30, 0), Offset(40, 0)]);
+
+    now = 5000;                          //pen held still: the pen position stays
+    await tester.pump(const Duration(milliseconds: 16));
+    expect(visible(), const [Offset(40, 0)]);
+
+    trail.finish(Colors.red, trailTool);  //after pen-up the rest goes too
+    await tester.pump(const Duration(milliseconds: 16));
+    expect(trail.traces(), isEmpty);
+    trail.dispose();
+  });
+
+  test('laser tools keep their own colour and end mode; old settings map to the end modes', () {
+    final blue = LaserTool(color: Colors.blue, end: LaserEnd.trail, fadeOutDuration: 2);
+    final restored = LaserTool.fromJson(blue.toJson());
+    expect(restored.color.toARGB32(), Colors.blue.toARGB32());
+    expect(restored.end, LaserEnd.trail);
+    expect(restored.fadeOutDuration, 2);
+
+    final old = blue.toJson()..remove('end');
+    expect(LaserTool.fromJson({...old, 'fadeOut': false}).end, LaserEnd.instant);
+    expect(LaserTool.fromJson({...old, 'fadeOut': true}).end, LaserEnd.fade);
   });
 }

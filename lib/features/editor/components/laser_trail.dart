@@ -17,13 +17,17 @@ class LaserTrace {
   const LaserTrace(this.stroke, this.opacity, this.coreOpacity);
 }
 
-/// The laser strokes of one page and their fade-out. The fade is computed from the time on every
-/// frame while a stroke fades (smooth instead of steps), and the white core fades out faster than
-/// the stroke ([coreFadeShare]), so the stroke turns fully red before it disappears.
+/// The laser strokes of one page and how they disappear ([LaserEnd], per tool):
+/// - **fade:** computed from the time on every frame (smooth instead of steps); the white core
+///   fades out faster than the stroke ([coreFadeShare]), so the stroke turns into its colour
+///   before it disappears.
+/// - **trail:** every point disappears [LaserTool.fadeOutDuration] after it was drawn, already
+///   while drawing; the pen position itself stays while the pen is down.
+/// - **instant:** the stroke disappears at pen-up.
 class LaserTrail {
   LaserTrail({required this.onChanged, int Function()? clock}) : _now = clock ?? _defaultClock;
 
-  /// Called when the trail looks different (new point, every frame of a fade, stroke removed).
+  /// Called when the trail looks different (new point, every frame of a fade or trail, removal).
   final VoidCallback onChanged;
 
   /// The strokes; the last one is the stroke being drawn (empty between strokes).
@@ -32,8 +36,9 @@ class LaserTrail {
   /// Share of the fade after which the white core is gone.
   static const coreFadeShare = 0.5;
 
-  /// The stroke stays fully visible for this share of [LaserTool.fadeOutDuration] (seconds) after
-  /// pen-up, then fades out over [fadeShare] of it (the timing of the old stepwise fade).
+  /// Fade mode: the stroke stays fully visible for this share of [LaserTool.fadeOutDuration]
+  /// (seconds) after pen-up, then fades out over [fadeShare] of it (the timing of the old
+  /// stepwise fade).
   static const holdShare = 0.1;
   static const fadeShare = 0.45;
 
@@ -41,8 +46,15 @@ class LaserTrail {
   static int _defaultClock() => _stopwatch.elapsedMilliseconds;
   final int Function() _now;
 
-  /// Fade start and end (ms on [_now]) per strokeID.
+  /// Fade start and end (ms on [_now]) per strokeID (fade mode, after pen-up).
   final Map<int, ({int start, int end})> _fades = {};
+
+  /// Trail mode, per strokeID: when each point was drawn (parallel to the stroke's points) and
+  /// how long a point stays (ms).
+  final Map<int, ({List<int> times, int lifetime})> _trails = {};
+
+  /// Strokes whose pen is up (their last point may disappear too).
+  final Set<int> _finished = {};
 
   bool _frameScheduled = false;
   Timer? _wakeUp;
@@ -50,32 +62,45 @@ class LaserTrail {
 
   /// Adds a pen position to the stroke being drawn (or moves its only point without a trail).
   void addPoint(Color color, PointModel point, LaserTool tool) {
-    if (strokes.isEmpty) {
-      strokes.add(Stroke(color: color, width: -1, points: [point]));
-    } else if (strokes.last.points.isEmpty) {
-      strokes.last.points.add(point);
-    } else if (tool.leaveTrail &&
-        (point.pos - strokes.last.points.last.pos).distance > strokes.last.points.last.width * 0.1) {
-      strokes.last.points.add(point);        //only when the gap exceeds a minimum distance
+    if (strokes.isEmpty) strokes.add(Stroke(color: color, width: -1, points: []));
+    final stroke = strokes.last;
+    final points = stroke.points;
+    final trail = tool.end == LaserEnd.trail
+        ? _trails[stroke.strokeID] ??= (times: <int>[], lifetime: (tool.fadeOutDuration * 1000).round())
+        : null;
+    final now = _now();
+
+    if (points.isEmpty ||
+        tool.leaveTrail && (point.pos - points.last.pos).distance > points.last.width * 0.1) {
+      points.add(point);           //with a trail only when the gap exceeds a minimum distance
+      trail?.times.add(now);
     } else if (!tool.leaveTrail) {
-      strokes.last.points.last = strokes.last.points.last.copyWith(pos: point.pos);
+      points.last = points.last.copyWith(pos: point.pos);
+      if (trail != null) trail.times.last = now;
+    } else {
+      return;
     }
     onChanged();
+    if (trail != null) _scheduleFrame();
   }
 
-  /// Pen-up: the stroke starts fading (or disappears at once without fade-out); the next pen-down
-  /// starts a new stroke.
+  /// Pen-up: the stroke starts to disappear; the next pen-down starts a new stroke.
   void finish(Color color, LaserTool tool) {
     if (strokes.isEmpty) return;
-    if (tool.fadeOut) {
-      final now = _now();
-      final start = now + (tool.fadeOutDuration * holdShare * 1000).round();
-      final end = start + (tool.fadeOutDuration * fadeShare * 1000).round();
-      _fades[strokes.last.strokeID] = (start: start, end: end);
-      _tick();
-    } else {
-      strokes.removeLast();
-      onChanged();
+    final stroke = strokes.last;
+    _finished.add(stroke.strokeID);
+    switch (tool.end) {
+      case LaserEnd.fade:
+        final start = _now() + (tool.fadeOutDuration * holdShare * 1000).round();
+        final end = start + (tool.fadeOutDuration * fadeShare * 1000).round();
+        _fades[stroke.strokeID] = (start: start, end: end);
+        _tick();
+      case LaserEnd.trail:
+        _tick();
+      case LaserEnd.instant:
+        _forget(stroke.strokeID);
+        strokes.removeLast();
+        onChanged();
     }
     strokes.add(Stroke(color: color, width: -1, points: []));
   }
@@ -96,21 +121,46 @@ class LaserTrail {
     return LaserTrace(stroke, 1 - t, (1 - t / coreFadeShare).clamp(0.0, 1.0));
   }
 
-  /// Removes faded strokes, then repaints on every frame while a stroke fades; while strokes only
-  /// wait for their fade to start, sleeps until then.
+  void _forget(int strokeID) {
+    _fades.remove(strokeID);
+    _trails.remove(strokeID);
+    _finished.remove(strokeID);
+  }
+
+  /// Removes faded strokes and expired trail points, then repaints on every frame while a stroke
+  /// fades or a trail shrinks; while strokes only wait for their fade to start, sleeps until then.
   void _tick() {
     if (_disposed) return;
     final now = _now();
-    final done = {for (final e in _fades.entries) if (e.value.end <= now) e.key};
-    if (done.isNotEmpty) {
-      strokes.removeWhere((s) => done.contains(s.strokeID));
-      _fades.removeWhere((id, _) => done.contains(id));
+
+    final gone = <int>{for (final e in _fades.entries) if (e.value.end <= now) e.key};
+    for (final e in _trails.entries) {
+      final stroke = strokes.where((s) => s.strokeID == e.key).firstOrNull;
+      if (stroke == null) continue;
+      final times = e.value.times;
+      // While the pen is down, the pen position stays.
+      final keepLast = !_finished.contains(e.key) ? 1 : 0;
+      var expired = 0;
+      while (expired < times.length - keepLast && times[expired] + e.value.lifetime <= now) {
+        expired++;
+      }
+      if (expired > 0) {
+        stroke.points.removeRange(0, expired);
+        times.removeRange(0, expired);
+      }
+      if (stroke.points.isEmpty && _finished.contains(e.key)) gone.add(e.key);
+    }
+    if (gone.isNotEmpty) {
+      strokes.removeWhere((s) => gone.contains(s.strokeID));
+      gone.forEach(_forget);
     }
     onChanged();
 
     _wakeUp?.cancel();
     _wakeUp = null;
-    if (_fades.values.any((f) => f.start <= now)) {
+    final shrinking = _trails.entries.any((e) =>
+        e.value.times.length > (_finished.contains(e.key) ? 0 : 1));
+    if (shrinking || _fades.values.any((f) => f.start <= now)) {
       _scheduleFrame();
     } else if (_fades.isNotEmpty) {
       final next = _fades.values.map((f) => f.start).reduce((a, b) => a < b ? a : b);
@@ -119,7 +169,7 @@ class LaserTrail {
   }
 
   void _scheduleFrame() {
-    if (_frameScheduled) return;
+    if (_frameScheduled || _disposed) return;
     _frameScheduled = true;
     SchedulerBinding.instance.scheduleFrameCallback((_) {
       _frameScheduled = false;
