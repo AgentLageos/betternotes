@@ -7,13 +7,23 @@ import 'package:flutter/material.dart';
 enum LineType {
   line,
   arrow,
-  dotted,
   sine,
-
+  zigzag,
 }
 extension LineTypeExtension on LineType {
   String toJson() => name;
-  static LineType fromJson(String value) => LineType.values.firstWhere((e) => e.name == value);
+  static LineType fromJson(String? value) => LineType.values.firstWhere((e) => e.name == value, orElse: () => LineType.line);
+}
+
+/// Solid, dashed or dotted (ET-03); combines with every [LineType].
+enum LineStyle {
+  solid,
+  dashed,
+  dotted,
+}
+extension LineStyleExtension on LineStyle {
+  String toJson() => name;
+  static LineStyle fromJson(String? value) => LineStyle.values.firstWhere((e) => e.name == value, orElse: () => LineStyle.solid);
 }
 
 enum LineOrigin {
@@ -35,6 +45,15 @@ class LineTool extends Tool{
   LineType line;
   LineOrigin lineOrigin;
   bool snapToGrid;
+  LineStyle style;
+
+  /// Last used curve values (ET-03), in mm: wave height and length, dash length and gap, dot
+  /// distance. Set by the curve handles, used for the next curve.
+  double amplitude;
+  double period;
+  double dashOn;
+  double dashOff;
+  double dotSpacing;
 
 
 
@@ -45,13 +64,25 @@ class LineTool extends Tool{
     LineType? line,
     LineOrigin? lineOrigin,
     bool? snapToGrid,
+    LineStyle? style,
+    double? amplitude,
+    double? period,
+    double? dashOn,
+    double? dashOff,
+    double? dotSpacing,
     super.toolID,
   })
       : iconColor = iconColor ?? Colors.greenAccent,
         width = width ?? 0.4,
         line = line ?? LineType.line,
         lineOrigin = lineOrigin ?? LineOrigin.corner,
-        snapToGrid = snapToGrid ?? false
+        snapToGrid = snapToGrid ?? false,
+        style = style ?? LineStyle.solid,
+        amplitude = amplitude ?? 3,
+        period = period ?? 10,
+        dashOn = dashOn ?? 3,
+        dashOff = dashOff ?? 2,
+        dotSpacing = dotSpacing ?? 2
   ;
 
   LineTool copyWith({
@@ -61,6 +92,12 @@ class LineTool extends Tool{
     LineType? line,
     LineOrigin? lineOrigin,
     bool? snapToGrid,
+    LineStyle? style,
+    double? amplitude,
+    double? period,
+    double? dashOn,
+    double? dashOff,
+    double? dotSpacing,
     int? toolID
   }) {
     return LineTool(
@@ -70,6 +107,12 @@ class LineTool extends Tool{
         line: line ?? this.line,
         lineOrigin: lineOrigin ?? this.lineOrigin,
         snapToGrid: snapToGrid ?? this.snapToGrid,
+        style: style ?? this.style,
+        amplitude: amplitude ?? this.amplitude,
+        period: period ?? this.period,
+        dashOn: dashOn ?? this.dashOn,
+        dashOff: dashOff ?? this.dashOff,
+        dotSpacing: dotSpacing ?? this.dotSpacing,
         toolID: toolID ?? this.toolID
 
     );
@@ -84,6 +127,12 @@ class LineTool extends Tool{
     'line': line.toJson(),
     'lineOrigin': lineOrigin.toJson(),
     'snapToGrid': snapToGrid,
+    'style': style.toJson(),
+    'amplitude': amplitude,
+    'period': period,
+    'dashOn': dashOn,
+    'dashOff': dashOff,
+    'dotSpacing': dotSpacing,
   };
 
   factory LineTool.fromJson(Map<String, dynamic> json) => LineTool(
@@ -93,6 +142,12 @@ class LineTool extends Tool{
     line: LineTypeExtension.fromJson(json['line']),
     lineOrigin: LineOriginExtension.fromJson(json['lineOrigin']),
     snapToGrid: json['snapToGrid'],
+    style: LineStyleExtension.fromJson(json['style']),
+    amplitude: (json['amplitude'] as num?)?.toDouble(),
+    period: (json['period'] as num?)?.toDouble(),
+    dashOn: (json['dashOn'] as num?)?.toDouble(),
+    dashOff: (json['dashOff'] as num?)?.toDouble(),
+    dotSpacing: (json['dotSpacing'] as num?)?.toDouble(),
   );
 
   @override

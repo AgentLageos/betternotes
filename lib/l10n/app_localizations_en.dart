@@ -321,6 +321,24 @@ class AppLocalizationsEn extends AppLocalizations {
   String get arrow => 'Arrow';
 
   @override
+  String get sine => 'Sine wave';
+
+  @override
+  String get zigzag => 'Zigzag';
+
+  @override
+  String get line_style => 'Style';
+
+  @override
+  String get solid => 'Solid';
+
+  @override
+  String get dashed => 'Dashed';
+
+  @override
+  String get dotted => 'Dotted';
+
+  @override
   String get rect => 'Rectangle';
 
   @override

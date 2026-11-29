@@ -24,6 +24,9 @@ import 'package:betternotes/core/providers/global_providers.dart';
 import 'package:betternotes/features/editor/components/selection_drawer.dart';
 
 import '../models/tools/line_tool.dart';
+import '../editing/line_curve.dart';
+import '../providers/document_notifier.dart';
+import 'package:betternotes/core/utils/id_generator.dart';
 import '../rendering/page_tiles.dart';
 import '../rendering/dart_page_renderer.dart';
 
@@ -93,6 +96,7 @@ class PageWidgetState extends ConsumerState<PageWidget> {
     // While a selection is active, activeStrokes are the selected strokes, drawn by selection.
     active: () => [...pendingStrokes, if (!selectionActive) ...activeStrokes, for (final piece in _erasePieces) piece.stroke],
     laser: () => _laser.traces(),
+    curve: () => _curveOpen ? _curve : null,
     selection: () => selectionActive
         ? LiveSelection(
             strokes: activeStrokes,
@@ -141,6 +145,27 @@ class PageWidgetState extends ConsumerState<PageWidget> {
   /// through [erasedStrokes]), drawn in the live layer, each with the ID of the page stroke it came
   /// from. Committed at pen-up in one undo step, at their stroke's place in the stroke order.
   List<({Stroke stroke, int originID})> _erasePieces = [];
+
+  /// Line tool curve (ET-03): sine/zigzag curves and dashed/dotted lines are drawn as a
+  /// [LineCurve] and stay editable with handles after pen-up ([_curveOpen]) until a touch next to
+  /// them commits them ([_commitCurve]); switching tools commits too.
+  LineCurve? _curve;
+  bool _curveOpen = false;
+  int? _curveToolID;
+  int _curveStrokeID = 0;
+  /// Where drawing started (the centre with `LineOrigin.center`).
+  Offset _curveInitial = Offset.zero;
+  /// The handle being dragged, by which pointer, and its last position.
+  CurveHandle? _curveDrag;
+  int? _curveDragPointer;
+  Offset _curveLast = Offset.zero;
+  /// A touch that only closed the curve: its moves draw nothing.
+  int? _swallowedPointer;
+  /// Handle hit radius (mm), like the selection's.
+  static const double _curveHitRadius = 3;
+
+  /// Captured for committing an open curve when the widget goes away (ref can't be used then).
+  late final DocumentNotifier _documentNotifier = ref.read(documentProvider(docID).notifier);
 
   /// Laser strokes and their fade (R10-04).
   late final LaserTrail _laser = LaserTrail(onChanged: () => _live.changed());
@@ -200,6 +225,14 @@ class PageWidgetState extends ConsumerState<PageWidget> {
 
   @override
   void dispose() {
+    final curve = _curve;
+    if (curve != null && _curveOpen) {
+      // Leaving the page with an open curve keeps it (as if tapped next to it).
+      final stroke = curve.toStroke(strokeID: _curveStrokeID);
+      unawaited(_documentNotifier.modifyElements(pageID, [stroke], [], [], []).catchError((Object e) {
+        print('page_widget: committing the open curve failed: $e');
+      }));
+    }
     activeStrokes.clear();
     _laser.dispose();
     _live.dispose();
@@ -211,6 +244,11 @@ class PageWidgetState extends ConsumerState<PageWidget> {
   @override
   Widget build(BuildContext context) {
     PerfLog.count('page build');
+    _documentNotifier; // captured while ref is usable
+    // Another tool (or the line tool changed in its menu): an open curve is committed.
+    ref.listen(editorSetupProvider.select((s) => s[editorIndex].tools[s[editorIndex].toolIndex]), (_, tool) {
+      if (_curve != null && (_curveOpen || tool.toolID != _curveToolID)) _commitCurve();
+    });
 
 
     final doc = ref.watch(documentProvider(docID));
@@ -270,6 +308,10 @@ class PageWidgetState extends ConsumerState<PageWidget> {
 
             Listener(
                 onPointerDown: (event) {
+                  if (_curveOpen && _curve != null && _takesCurveTouch(event, selectedTool)) {
+                    _curvePointerDown(event);
+                    return;
+                  }
                   if(selectionActive){
                     handleSelectionStart(event, selectedTool);
                     return;
@@ -335,6 +377,18 @@ class PageWidgetState extends ConsumerState<PageWidget> {
 
 
   void _pointerMove(PointerEvent event, int activePointers) {
+    if (event.pointer == _swallowedPointer) return;
+    final curve = _curve;
+    final handle = _curveDrag;
+    if (curve != null && handle != null && event.pointer == _curveDragPointer) {
+      final canvasBox = _canvasKey.currentContext!.findRenderObject() as RenderBox;
+      final pos = canvasBox.globalToLocal(event.position);
+      _curve = curve.drag(handle, pos - _curveLast);
+      _curveLast = pos;
+      activeStrokes = [_curve!.toStroke(strokeID: _curveStrokeID)];
+      _live.changed();
+      return;
+    }
 
 
     final setup = ref.read(editorSetupProvider.select((setup) => setup[editorIndex]));
@@ -414,8 +468,12 @@ class PageWidgetState extends ConsumerState<PageWidget> {
         addShapePointsToActiveStroke(selectedTool, color, PointModel(pos: localPosition, width: width));
         _live.changed();
       }
-      else if (selectedTool is LineTool) {                                                      //if erase (selectedTool==1) is selected
-        addLinePointsToActiveStroke(selectedTool, color, PointModel(pos: localPosition, width: width));
+      else if (selectedTool is LineTool) {
+        if (LineCurve.editable(selectedTool)) {
+          _drawCurve(selectedTool, color, width, localPosition);
+        } else {
+          addLinePointsToActiveStroke(selectedTool, color, PointModel(pos: localPosition, width: width));
+        }
         _live.changed();
       }
       if (selectedTool is LaserTool) {
@@ -450,6 +508,15 @@ class PageWidgetState extends ConsumerState<PageWidget> {
 
 
   Future<void> _pointerUp(PointerEvent event) async {
+    if (event.pointer == _curveDragPointer) {
+      _curveDrag = null;
+      _curveDragPointer = null;
+      return;
+    }
+    if (event.pointer == _swallowedPointer) {
+      _swallowedPointer = null;
+      return;
+    }
 
 
     activePointers.remove(event.pointer);
@@ -466,7 +533,18 @@ class PageWidgetState extends ConsumerState<PageWidget> {
 
     if (event.kind == PointerDeviceKind.stylus || event.kind == PointerDeviceKind.invertedStylus || event.pressure!=variableWidth) {
 
-      if (activeStrokes.isNotEmpty && (selectedTool is PenTool || selectedTool is ShapeTool || selectedTool is LineTool)) {
+      final curve = _curve;
+      if (curve != null && !_curveOpen && selectedTool is LineTool) {
+        // Drawing ended: the curve stays open with its handles (a mere tap draws nothing).
+        if (curve.length < 0.5) {
+          _curve = null;
+          activeStrokes = [];
+        } else {
+          _curveOpen = true;
+        }
+        setState(() {});
+      }
+      else if (activeStrokes.isNotEmpty && (selectedTool is PenTool || selectedTool is ShapeTool || selectedTool is LineTool)) {
         final committed = activeStrokes;
         pendingStrokes = [...pendingStrokes, ...committed];
         activeStrokes = [];
@@ -1279,6 +1357,70 @@ class PageWidgetState extends ConsumerState<PageWidget> {
 
   }
 
+  /// Draws a line tool curve (ET-03) from where the pen went down to [pos].
+  void _drawCurve(LineTool tool, Color color, double width, Offset pos) {
+    const grid = 5.0;
+    final p = tool.snapToGrid ? Offset((pos.dx / grid).roundToDouble() * grid, (pos.dy / grid).roundToDouble() * grid) : pos;
+    final curve = _curve;
+    if (curve == null) {
+      _curveInitial = p;
+      _curve = LineCurve.start(tool, p, color, width);
+      _curveToolID = tool.toolID;
+      _curveStrokeID = IdGenerator.next();
+    } else {
+      final start = tool.lineOrigin == LineOrigin.center ? _curveInitial * 2 - p : _curveInitial;
+      _curve = curve.copyWith(start: start, end: p);
+    }
+    activeStrokes = [_curve!.toStroke(strokeID: _curveStrokeID)];
+  }
+
+  /// Pointers that act on an open curve: the stylus, and fingers if the tool draws with them
+  /// (other touches pan and zoom).
+  bool _takesCurveTouch(PointerEvent event, Tool tool) =>
+      event.kind == PointerDeviceKind.stylus || event.kind == PointerDeviceKind.invertedStylus ||
+      (tool.finger && event.kind == PointerDeviceKind.touch);
+
+  /// A touch on an open curve: grabs a handle or the curve, or commits it (touch next to it).
+  void _curvePointerDown(PointerEvent event) {
+    final curve = _curve!;
+    final canvasBox = _canvasKey.currentContext!.findRenderObject() as RenderBox;
+    final pos = canvasBox.globalToLocal(event.position);
+    final handle = curve.hit(pos, _curveHitRadius);
+    if (handle != null) {
+      _curveDrag = handle;
+      _curveDragPointer = event.pointer;
+      _curveLast = pos;
+    } else {
+      _swallowedPointer = event.pointer;
+      _commitCurve();
+    }
+  }
+
+  /// Commits the curve as a plain shape stroke (one undo step) and remembers its amplitude,
+  /// period and spacing in its tool.
+  void _commitCurve() {
+    final curve = _curve;
+    if (curve == null) return;
+    final stroke = curve.toStroke(strokeID: _curveStrokeID);
+    _curve = null;
+    _curveOpen = false;
+    _curveDrag = null;
+    _curveDragPointer = null;
+    activeStrokes = [];
+
+    final tools = ref.read(editorSetupProvider)[editorIndex].tools;
+    final index = tools.indexWhere((t) => t.toolID == _curveToolID);
+    final tool = index < 0 ? null : tools[index];
+    if (tool is LineTool) ref.read(editorSetupProvider.notifier).setTool(editorIndex, index, curve.rememberIn(tool));
+
+    pendingStrokes = [...pendingStrokes, stroke];
+    unawaited(ref.read(documentProvider(docID).notifier).modifyElements(pageID, [stroke], [], [], []).whenComplete(() {
+      if (!mounted) return;
+      setState(() => pendingStrokes = [for (final s in pendingStrokes) if (!identical(s, stroke)) s]);
+    }));
+    if (mounted) setState(() {});
+  }
+
   void addLinePointsToActiveStroke(LineTool tool, Color color, PointModel point) {
     final grid = 5;
 
@@ -1291,8 +1433,6 @@ class PageWidgetState extends ConsumerState<PageWidget> {
 
       if(tool.line == LineType.line) activeStrokes.last.points.addAll([point, point]);
       if(tool.line == LineType.arrow) activeStrokes.last.points.addAll([point, point, point, point, point]);
-      if(tool.line == LineType.dotted) activeStrokes.last.points.addAll([point, point, point, point]);
-      if(tool.line == LineType.sine) activeStrokes.last.points.addAll([point, point, point]);
 
     }
     else if ((point.pos-activeStrokes.last.points.last.pos).distance > activeStrokes.last.points.last.width*0.1 && tool.lineOrigin == LineOrigin.corner){               //only add new point when the gap exceeds a minimum distance
@@ -1318,10 +1458,6 @@ class PageWidgetState extends ConsumerState<PageWidget> {
         final base = activeStrokes.last.points[2].pos - unit * arrowLength;
         activeStrokes.last.points[5] = activeStrokes.last.points[5].copyWith(pos: base + normal * arrowWidth);
         activeStrokes.last.points[3] = activeStrokes.last.points[3].copyWith(pos: base - normal * arrowWidth);
-      }
-      else if (tool.line == LineType.dotted) {
-
-
       }
 
     }

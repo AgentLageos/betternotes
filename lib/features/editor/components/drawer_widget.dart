@@ -17,6 +17,7 @@ import '../models/page/tile.dart';
 import '../rendering/page_tiles.dart';
 import '../rendering/mesh_page_renderer.dart';
 import 'laser_trail.dart';
+import '../editing/line_curve.dart';
 
 
 /// The strokes drawn above the page while the user works: strokes being drawn, committed strokes
@@ -25,11 +26,16 @@ import 'laser_trail.dart';
 /// [changed] on pen moves: only the live layer repaints, the page layer and the page widget are
 /// not rebuilt (R9-03).
 class LiveStrokes extends ChangeNotifier {
-  LiveStrokes({required this.active, required this.laser, required this.selection});
+  LiveStrokes({required this.active, required this.laser, required this.selection, LineCurve? Function()? curve})
+      : curve = curve ?? _noCurve;
 
   final List<Stroke> Function() active;
   final List<LaserTrace> Function() laser;
   final LiveSelection? Function() selection;
+  /// A line tool curve whose handles are shown (ET-03), or null.
+  final LineCurve? Function() curve;
+
+  static LineCurve? _noCurve() => null;
 
   /// Markers among [active] (ET-02). With the mesh renderer the page layer draws them (under the
   /// ink), so it repaints with [markerChanges] while there are any.
@@ -398,6 +404,40 @@ class LivePainter extends CustomPainter {
       drawStrokes(canvas, strokes, 1, 0);
     }
     _paintLaser(canvas, live.laser());
+    final curve = live.curve();
+    if (curve != null) _paintCurveHandles(canvas, curve);
+  }
+
+  static const _handleColor = Color(0xFF2196F3);
+
+  /// Handles of an open line tool curve (ET-03), sized in mm like the selection's: end points as
+  /// dots, amplitude and period as rings (with the line's axis as a guide), spacing as a square.
+  void _paintCurveHandles(Canvas canvas, LineCurve curve) {
+    final fill = Paint()..color = _handleColor;
+    final ring = Paint()
+      ..color = _handleColor
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 0.4;
+    final handles = curve.handles();
+    if (handles.containsKey(CurveHandle.period)) {
+      canvas.drawLine(curve.start, curve.end, Paint()
+        ..color = _handleColor.withValues(alpha: 0.4)
+        ..strokeWidth = 0.2);
+    }
+    handles.forEach((handle, at) {
+      switch (handle) {
+        case CurveHandle.start:
+        case CurveHandle.end:
+          canvas.drawCircle(at, 1.2, fill);
+        case CurveHandle.amplitude:
+        case CurveHandle.period:
+          canvas.drawCircle(at, 1.2, ring);
+        case CurveHandle.spacing:
+          canvas.drawRect(Rect.fromCenter(center: at, width: 2, height: 2), fill);
+        case CurveHandle.body:
+          break;
+      }
+    });
   }
 
   /// Laser strokes (R10-04): the coloured stroke with a white core of half the width, as meshes

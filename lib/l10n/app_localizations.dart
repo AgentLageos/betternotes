@@ -719,6 +719,42 @@ abstract class AppLocalizations {
   /// **'Arrow'**
   String get arrow;
 
+  /// No description provided for @sine.
+  ///
+  /// In en, this message translates to:
+  /// **'Sine wave'**
+  String get sine;
+
+  /// No description provided for @zigzag.
+  ///
+  /// In en, this message translates to:
+  /// **'Zigzag'**
+  String get zigzag;
+
+  /// No description provided for @line_style.
+  ///
+  /// In en, this message translates to:
+  /// **'Style'**
+  String get line_style;
+
+  /// No description provided for @solid.
+  ///
+  /// In en, this message translates to:
+  /// **'Solid'**
+  String get solid;
+
+  /// No description provided for @dashed.
+  ///
+  /// In en, this message translates to:
+  /// **'Dashed'**
+  String get dashed;
+
+  /// No description provided for @dotted.
+  ///
+  /// In en, this message translates to:
+  /// **'Dotted'**
+  String get dotted;
+
   /// No description provided for @rect.
   ///
   /// In en, this message translates to:
