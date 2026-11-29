@@ -108,6 +108,12 @@ class _ToolSelectorBarState extends ConsumerState<ToolSelectorBar> {
           return GestureDetector(
             key: buttonKey,
             onTap: () {
+              // A tap on the selected tool opens its settings, any other tap selects it
+              // (long press always opens the settings).
+              if (isSelected) {
+                _editTool(toolType, index, buttonKey);
+                return;
+              }
               setState(() {
                 selectedIndex = index;
                 ref.read(editorSetupProvider.notifier).setToolIndex(editorIndex, index);

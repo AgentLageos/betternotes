@@ -1282,3 +1282,32 @@ thread; R7-05 passes with **~8k-vertex chunks**.
   first page, and each page's real size is recorded when it loads (on open and in
   `loadWindowPages`) and saved with the document. Test `placeholder_size_test.dart`.
   Checked on the tablet by the project owner 2026-11-29.
+
+---
+
+## Editor tools (top bar, from TODO.txt)
+
+Planned with the project owner 2026-11-29. Order: ET-01 → ET-02 → ET-03 → ET-04, one branch/PR each.
+
+- [~] **ET-01** Tap to edit: in the tool, width and colour bars a tap on an item that isn't
+  selected selects it, a tap on the selected item opens its menu, a long press opens the menu on
+  any item (as before). Built 2026-11-29 (branch `editor-tools/tap-to-edit`), tablet check open.
+- [ ] **ET-02** Marker as a pen type (next to fountain pen; `PenType.marker` exists but draws
+  nothing today). Decided:
+  - Drawn **under all other ink** (separate marker group in the page mesh between images and ink),
+    whatever order the strokes were drawn in; the stroke being drawn too.
+  - **Group transparency:** all markers of a page are drawn solid into one layer, which is then
+    shown see-through. Overlapping markers don't get darker; where colours cross, the later one
+    covers. One layer per visible page: measure the frame rate on the tablet (throwaway benchmark)
+    before building it into the app.
+  - Width = the selected width (shared width bar) × a fixed marker factor (×4 to start).
+  - New per-stroke field saved in the `.bnf` with a save → reload test. Classic renderer (D21):
+    simple fallback only.
+- [ ] **ET-03** Line tool curves: sine, zigzag, dotted/dashed (`LineType.sine`/`dotted` exist,
+  their branches are empty and the menu entries commented out). While drawing, the curve gets
+  controls like the selection tool: move, drag the end points, amplitude, period. Tapping next to
+  it closes the controls; the curve then becomes a **plain shape stroke** (no curve parameters in
+  the file). Dotted/dashed gaps come from the Rust geometry so one line stays one stroke (eraser,
+  selection, undo); the classic renderer draws it solid.
+- [ ] **ET-04** Pencil pen type, last (likely the hardest; a textured look failed the frame-rate
+  gate on the tablet, design doc run 2). Discuss the look before building.
