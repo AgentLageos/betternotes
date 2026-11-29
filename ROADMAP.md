@@ -726,7 +726,14 @@ thread; R7-05 passes with **~8k-vertex chunks**.
   - Test: `pen moves repaint only the live layer` (mesh and classic renderer, in
     `mesh_pen_up_test.dart`): after each move the page widget isn't dirty, the page layer doesn't
     need paint, the live layer does. It fails if the pen move calls `setState` again.
-  - Still to check: the project owner, before/after on the tablet (`MeshPageRenderer.measure`).
+  - Measured on the tablet 2026-11-29 (profile builds with `MeshPageRenderer.measure`, perf test
+    document; BN before = `r12-02/cleanup`, BN after = this branch, installed side by side under
+    temporary package names). Drawing: frames over 8.3 ms ~6/s → ~1.3/s, Dart work per frame
+    (UI thread) p50 2.1 → 0.9 ms; the remaining slow frames are GPU time (raster p50 ~8.5–9 ms:
+    Impeller redraws all page meshes every frame, see R8-03). Eraser: ~3.7/s → ~0.7/s (short
+    runs).
+  - Found during the eraser check, also in BN before: a long erase drag freezes the editor for
+    seconds. Not caused by R9-03; fixed in **FX-01**.
 - [x] **R9-04** Pen-up. **Done:** the committed stroke stays drawn as an active stroke until its
   page mesh is on screen (same geometry), so pen-up shows no change (checked on the tablet).
   Automated check that stored points equal the input points: T-02 (done).
@@ -781,6 +788,16 @@ thread; R7-05 passes with **~8k-vertex chunks**.
   still in Dart (`strokeHitByEraser` over all page strokes per pointer move); planned: spatial
   index per page, swept hit test on the drawn geometry, one bridge call per event (hit + hide +
   chunk re-send + IDs for undo). Report hit positions too (partial eraser later).
+- [ ] **FX-01** **(high)** Eraser freezes the editor during a long drag, worse the more strokes are
+  erased without lifting (project owner, 2026-11-29; both renderers, also before R9-03).
+  Measured with a VM timeline from the tablet (perf test document): the time to handle one
+  eraser pointer event grows from 0.2 ms to 5 ms over a 5 s drag; at ~220 events/s the UI thread
+  is 97–98 % busy after ~2.5 s and draws no frames for ~3 s. GC runs concurrently and doesn't
+  block it; frame build/paint stay at 1–3 ms. Cause in `_pointerMove` (eraser branch): each event
+  checks all ~3000 page strokes with `erasedStrokes.contains` (a list scan that grows with every
+  erased stroke) before the hit test, and the hit test walks every point of every stroke for its
+  bounding box. Fix agreed with the project owner: a set of erased stroke IDs, and a cheap
+  bounding-box rejection before the point-level test. The full Rust hit test stays R10-02.
 - [~] **R10-03** Lasso/rect selection. **Done:** selected strokes are hidden in the page mesh
   while moving and drawn as active strokes. **Missing:** hit test in Rust (both rules), the
   moving group drawn with an extra transform instead of rebuilt meshes, selection highlight mesh.
