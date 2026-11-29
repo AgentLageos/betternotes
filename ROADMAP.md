@@ -702,11 +702,31 @@ thread; R7-05 passes with **~8k-vertex chunks**.
 - [x] **R9-02** API: mesh calls instead of tile parts (`rust/src/api/mesh.rs`): open / close page,
   close document, add strokes (with positions, so undo restores the order), remove strokes, hide
   strokes, set background, fetch page meshes (built on a Rust worker thread), mesh for one stroke.
-- [~] **R9-03** Live stroke. **Done:** active strokes (pen, shapes, lines) are drawn with
-  `meshStroke`, the same geometry as the page, cached per stroke. **Missing:** every pointer move
-  still calls `setState` on the whole `PageWidget` (`page_widget.dart`, pointer move handler);
-  only the canvas should repaint. The live mesh is rebuilt from all points instead of growing
-  per event (begin / add points / end).
+- [x] **R9-03** Live stroke. **Done:** active strokes (pen, shapes, lines) are drawn with
+  `meshStroke`, the same geometry as the page, cached per stroke.
+  Done 2026-11-29 (agreed with the project owner first; own branch `r9-03/live-layer`):
+  - **Live layer:** `DrawerWidget` paints two layers, each behind a `RepaintBoundary`:
+    `PagePainter` (background, images, page ink, the Dart renderer's erase redraw) and
+    `LivePainter` (strokes being drawn, pending strokes, moved selection, laser). Pen, shape,
+    line and laser moves and the laser fade call `LiveStrokes.changed()` instead of `setState`,
+    so the `PageWidget` isn't rebuilt and the page layer isn't repainted per move.
+  - **Found on the way:** every pen move used to repaint the whole page (~200 mesh draw calls on
+    a dense page, and no repaint boundary in the editor). The page painter returned
+    `shouldRepaint` = `false` and only repainted because the selection painter next to it
+    always repainted. `PagePainter.shouldRepaint` now compares page, meshes, tiles and their
+    version, and erased strokes. `DrawerWidget` watches `PageTiles` with its version, because
+    the tile grid is updated in place.
+  - **Not done, on purpose:** growing the live mesh per event. Measured on the desktop
+    (temporary benchmark), rebuilding from all points costs 0.02 ms at 250 points, 0.12 ms at
+    1000 and 0.44–0.73 ms at 3000 (handwriting strokes have 20–60). Growing it would also give up
+    the exact pen-up, because the point simplification works on the whole stroke.
+  - Eraser and selection moves still rebuild the page widget (the eraser changes the page on
+    every move anyway; selection menus need rebuilds). Dead pen-cursor code (`_currentPosition`,
+    never set) removed.
+  - Test: `pen moves repaint only the live layer` (mesh and classic renderer, in
+    `mesh_pen_up_test.dart`): after each move the page widget isn't dirty, the page layer doesn't
+    need paint, the live layer does. It fails if the pen move calls `setState` again.
+  - Still to check: the project owner, before/after on the tablet (`MeshPageRenderer.measure`).
 - [x] **R9-04** Pen-up. **Done:** the committed stroke stays drawn as an active stroke until its
   page mesh is on screen (same geometry), so pen-up shows no change (checked on the tablet).
   Automated check that stored points equal the input points: T-02 (done).
@@ -764,7 +784,7 @@ thread; R7-05 passes with **~8k-vertex chunks**.
 - [~] **R10-03** Lasso/rect selection. **Done:** selected strokes are hidden in the page mesh
   while moving and drawn as active strokes. **Missing:** hit test in Rust (both rules), the
   moving group drawn with an extra transform instead of rebuilt meshes, selection highlight mesh.
-- [ ] **R10-04** Laser: still drawn by the Dart path (`drawStrokes` in `ActivePainter`). Planned:
+- [ ] **R10-04** Laser: still drawn by the Dart path (`drawStrokes` in `LivePainter`). Planned:
   meshes with fading opacity; check overlap darkening visually.
 - [x] **R10-05** Images: drawn between background and ink, so all ink lies on top of images. This is
   the intended order (project owner, 2026-11-28) and the same as in the Dart renderer; no

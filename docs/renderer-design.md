@@ -24,9 +24,12 @@ measurements (section 5). Where they differ from section 0, section 0 is current
   stroke, detail level.
 - **Dart side:** `MeshPageRenderer` (`lib/features/editor/rendering/mesh_page_renderer.dart`)
   sends page changes to Rust as deltas and holds the fetched chunks per page (`PageMeshes`).
-  `ActivePainter` (`components/drawer_widget.dart`) paints, in this order: background meshes
-  (line pattern), background image and images, ink meshes, then the strokes being drawn
-  (`meshStroke`, same geometry as the page, so pen-up shows no change), then the laser.
+  `DrawerWidget` (`components/drawer_widget.dart`) paints two layers, each behind a
+  `RepaintBoundary` (R9-03). `PagePainter` draws background meshes (line pattern), background
+  image and images, then ink meshes; it repaints only when the page, its meshes or the erased
+  strokes change. `LivePainter` draws the strokes being drawn (`meshStroke`, same geometry as the
+  page, so pen-up shows no change), then the laser; pen moves repaint only this layer
+  (`LiveStrokes.changed()`, no widget rebuild).
 - **Detail levels** (R8-03): five levels by device pixels per mm (zoom × device pixel ratio),
   with hysteresis; a page shows its previous level until the new one arrives. An optional
   coarser overview setting exists for L3/L4 (**Settings → Advanced**).
@@ -39,7 +42,7 @@ measurements (section 5). Where they differ from section 0, section 0 is current
   pages leaving the loaded window drop their meshes (R9-06).
 - **Classic Dart renderer** (fallback, D21): 20 mm raster tiles rendered in an isolate pool
   (`DartPageRenderer`, `TileRenderer`, `Tile`, `pageTilesProvider`), painted by the same
-  `ActivePainter`; while erasing it skips the touched tiles and redraws their other strokes
+  `PagePainter` and `LivePainter`; while erasing it skips the touched tiles and redraws their other strokes
   directly. Frozen at the current tools; new visual features may be mesh-only.
 
 ## 1. Session log 2026-11-24 (R1-06): what was done
