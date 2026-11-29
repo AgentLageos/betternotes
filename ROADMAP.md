@@ -737,13 +737,47 @@ thread; R7-05 passes with **~8k-vertex chunks**.
 - [x] **R9-04** Pen-up. **Done:** the committed stroke stays drawn as an active stroke until its
   page mesh is on screen (same geometry), so pen-up shows no change (checked on the tablet).
   Automated check that stored points equal the input points: T-02 (done).
-- [ ] **R9-07** Zooming and scrolling feel slow and the momentum (fling) gets lost, with both
+- [~] **R9-07** Zooming and scrolling feel slow and the momentum (fling) gets lost, with both
   renderers and already before R8-03 (project owner, 2026-11-28). Not analysed yet. Candidates
   from reading the code: page changes while scrolling (`setCurrentPageIndex` loads/unloads pages,
   reads the file, builds meshes; frequent when zoomed out), `_onTransformationChanged` correcting
   and writing back the transform on every move, level changes refetching all loaded pages.
   First step: a measurement build that logs dropped frames (duration), page loads and level
   changes with timestamps while the project owner zooms and scrolls; decide the fix from that.
+  **Measurement build (2026-11-29, branch `r9-07/measure`):** `lib/core/utils/perf_log.dart`, on
+  only with `--dart-define=BN_MEASURE=true` (also switches on `MeshPageRenderer.measure`). Logs
+  `bn_measure:` lines: gesture start / end with velocity, fling start / end and flings interrupted
+  by a new gesture; frames over budget and gaps between frames while a gesture or fling runs; a
+  summary per second (frames, widget builds, page / live paints, transform callbacks); page window
+  changes, page load (read / decode on the UI isolate) and save (encode / write) times; level
+  changes and mesh fetches. Seen while reading the code, to be confirmed by the measurement: page
+  decode and encode run on the UI isolate; the editor rebuilds 200 ms after every zoom (`_isZooming`
+  `setState`) and on every page change (`ref.watch` of `currentPageIndex`); a pan fling ends one
+  step short (the inertia listener skips the last value because the controller is already
+  stopped); a fling after a pinch only continues the zoom, never the pan.
+  **Measured on the tablet (2026-11-29, perf test document, fit width):** each page change during
+  a fling cost 100–200 ms on the UI thread, in gaps of 25–108 ms (up to 12 frames missed):
+  encoding the page leaving the window although unchanged 19–46 ms, freeing its Rust meshes
+  11–21 ms (inside the page map lock), decoding the new page 8–35 ms, converting its strokes for
+  the bridge (`_strokeData`) 20–50 ms, `meshOpenPage` 4–14 ms. Agreed fixes, one at a time, each
+  measured again:
+  1. Pages identical to the version in the file (same object, D1) are not encoded
+     (`DocumentStore._stored`; test `a page restored to an older object after a save is written
+     again`). Encode 19–46 → 0 ms.
+  2. Closed pages are freed on a background thread outside the lock (`free_later` in
+     `mesh_page.rs`; test `closing_removes_only_the_closed_pages`). 11–21 → 0.5 ms.
+  3. Pages are decoded in a background isolate (`compute` in `decodePages`); images are added
+     afterwards on the UI isolate (`PageModel.decodeWithoutImages` / `withImages`, images need it
+     for decoding). Frozen strokes keep their points as one `Float32List`
+     (`Stroke.meshPoints`), built during decoding, which the renderer sends to Rust as is
+     (tests `mesh points match the stroke points after decoding`, `mesh points of a stroke being
+     drawn follow its points`). Conversion 20–50 → 0.5 ms; decoding no longer on the UI thread.
+  Result: page changes miss 1–2 frames (16–25 ms) instead of 5–12; project owner: "the lag spike
+  is pretty much gone", good enough. **Still open, not needed now:** the frame build at a page
+  switch (11–16 ms, probably building the new page widgets; needs a timeline first);
+  `meshOpenPage` (4–8 ms, the bridge copies 3000 stroke objects; flat arrays would need an API
+  change); flings are short (5000 px/s travels ~450 px in ~0.4 s; friction and curve from
+  Flutter's `InteractiveViewer`), and the fling after a pinch and the skipped last step above.
 - [ ] **R9-08** **(high)** Linux: the editor is slow in large windows (project owner, 2026-11-28:
   "everything in the editor", drawing most; mouse input). **Measured, not caused by BetterNotes:**
   temporary measurement build (input events, widget builds, paint time, frame timings; removed

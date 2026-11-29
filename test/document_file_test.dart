@@ -141,6 +141,43 @@ void main() {
     expect(dot.frozen().points.length, 2);
     expect(PageModel(strokes: [dot]).strokes.single.points.length, 2);
   });
+
+  // The mesh renderer sends Stroke.meshPoints to Rust; decoded pages build it in the background
+  // isolate (R9-07). It must equal the points, also after a save -> load, and must follow the
+  // point list of a stroke still being drawn.
+  List<double> flat(Stroke s) => [for (final pt in s.points) ...[pt.pos.dx, pt.pos.dy, pt.width]];
+
+  testWidgets('mesh points match the stroke points after decoding', (tester) async {
+    await tester.runAsync(() async {
+      final path = p.join(dir.path, 'doc.bnf');
+      final strokes = [
+        for (var i = 0; i < 20; i++)
+          Stroke(color: Colors.black, width: 1, points: [
+            for (var j = 0; j < 5 + i; j++) PointModel(pos: Offset(i + j * 0.37, j * 1.25 - i), width: 0.5 + j * 0.01),
+          ]),
+      ];
+      final page = PageModel(strokes: strokes, backgroundStrokes: [stroke1()]);
+      final doc = DocumentModel(pages: [page], created: DateTime(2026), author: 'a', title: 't',
+          pageList: [page.pageID], pageHeights: [297]);
+      final repo = await createDocumentFile(path, doc);
+      final records = await repo.readPages([page.pageID]);
+      final loaded = (await decodePages(repo, [records[page.pageID]!])).single;
+      await repo.close();
+
+      for (final s in [...loaded.strokes, ...loaded.backgroundStrokes]) {
+        expect(s.meshPoints, Float32List.fromList(flat(s)));
+      }
+      expect([for (final s in loaded.strokes) flat(s)], [for (final s in page.strokes) flat(s)]);
+    });
+  });
+
+  test('mesh points of a stroke being drawn follow its points', () {
+    final points = [const PointModel(pos: Offset(1, 1), width: 1)];
+    final live = Stroke(color: Colors.black, width: 1, points: points);
+    expect(live.meshPoints.length, 3);
+    points.add(const PointModel(pos: Offset(2, 3), width: 0.5));
+    expect(live.meshPoints, Float32List.fromList([1, 1, 1, 2, 3, 0.5]));
+  });
 }
 
 Stroke stroke1() => Stroke(color: Colors.black, width: 1, points: [const PointModel(pos: Offset(1, 1), width: 1), const PointModel(pos: Offset(2, 2), width: 1)]);
