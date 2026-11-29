@@ -541,6 +541,7 @@ class _ToolSelectorBarState extends ConsumerState<ToolSelectorBar> {
       ShapeShape shape = tool.shape;
       ShapeOrigin shapeOrigin = tool.shapeOrigin;
       bool snapToGrid = tool.snapToGrid;
+      double gridSize = tool.gridSize;
       bool finger = tool.finger;
 
 
@@ -593,6 +594,11 @@ class _ToolSelectorBarState extends ConsumerState<ToolSelectorBar> {
                     RadioListTile<ShapeOrigin>(dense: true, visualDensity: VisualDensity(vertical: -4), value: ShapeOrigin.center, groupValue: shapeOrigin, title: Text(language.center), onChanged: (v) {setState(() {shapeOrigin = v!;});},),
 
                     SwitchListTile(dense: true, title: Text(language.snap_to_grid), value: snapToGrid, onChanged: (v) {setState(() {snapToGrid = v;});},),
+                    if (snapToGrid) Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      child: Text('${language.grid_size}: ${gridSize.toStringAsFixed(1)} mm'),
+                    ),
+                    if (snapToGrid) Slider(value: gridSize, min: 1, max: 20, divisions: 38, onChanged: (v) {setState(() {gridSize = v;});},),
 
                     const Divider(),
 
@@ -612,7 +618,7 @@ class _ToolSelectorBarState extends ConsumerState<ToolSelectorBar> {
                         TextButton(
                           onPressed: () {
 
-                            ref.read(editorSetupProvider.notifier).setTool(editorIndex, toolIndex, ShapeTool(shape: shape, shapeOrigin: shapeOrigin, snapToGrid: snapToGrid,finger: finger, ));
+                            ref.read(editorSetupProvider.notifier).setTool(editorIndex, toolIndex, tool.copyWith(shape: shape, shapeOrigin: shapeOrigin, snapToGrid: snapToGrid, gridSize: gridSize, finger: finger));
 
 
                             Navigator.of(context).pop();

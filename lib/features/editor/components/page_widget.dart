@@ -1143,7 +1143,7 @@ class PageWidgetState extends ConsumerState<PageWidget> {
   Offset initialPosition = Offset(0,0);
 
   void addShapePointsToActiveStroke(ShapeTool tool, Color color, PointModel point) {
-    final grid = 5;
+    final grid = tool.gridSize;
 
 
 
@@ -1193,10 +1193,10 @@ class PageWidgetState extends ConsumerState<PageWidget> {
         double b = (point.pos.dy-initialPosition.dy)/2;
 
         if (tool.snapToGrid) {
-          a = (a/5).roundToDouble()*5;
-          b= (b/5).roundToDouble()*5;
-          initialPosition = Offset((initialPosition.dx/5).roundToDouble()*5, (initialPosition.dy/5).roundToDouble()*5);
-          point = point.copyWith(pos: Offset((point.pos.dx/5).roundToDouble()*5, (point.pos.dy/5).roundToDouble()*5));
+          a = (a/grid).roundToDouble()*grid;
+          b= (b/grid).roundToDouble()*grid;
+          initialPosition = Offset((initialPosition.dx/grid).roundToDouble()*grid, (initialPosition.dy/grid).roundToDouble()*grid);
+          point = point.copyWith(pos: Offset((point.pos.dx/grid).roundToDouble()*grid, (point.pos.dy/grid).roundToDouble()*grid));
         }
 
         if(2*pi/step<30) step=2*pi/30;
@@ -1289,9 +1289,9 @@ class PageWidgetState extends ConsumerState<PageWidget> {
 
 
         if (tool.snapToGrid) {
-          radius = (radius/5).roundToDouble()*5;
-          initialPosition = Offset((initialPosition.dx/5).roundToDouble()*5, (initialPosition.dy/5).roundToDouble()*5);
-          point = point.copyWith(pos: Offset((point.pos.dx/5).roundToDouble()*5, (point.pos.dy/5).roundToDouble()*5));
+          radius = (radius/grid).roundToDouble()*grid;
+          initialPosition = Offset((initialPosition.dx/grid).roundToDouble()*grid, (initialPosition.dy/grid).roundToDouble()*grid);
+          point = point.copyWith(pos: Offset((point.pos.dx/grid).roundToDouble()*grid, (point.pos.dy/grid).roundToDouble()*grid));
         }
 
         for(double i = 0; i<2*pi; i=i+step) {newStroke.points.add(PointModel(pos: initialPosition+Offset(radius*sin(i), radius*cos(i)), width: point.width));}
