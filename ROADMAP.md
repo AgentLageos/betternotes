@@ -1176,7 +1176,7 @@ thread; R7-05 passes with **~8k-vertex chunks**.
 - [~] **P6-04** Android release signing: built with CI-04 (`android/key.properties`, see there).
 - [-] **P6-05** CI (GitHub Actions): moved to the CI section (CI-01..CI-08).
 - [ ] **P6-06** README: project status (early), tested platforms, build instructions incl. Rust.
-- [~] **P6-07** **(high)** Notes are lost on uninstall (data safety). On Android the notes folder
+- [x] **P6-07** **(high)** Notes are lost on uninstall (data safety). On Android the notes folder
   is the app documents directory (private app storage), so uninstalling the app or clearing its data
   deletes every note; export (P6-03) was the only backup, and the folder can't be changed in
   the app (`changeHomeDir` is never called). Found 2026-11-29 during P6-03.
@@ -1216,9 +1216,12 @@ thread; R7-05 passes with **~8k-vertex chunks**.
   - Tests: `backup_test.dart` (subfolder and marker, mirror incl. rename / move / delete / file
     ↔ folder, temp leftovers, refusal without marker, restore never overwrites, reinstall
     scenario), `document_store_test.dart` (exclusive runs between saves).
-  **Missing:** check on the tablet: uninstall dialog offers to keep the data (crDroid, Android 16), the
-  folder permission lasts over restarts, backup to a local folder and to a cloud app (renaming,
-  modification times), restore after a reinstall.
+  - The file manager reloads the current folder when the settings close (restored notes showed
+    up only after navigating; found on the tablet).
+  Checked on the tablet by the project owner 2026-11-29 (crDroid, Android 16): uninstall dialog
+  offers to keep the data, the folder permission lasts over restarts, backup to a local and a
+  cloud folder, restore.
+
 - [x] **P6-08** PDF import (current pdfx path, until M6): progress and resolution (project owner,
   2026-11-29, after a 300+ page PDF). Decided with the project owner: a small banner below the file
   manager's top bar instead of the full-screen loading page; browsing folders and the settings
