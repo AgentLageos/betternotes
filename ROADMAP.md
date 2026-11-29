@@ -1170,3 +1170,13 @@ thread; R7-05 passes with **~8k-vertex chunks**.
   `pdf_import_banner_test.dart`. The old progress bar did move (checked in a test); with 300+
   pages one page is ~0.3 % of the bar. **Missing:** check on the tablet (import time and memory at
   6×, banner, blocked actions).
+- [~] **FX-02** Pages that aren't loaded yet showed as A4 until they loaded, in every document with
+  other page sizes (project owner, 2026-11-29; old issue, was in `NEEDS_FIX.txt`). Cause: the
+  placeholders of the lazy-loading window were `PageModel(isTemp: true)` with the default size
+  210×297; only page heights were stored in the file. Done 2026-11-29 (branch
+  `fix/placeholder-page-size`, based on `pdf-import/progress-banner`): `pageWidths` in the
+  document metadata next to `pageHeights`, kept in sync on page add / remove and page setup;
+  placeholders get the page's width and height. Files from before: widths are guessed from the
+  first page, and each page's real size is recorded when it loads (on open and in
+  `loadWindowPages`) and saved with the document. Test `placeholder_size_test.dart`.
+  **Missing:** check on the tablet (a PDF note, a document with mixed page sizes).
