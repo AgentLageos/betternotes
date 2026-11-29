@@ -139,6 +139,13 @@ class SettingsNotifier extends Notifier<Settings> {
     await file.writeAsString(jsonEncode(config), flush: true,);
   }
 
+  Future<void> setSelectionHighlight(bool value) async {
+    state = state.copyWith(selectionHighlight: value);
+    final config = await loadConfig();
+    config['selectionHighlight'] = value;
+    await file.writeAsString(jsonEncode(config), flush: true,);
+  }
+
   Future<void> setCoarseOverview(bool value) async {
     state = state.copyWith(coarseOverview: value);
     ref.read(meshCoarseOverviewProvider.notifier).set(value);
@@ -282,6 +289,7 @@ class SettingsNotifier extends Notifier<Settings> {
       onError: Color(config['onError']),
       debugMode: config['debugMode'],
       renderer: RendererChoice.fromConfig(config['renderer']),
+      selectionHighlight: config['selectionHighlight'] != false,
       coarseOverview: config['coarseOverview'] == true,
       pdfPixelsPerPoint: Settings.pdfResolutions.contains(config['pdfPixelsPerPoint'])
           ? config['pdfPixelsPerPoint'] as int

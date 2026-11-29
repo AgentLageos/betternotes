@@ -6,6 +6,24 @@ import 'package:betternotes/features/editor/models/page/stroke.dart';
 import 'dart:core';
 
 
+/// The side handles of a selection outline (corners p0 top left, p1 bottom left, p2 bottom right,
+/// p3 top right): the middle of each edge and the unit axis it scales along (R10-03). Left and
+/// right scale along the top edge's direction, top and bottom along the left edge's.
+List<({Offset position, Offset axis})> selectionSideHandles(Stroke outline) {
+  final p = [for (final point in outline.points.take(4)) point.pos];
+  if (p.length < 4) return const [];
+  Offset unit(Offset v) => v.distance < 1e-9 ? Offset.zero : v / v.distance;
+  final across = unit(p[3] - p[0]);
+  final down = unit(p[1] - p[0]);
+  return [
+    (position: (p[0] + p[1]) / 2, axis: across),
+    (position: (p[3] + p[2]) / 2, axis: across),
+    (position: (p[0] + p[3]) / 2, axis: down),
+    (position: (p[1] + p[2]) / 2, axis: down),
+  ];
+}
+
+
 class SelectionDrawer extends StatelessWidget {
   final double width;
   final double height;
@@ -16,9 +34,18 @@ class SelectionDrawer extends StatelessWidget {
   final VoidCallback deleteSelection;
   final VoidCallback copySelection;
   final VoidCallback colorSelection;
+  /// Repaints the outline while the selection is dragged (the page widget isn't rebuilt per move).
+  final Listenable? repaint;
+  /// Colour of the handles and the menu outline (the area and outline use the stroke's colour).
+  final Color controlColor;
+  /// The colour the colour button applies (the current pen colour), shown on that button.
+  final Color? applyColor;
 
   const SelectionDrawer({
     super.key,
+    this.repaint,
+    this.controlColor = Colors.red,
+    this.applyColor,
     required this.width,
     required this.height,
     required this.selectionStrokes,
@@ -39,6 +66,8 @@ class SelectionDrawer extends StatelessWidget {
         CustomPaint(
           size: Size(width, height),
           painter: SelectionPainter(
+            repaint: repaint,
+            controlColor: controlColor,
             selectionStrokes: selectionStrokes,
             selectionActive: selectionActive,
             selectionOperation: selectionOperation,
@@ -71,7 +100,9 @@ class SelectionDrawer extends StatelessWidget {
               ),
               GestureDetector(
                 onTap: colorSelection,
-                child: Icon(Icons.color_lens, color: selectionColor, size: 20),
+                // in the colour it applies, outlined in the control colour so light colours show
+                child: Icon(Icons.color_lens, color: applyColor ?? selectionColor, size: 20,
+                    shadows: [Shadow(color: selectionColor, blurRadius: 1.5)]),
               ),
             ],
           ),
@@ -92,7 +123,10 @@ class SelectionPainter extends CustomPainter {
   final bool selectionActive;
   final int selectionOperation;
 
-  SelectionPainter({required this.selectionStrokes, required this.selectionActive, required this.selectionOperation});
+  final Color controlColor;
+
+  SelectionPainter({Listenable? repaint, this.controlColor = Colors.red, required this.selectionStrokes, required this.selectionActive, required this.selectionOperation})
+      : super(repaint: repaint);
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -136,8 +170,9 @@ class SelectionPainter extends CustomPainter {
       }
 
       if (selectionActive){
+        // the controls (handles, rotate handle, menu) in the control colour
         Paint paint = Paint()
-          ..color = stroke.color
+          ..color = controlColor
           ..style = PaintingStyle.fill
           ..strokeWidth = stroke.points.first.width
           ..isAntiAlias = true;
@@ -152,6 +187,10 @@ class SelectionPainter extends CustomPainter {
         canvas.drawRect(Rect.fromCenter(center: p1, width: size, height: size), paint);
         canvas.drawRect(Rect.fromCenter(center: p2, width: size, height: size), paint);
         canvas.drawRect(Rect.fromCenter(center: p3, width: size, height: size), paint);
+        // side handles (one axis) as dots, so they read differently from the corners
+        for (final handle in selectionSideHandles(stroke)) {
+          canvas.drawCircle(handle.position, size / 2, paint);
+        }
 
 
         Offset middlePoint = p1+(p3-p1)/2;
@@ -163,7 +202,7 @@ class SelectionPainter extends CustomPainter {
         final radius = ((p1-p0)/4).distance;
 
         paint = Paint()
-          ..color = stroke.color
+          ..color = controlColor
           ..strokeWidth = stroke.points.first.width
           ..style = PaintingStyle.stroke
           ..isAntiAlias = true;
