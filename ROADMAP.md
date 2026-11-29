@@ -1293,17 +1293,31 @@ branch (`editor-tools/tap-to-edit`, project owner's choice).
 - [x] **ET-01** Tap to edit: in the tool, width and colour bars a tap on an item that isn't
   selected selects it, a tap on the selected item opens its menu, a long press opens the menu on
   any item (as before). Done 2026-11-29, checked on the tablet by the project owner.
-- [ ] **ET-02** Marker as a pen type (next to fountain pen; `PenType.marker` exists but draws
-  nothing today). Decided:
-  - Drawn **under all other ink** (separate marker group in the page mesh between images and ink),
-    whatever order the strokes were drawn in; the stroke being drawn too.
-  - **Group transparency:** all markers of a page are drawn solid into one layer, which is then
-    shown see-through. Overlapping markers don't get darker; where colours cross, the later one
-    covers. One layer per visible page: measure the frame rate on the tablet (throwaway benchmark)
-    before building it into the app.
-  - Width = the selected width (shared width bar) × a fixed marker factor (×4 to start).
-  - New per-stroke field saved in the `.bnf` with a save → reload test. Classic renderer (D21):
-    simple fallback only.
+- [~] **ET-02** Marker as a pen type (next to fountain pen). Built 2026-11-29, tablet check open.
+  - Drawn **under all other ink**, whatever order the strokes were drawn in; the stroke being
+    drawn too. Width = selected width (shared width bar) × `Stroke.markerWidthFactor` (4).
+    Opacity `Stroke.markerOpacity` (0.4).
+  - **Overlap-free geometry** (decided with the project owner after measuring): Rust merges the
+    visible markers of one colour on a page into one mesh without overlaps (`engine/marker.rs`,
+    `i_overlay` union + `i_triangle`), returned as `markers` chunks next to `ink`; cached per level
+    and colour until a marker of that colour or the visible set changes; the merge runs outside the
+    page lock. Different colours mix where they cross.
+  - Markers being drawn / pending / erase pieces: drawn by `PagePainter` (not the live layer),
+    each colour in one page-sized layer together with the page's merged markers of that colour,
+    so pen-up shows no change. The page layer repaints during marker moves only. Selected markers
+    are see-through as a group (above the ink while selected).
+  - `Stroke.ink` (`pen` / `marker`); the byte is stored **after** the points, so strokes saved
+    before still read (as pen). Classic renderer (D21): see-through colour, drawn in stroke order.
+  - Measured 2026-11-29 on the tablet (throwaway benchmarks, Impeller **OpenGLES**, which the
+    current Flutter uses on this tablet; frames out of 960 in 8 s at 120 Hz, 6 pages with 30
+    markers each): plain alpha 952, layer per page **760**, one layer for all pages 938, darken
+    blend **488** (needs a framebuffer copy on GLES). With 200 markers per page: layer per page
+    618, darken 251. Merge cost (arm64): 30 markers 2.0 ms per page / 0.5 ms per pen-up; 200
+    markers 19 ms / 6 ms. Visual check of the merged mesh (seams, holes) is done in the app.
+  - Tests: `marker.rs` (crossing markers covered once), `mesh_page.rs` (markers out of the ink,
+    merged, hidden, moved, removed), `document_file_test.dart` (round trip, old strokes read as
+    pen), `random_operations_test.dart` (ink kept), `mesh_pen_up_test.dart` (marker drawn, stored,
+    reopened).
 - [ ] **ET-03** Line tool curves: sine, zigzag, dotted/dashed (`LineType.sine`/`dotted` exist,
   their branches are empty and the menu entries commented out). While drawing, the curve gets
   controls like the selection tool: move, drag the end points, amplitude, period. Tapping next to

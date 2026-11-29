@@ -28,6 +28,17 @@ extension StrokeKindExtension on StrokeKind {
   static StrokeKind fromJson(String value) => StrokeKind.values.firstWhere((e) => e.name == value);
 }
 
+/// What a stroke is drawn with (ET-02). Markers are drawn see-through ([Stroke.markerOpacity])
+/// under all other ink; their [Stroke.color] is stored solid.
+enum StrokeInk {
+  pen,
+  marker,
+}
+extension StrokeInkExtension on StrokeInk {
+  String toJson() => name;
+  static StrokeInk fromJson(String value) => StrokeInk.values.firstWhere((e) => e.name == value);
+}
+
 /// A stroke. Immutable (D1): all fields are final, changes produce a new stroke.
 ///
 /// [points] is stored as given, without copying, so the stroke being drawn can grow its own list
@@ -44,6 +55,21 @@ class Stroke {
   /// Freehand (smoothed) or shape (straight segments). Defaults to freehand.
   final StrokeKind kind;
 
+  /// Pen or marker. Defaults to pen.
+  final StrokeInk ink;
+
+  /// Opacity markers are drawn with (their stored colour is solid).
+  static const double markerOpacity = 0.4;
+
+  /// Marker widths are the selected width times this (the pen tool's width bar is shared).
+  static const double markerWidthFactor = 4;
+
+  bool get isMarker => ink == StrokeInk.marker;
+
+  /// The colour to paint with where a stroke is drawn on its own (classic renderer, selection
+  /// previews): markers see-through. The mesh renderer applies the opacity to merged markers.
+  Color get drawColor => isMarker ? color.withValues(alpha: color.a * markerOpacity) : color;
+
   Stroke({
     required this.color,
     required this.width,
@@ -51,10 +77,12 @@ class Stroke {
     int? strokeID,
     StrokeType? strokeType,
     StrokeKind? kind,
+    StrokeInk? ink,
     bool frozen = false,
   }) : strokeID = strokeID ?? IdGenerator.next(),
       strokeType = strokeType ?? StrokeType.normal,
       kind = kind ?? StrokeKind.freehand,
+      ink = ink ?? StrokeInk.pen,
       _isFrozen = frozen
   ;
 
@@ -86,6 +114,7 @@ class Stroke {
     int? strokeID,
     StrokeType? strokeType,
     StrokeKind? kind,
+    StrokeInk? ink,
   }) {
     return Stroke(
       color: color ?? this.color,
@@ -94,6 +123,7 @@ class Stroke {
       strokeID : strokeID ?? this.strokeID,
       strokeType: strokeType ?? this.strokeType,
       kind: kind ?? this.kind,
+      ink: ink ?? this.ink,
       frozen: points == null && _isFrozen,
     );
   }
@@ -149,6 +179,7 @@ class Stroke {
         strokeID: strokeID,
         strokeType: strokeType,
         kind: kind,
+        ink: ink,
         frozen: true,
       );
 
@@ -161,6 +192,7 @@ class Stroke {
       'points': points.map((point) => point.toJson()).toList(),
       'strokeType': strokeType.toJson(),
       'kind': kind.toJson(),
+      'ink': ink.toJson(),
       //'strokeID': strokeID,
     };
   }
@@ -172,6 +204,7 @@ class Stroke {
       points: (json['points'] as List).map((pointJson) => PointModel.fromJson(Map<String, dynamic>.from(pointJson))).toList(), //reconstruct  point from json
       strokeType: StrokeTypeExtension.fromJson(json['strokeType'] ?? 'normal'),
       kind: StrokeKindExtension.fromJson(json['kind'] ?? 'freehand'),
+      ink: StrokeInkExtension.fromJson(json['ink'] ?? 'pen'),
       //strokeID: json['strokeID'] ?? IdGenerator.next(), // strokeID from the JSON or a newly generated ID
     );
   }
@@ -213,6 +246,9 @@ class Stroke {
       final pointWidth = ByteData(8)..setFloat64(0, point.width, Endian.little,);
       builder.add(pointWidth.buffer.asUint8List());
     }
+
+    // After the points, so strokes saved before markers existed still read (as pen).
+    builder.addByte(ink.index);
 
     return builder.takeBytes();
   }
@@ -261,7 +297,10 @@ class Stroke {
       points.add(PointModel(pos: Offset(x, y), width: pointWidth));
     }
 
-    return Stroke(color: color, width: width, points: points, strokeID: strokeID, strokeType: strokeType, kind: kind).frozen();
+    // Missing in strokes saved before markers existed (ET-02).
+    final ink = offset < bytes.length ? StrokeInk.values[data.getUint8(offset)] : StrokeInk.pen;
+
+    return Stroke(color: color, width: width, points: points, strokeID: strokeID, strokeType: strokeType, kind: kind, ink: ink).frozen();
   }
 
 

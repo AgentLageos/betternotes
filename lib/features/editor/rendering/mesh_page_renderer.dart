@@ -231,8 +231,8 @@ class MeshPageRenderer implements PageRenderer {
         final applyWatch = Stopwatch()..start();
         meshes(key)._apply(data);
         if (measure) {
-          final chunks = data.ink.length + data.background.length;
-          final vertices = [...data.ink, ...data.background].fold<int>(0, (n, c) => n + c.positions.length ~/ 2);
+          final chunks = data.ink.length + data.background.length + data.markers.length;
+          final vertices = [...data.ink, ...data.background, ...data.markers].fold<int>(0, (n, c) => n + c.positions.length ~/ 2);
           print('bn_measure: ${_now()} fetch page ${key.pageID} L$level: total ${total.toStringAsFixed(1)} ms '
               '(rust build ${(data.buildUs.toInt() / 1000).toStringAsFixed(1)} ms for ${data.built} strokes, '
               'pack ${(data.packUs.toInt() / 1000).toStringAsFixed(1)} ms), '
@@ -283,6 +283,7 @@ class MeshPageRenderer implements PageRenderer {
             id: stroke.strokeID,
             color: stroke.color.toARGB32(),
             smooth: stroke.kind == StrokeKind.freehand,
+            marker: stroke.isMarker,
             points: stroke.meshPoints,
           ),
       ];
@@ -296,15 +297,17 @@ class PageMeshes extends ChangeNotifier {
   int _level = -1;
   List<_ColorMesh> _background = const [];
   List<_ColorMesh> _ink = const [];
+  List<_ColorMesh> _markers = const [];
 
   void _apply(MeshPageData data) {
     // Older than what is shown, or the same version and level again.
     if (data.version < _version || (data.version == _version && data.level == _level)) return;
-    final old = [..._background, ..._ink];
+    final old = [..._background, ..._ink, ..._markers];
     _version = data.version;
     _level = data.level;
     _background = [for (final c in data.background) _ColorMesh.fromChunk(c)];
     _ink = [for (final c in data.ink) _ColorMesh.fromChunk(c)];
+    _markers = [for (final c in data.markers) _ColorMesh.fromChunk(c)];
     notifyListeners();
     // Pictures recorded before keep their own reference, so the old meshes can go now.
     for (final m in old) {
@@ -313,11 +316,12 @@ class PageMeshes extends ChangeNotifier {
   }
 
   void _clear() {
-    for (final m in [..._background, ..._ink]) {
+    for (final m in [..._background, ..._ink, ..._markers]) {
       m.dispose();
     }
     _background = const [];
     _ink = const [];
+    _markers = const [];
     _version = BigInt.zero;
     _level = -1;
     notifyListeners();
@@ -330,6 +334,22 @@ class PageMeshes extends ChangeNotifier {
     }
   }
 
+  /// Markers (ET-02), see-through, under the ink. Each colour comes merged without overlaps, so
+  /// it never gets darker where markers cross. Colours in [except] are left out (the page painter
+  /// draws them in a layer with markers being drawn, see [paintMarkersSolid]).
+  void paintMarkers(Canvas canvas, {Set<int> except = const {}}) {
+    for (final m in _markers) {
+      if (!except.contains(m.color)) m.drawSeeThrough(canvas, Stroke.markerOpacity);
+    }
+  }
+
+  /// The markers of [color], solid (for a layer that applies the opacity).
+  void paintMarkersSolid(Canvas canvas, int color) {
+    for (final m in _markers) {
+      if (m.color == color) m.draw(canvas);
+    }
+  }
+
   void paintInk(Canvas canvas) {
     for (final m in _ink) {
       m.draw(canvas);
@@ -339,11 +359,21 @@ class PageMeshes extends ChangeNotifier {
 
 class _ColorMesh {
   _ColorMesh.fromChunk(MeshChunk c)
-      : _paint = (Paint()..color = Color(c.color)),
+      : color = c.color,
+        _paint = (Paint()..color = Color(c.color)),
         vertices = ui.Vertices.raw(ui.VertexMode.triangles, c.positions, indices: c.indices);
 
+  /// 0xAARRGGBB
+  final int color;
   final Paint _paint;
   final ui.Vertices vertices;
+  Paint? _seeThrough;
+
+  /// Drawn with its colour at [opacity] (markers: merged, so no overlaps add up).
+  void drawSeeThrough(Canvas canvas, double opacity) {
+    final paint = _seeThrough ??= Paint()..color = Color(color).withValues(alpha: Color(color).a * opacity);
+    canvas.drawVertices(vertices, BlendMode.srcOver, paint);
+  }
 
   /// Plain meshes without vertex colours, drawn in the paint's colour (srcOver; Impeller's MSAA
   /// smooths the edges, design doc §4.5).

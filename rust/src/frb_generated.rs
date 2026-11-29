@@ -697,6 +697,7 @@ impl SseDecode for crate::api::mesh::MeshPageData {
         let mut var_built = <u32>::sse_decode(deserializer);
         let mut var_background = <Vec<crate::api::mesh::MeshChunk>>::sse_decode(deserializer);
         let mut var_ink = <Vec<crate::api::mesh::MeshChunk>>::sse_decode(deserializer);
+        let mut var_markers = <Vec<crate::api::mesh::MeshChunk>>::sse_decode(deserializer);
         return crate::api::mesh::MeshPageData {
             version: var_version,
             level: var_level,
@@ -705,6 +706,7 @@ impl SseDecode for crate::api::mesh::MeshPageData {
             built: var_built,
             background: var_background,
             ink: var_ink,
+            markers: var_markers,
         };
     }
 }
@@ -715,11 +717,13 @@ impl SseDecode for crate::api::mesh::MeshStroke {
         let mut var_id = <i64>::sse_decode(deserializer);
         let mut var_color = <u32>::sse_decode(deserializer);
         let mut var_smooth = <bool>::sse_decode(deserializer);
+        let mut var_marker = <bool>::sse_decode(deserializer);
         let mut var_points = <Vec<f32>>::sse_decode(deserializer);
         return crate::api::mesh::MeshStroke {
             id: var_id,
             color: var_color,
             smooth: var_smooth,
+            marker: var_marker,
             points: var_points,
         };
     }
@@ -848,6 +852,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::mesh::MeshPageData {
             self.built.into_into_dart().into_dart(),
             self.background.into_into_dart().into_dart(),
             self.ink.into_into_dart().into_dart(),
+            self.markers.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -870,6 +875,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::mesh::MeshStroke {
             self.id.into_into_dart().into_dart(),
             self.color.into_into_dart().into_dart(),
             self.smooth.into_into_dart().into_dart(),
+            self.marker.into_into_dart().into_dart(),
             self.points.into_into_dart().into_dart(),
         ]
         .into_dart()
@@ -1001,6 +1007,7 @@ impl SseEncode for crate::api::mesh::MeshPageData {
         <u32>::sse_encode(self.built, serializer);
         <Vec<crate::api::mesh::MeshChunk>>::sse_encode(self.background, serializer);
         <Vec<crate::api::mesh::MeshChunk>>::sse_encode(self.ink, serializer);
+        <Vec<crate::api::mesh::MeshChunk>>::sse_encode(self.markers, serializer);
     }
 }
 
@@ -1010,6 +1017,7 @@ impl SseEncode for crate::api::mesh::MeshStroke {
         <i64>::sse_encode(self.id, serializer);
         <u32>::sse_encode(self.color, serializer);
         <bool>::sse_encode(self.smooth, serializer);
+        <bool>::sse_encode(self.marker, serializer);
         <Vec<f32>>::sse_encode(self.points, serializer);
     }
 }

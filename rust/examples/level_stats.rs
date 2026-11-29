@@ -87,7 +87,7 @@ fn main() {
         .map(|(i, s)| {
             let r = rng.next();
             let color = if r < 0.1 { 0xff1565c0 } else if r < 0.15 { 0xffc62828 } else { 0xff000000 };
-            StrokeInput { id: i as i64, color, smooth: true, points: s.clone() }
+            StrokeInput { id: i as i64, color, smooth: true, marker: false, points: s.clone() }
         })
         .collect();
     let runs = 1 + inputs.windows(2).filter(|w| w[0].color != w[1].color).count();
