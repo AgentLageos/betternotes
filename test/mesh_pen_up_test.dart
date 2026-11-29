@@ -41,7 +41,7 @@ class _TestSettings extends SettingsNotifier {
 /// Editor setup without the config file: pen, a rectangle shape tool, a marker.
 class _TestEditorSetup extends EditorSetupNotifier {
   @override
-  List<EditorSetup> build() => [EditorSetup(tools: [PenTool(), ShapeTool(shape: ShapeShape.rect), PenTool(penType: PenType.marker), LineTool(line: LineType.sine, style: LineStyle.dashed)], toolIndex: 0)];
+  List<EditorSetup> build() => [EditorSetup(tools: [PenTool(), ShapeTool(shape: ShapeShape.rect), PenTool(penType: PenType.marker), LineTool(line: LineType.sine, style: LineStyle.dashed), PenTool(penType: PenType.pencil)], toolIndex: 0)];
 
   void useTool(int index) => state = [state[0].copyWith(toolIndex: index)];
 
@@ -372,6 +372,50 @@ void main() {
     expect(top, closeTo(5, 0.01));
     final tool = container.read(editorSetupProvider)[0].tools[3] as LineTool;
     expect(tool.amplitude, closeTo(5, 0.01));
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.runAsync(() => container.read(openDocumentsProvider.notifier).close(docID));
+  });
+
+  // ET-04: the pencil draws pencil strokes (width from pressure), stored as pencil after the page
+  // mesh (merged per stroke in Rust) is on screen.
+  testWidgets('pencil strokes are stored as pencil', (tester) async {
+    (container.read(editorSetupProvider.notifier) as _TestEditorSetup).useTool(4);
+    final path = p.join(dir.path, 'pencil.bnf');
+    final page = PageModel(pageWidth: 210, pageHeight: 297);
+    final pageID = page.pageID;
+    late int docID;
+    await tester.runAsync(() async {
+      await (await createDocumentFile(path, DocumentModel(
+        pages: [page], created: DateTime(2026), author: 'a', title: 't', pageList: [pageID], pageHeights: [page.pageHeight],
+      ))).close();
+      docID = (await container.read(openDocumentsProvider.notifier).open(path))!;
+      await container.read(documentProvider(docID).notifier).loadWindowPages();
+    });
+    await tester.pumpWidget(UncontrolledProviderScope(
+      container: container,
+      child: MaterialApp(home: Material(child: PageWidget(docID: docID, pageIndex: 0, pageID: pageID))),
+    ));
+    await tester.pump();
+    final state = tester.state<PageWidgetState>(find.byType(PageWidget));
+    final origin = tester.getTopLeft(find.descendant(of: find.byType(PageWidget), matching: find.byType(Stack)).first);
+
+    final gesture = await tester.startGesture(origin + const Offset(30, 60), kind: PointerDeviceKind.stylus);
+    for (var i = 1; i <= 8; i++) {
+      await gesture.moveTo(origin + Offset(30 + i * 4.0, 60 + (i.isEven ? 3.0 : -3.0)));
+      await tester.pump();
+    }
+    expect(state.activeStrokes.single.ink, StrokeInk.pencil);
+    await gesture.up();
+    await tester.pump();
+    for (var i = 0; i < 200 && state.pendingStrokes.isNotEmpty; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
+      await tester.pump();
+    }
+    expect(state.pendingStrokes, isEmpty, reason: 'page mesh never arrived');
+    final stored = container.read(documentProvider(docID)).loadedPage(pageID)!.strokes.single;
+    expect(stored.ink, StrokeInk.pencil);
+    expect(stored.points.every((pt) => pt.width > 0), isTrue);
 
     await tester.pumpWidget(const SizedBox());
     await tester.runAsync(() => container.read(openDocumentsProvider.notifier).close(docID));

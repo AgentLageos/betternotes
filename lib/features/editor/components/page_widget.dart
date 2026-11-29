@@ -415,6 +415,10 @@ class PageWidgetState extends ConsumerState<PageWidget> {
           // Wider than pens with the same width bar; drawn see-through under the ink (ET-02).
           addPointsToActiveStrokes(color, PointModel(pos: localPosition, width: width * Stroke.markerWidthFactor), ink: StrokeInk.marker);
         }
+        else if (selectedTool.penType == PenType.pencil) {
+          // Pressure changes the width (like the fountain pen); drawn see-through with grain (ET-04).
+          addPointsToActiveStrokes(color, PointModel(pos: localPosition, width: event.kind == PointerDeviceKind.touch ? width : _pressureWidth(width, event.pressure)), ink: StrokeInk.pencil);
+        }
         else if (selectedTool.penType == PenType.fountain) {
           double pressure = width*((event.pressure)*1.5);
           if(activeStrokes.isNotEmpty && activeStrokes.last.points.isNotEmpty){
@@ -1095,6 +1099,17 @@ class PageWidgetState extends ConsumerState<PageWidget> {
   }
 
 
+
+  /// Width from pen pressure, at most 0.1 mm away from the previous point's width (the fountain
+  /// pen's rule; used by the pencil).
+  double _pressureWidth(double width, double pressure) {
+    var w = width * pressure * 1.5;
+    if (activeStrokes.isNotEmpty && activeStrokes.last.points.isNotEmpty) {
+      final last = activeStrokes.last.points.last.width;
+      w = w.clamp(last - 0.1, last + 0.1);
+    }
+    return max(0.05, w);
+  }
 
   void addPointsToActiveStrokes(Color color, PointModel point, {StrokeInk ink = StrokeInk.pen}) {
     if(activeStrokes.isEmpty) {

@@ -118,13 +118,26 @@ pub struct StrokeInput {
     pub marker: bool,
     /// Dash pattern (ET-03), None for solid strokes.
     pub dash: Option<Dash>,
+    /// Pencil (ET-04): see-through with grain; its mesh is made overlap-free (a stroke never gets
+    /// darker where it overlaps itself), and its chunks are kept apart from pen chunks.
+    pub pencil: bool,
     pub points: Vec<Point>,
 }
 
 impl StrokeInput {
-    /// The stroke's mesh with the given parameters (dashed if it has a pattern).
+    /// The stroke's mesh with the given parameters (dashed if it has a pattern, merged if pencil).
     pub fn mesh(&self, params: &MeshParams) -> StrokeMesh {
-        stroke_mesh_dashed(&self.points, self.smooth, self.dash.as_ref(), params)
+        let mesh = stroke_mesh_dashed(&self.points, self.smooth, self.dash.as_ref(), params);
+        if !self.pencil {
+            return mesh;
+        }
+        let mut merged = marker::merge(&[&mesh]);
+        merged.outline = mesh.outline;
+        merged
+    }
+
+    fn key(&self) -> PaintKey {
+        paint_key(self.color, self.pencil)
     }
 }
 
@@ -132,8 +145,27 @@ impl StrokeInput {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct ColorChunk {
     pub color: u32,
+    /// Pencil strokes (ET-04): drawn with the grain texture, never packed with pen strokes.
+    pub pencil: bool,
     pub positions: Vec<f32>,
     pub indices: Vec<u16>,
+}
+
+/// What chunks are grouped by: the colour, and bit 32 for pencil strokes.
+type PaintKey = u64;
+
+fn paint_key(color: u32, pencil: bool) -> PaintKey {
+    color as u64 | (pencil as u64) << 32
+}
+
+impl ColorChunk {
+    fn new(key: PaintKey) -> Self {
+        Self { color: key as u32, pencil: key >> 32 != 0, ..Default::default() }
+    }
+
+    fn key(&self) -> PaintKey {
+        paint_key(self.color, self.pencil)
+    }
 }
 
 #[derive(Clone, Debug, Default)]
@@ -356,9 +388,9 @@ impl MeshPages {
         let build_us = t0.elapsed().as_micros() as u64;
         let t1 = std::time::Instant::now();
         let mesh = |e: &'_ StrokeEntry| e.meshes[level].clone().unwrap();
-        let background: Vec<_> = p.background.iter().map(|e| (e.input.color, mesh(e))).collect();
+        let background: Vec<_> = p.background.iter().map(|e| (e.input.key(), mesh(e))).collect();
         let pens: Vec<&StrokeEntry> = p.ink.iter().filter(|e| !e.input.marker).collect();
-        let ink: Vec<_> = pens.iter().map(|e| (e.input.color, mesh(e))).collect();
+        let ink: Vec<_> = pens.iter().map(|e| (e.input.key(), mesh(e))).collect();
         let ids: Vec<i64> = pens.iter().map(|e| e.input.id).collect();
         let background = pack(background.iter().map(|(c, m)| (*c, m.as_ref())), &HashSet::new(), &[]);
         let ink = pack(ink.iter().map(|(c, m)| (*c, m.as_ref())), &p.hidden, &ids);
@@ -472,11 +504,11 @@ const MERGE_LOOKBACK: usize = 64;
 /// stroke in the chunks after that one overlaps it (bounding boxes). Otherwise a colour change
 /// would start a new chunk, and pages with mixed colours had ~800 draw calls (measured on the
 /// tablet 2026-11-28: raster 12 ms per frame with 3 pages visible).
-fn pack<'a>(meshes: impl Iterator<Item = (u32, &'a StrokeMesh)>, hidden: &HashSet<i64>, ids: &[i64]) -> Vec<ColorChunk> {
+fn pack<'a>(meshes: impl Iterator<Item = (PaintKey, &'a StrokeMesh)>, hidden: &HashSet<i64>, ids: &[i64]) -> Vec<ColorChunk> {
     let mut chunks: Vec<ColorChunk> = Vec::new();
     // Per chunk: the bounding boxes of its strokes and their union.
     let mut boxes: Vec<(Vec<[f32; 4]>, [f32; 4])> = Vec::new();
-    for (i, (color, mesh)) in meshes.enumerate() {
+    for (i, (key, mesh)) in meshes.enumerate() {
         if ids.get(i).is_some_and(|id| hidden.contains(id)) || mesh.indices.is_empty() {
             continue;
         }
@@ -486,7 +518,7 @@ fn pack<'a>(meshes: impl Iterator<Item = (u32, &'a StrokeMesh)>, hidden: &HashSe
         if n <= MAX_VERTICES {
             for k in (0..chunks.len()).rev().take(MERGE_LOOKBACK) {
                 let c = &chunks[k];
-                if c.color == color && c.positions.len() / 2 + n <= CHUNK_VERTICES {
+                if c.key() == key && c.positions.len() / 2 + n <= CHUNK_VERTICES {
                     target = Some(k);
                     break;
                 }
@@ -505,7 +537,7 @@ fn pack<'a>(meshes: impl Iterator<Item = (u32, &'a StrokeMesh)>, hidden: &HashSe
             }
             None => {
                 let before = chunks.len();
-                append_new(&mut chunks, color, mesh);
+                append_new(&mut chunks, key, mesh);
                 for _ in before..chunks.len() {
                     boxes.push((vec![b], b));
                 }
@@ -531,44 +563,53 @@ fn append_to(c: &mut ColorChunk, mesh: &StrokeMesh) {
 }
 
 /// Appends a mesh as new chunk(s) at the end (split if it is too big for one `Vertices`).
-fn append_new(chunks: &mut Vec<ColorChunk>, color: u32, mesh: &StrokeMesh) {
+fn append_new(chunks: &mut Vec<ColorChunk>, key: PaintKey, mesh: &StrokeMesh) {
     if mesh.vertex_count() > MAX_VERTICES {
-        append_split(chunks, color, mesh);
+        append_split(chunks, key, mesh);
     } else {
-        let mut c = ColorChunk { color, ..Default::default() };
+        let mut c = ColorChunk::new(key);
         append_to(&mut c, mesh);
         chunks.push(c);
     }
 }
 
-/// Appends one stroke mesh, starting a new chunk on a colour change or when the chunk is full.
+/// Appends one pen stroke mesh, starting a new chunk on a colour change or when the chunk is full.
 pub fn append(chunks: &mut Vec<ColorChunk>, color: u32, mesh: &StrokeMesh) {
+    append_key(chunks, paint_key(color, false), mesh);
+}
+
+/// [`append`] for a pen or pencil stroke.
+pub fn append_stroke(chunks: &mut Vec<ColorChunk>, color: u32, pencil: bool, mesh: &StrokeMesh) {
+    append_key(chunks, paint_key(color, pencil), mesh);
+}
+
+fn append_key(chunks: &mut Vec<ColorChunk>, key: PaintKey, mesh: &StrokeMesh) {
     let n = mesh.vertex_count();
-    let fits = |c: &ColorChunk| c.color == color && (c.positions.len() / 2 == 0 || c.positions.len() / 2 + n <= CHUNK_VERTICES);
+    let fits = |c: &ColorChunk| c.key() == key && (c.positions.len() / 2 == 0 || c.positions.len() / 2 + n <= CHUNK_VERTICES);
     if n > MAX_VERTICES {
-        append_split(chunks, color, mesh);
+        append_split(chunks, key, mesh);
         return;
     }
     if !chunks.last().is_some_and(fits) {
-        chunks.push(ColorChunk { color, ..Default::default() });
+        chunks.push(ColorChunk::new(key));
     }
     let c = chunks.last_mut().unwrap();
     let base = (c.positions.len() / 2) as u32;
     if base as usize + n > MAX_VERTICES {
-        chunks.push(ColorChunk { color, ..Default::default() });
-        return append(chunks, color, mesh);
+        chunks.push(ColorChunk::new(key));
+        return append_key(chunks, key, mesh);
     }
     c.positions.extend_from_slice(&mesh.positions);
     c.indices.extend(mesh.indices.iter().map(|&i| (i + base) as u16));
 }
 
 /// A stroke too big for one `Vertices` object: split by triangles (very long strokes only).
-fn append_split(chunks: &mut Vec<ColorChunk>, color: u32, mesh: &StrokeMesh) {
+fn append_split(chunks: &mut Vec<ColorChunk>, key: PaintKey, mesh: &StrokeMesh) {
     let mut remap: HashMap<u32, u16> = HashMap::new();
-    let mut current = ColorChunk { color, ..Default::default() };
+    let mut current = ColorChunk::new(key);
     for t in mesh.indices.chunks(3) {
         if current.positions.len() / 2 + 3 > MAX_VERTICES {
-            chunks.push(std::mem::replace(&mut current, ColorChunk { color, ..Default::default() }));
+            chunks.push(std::mem::replace(&mut current, ColorChunk::new(key)));
             remap.clear();
         }
         for &i in t {
@@ -591,7 +632,7 @@ mod tests {
     use crate::engine::mesh::stroke_mesh;
 
     fn line(id: i64, color: u32, y: f32) -> StrokeInput {
-        StrokeInput { id, color, smooth: true, marker: false, dash: None, points: vec![Point::new(0.0, y, 0.5), Point::new(10.0, y, 0.5)] }
+        StrokeInput { id, color, smooth: true, marker: false, dash: None, pencil: false, points: vec![Point::new(0.0, y, 0.5), Point::new(10.0, y, 0.5)] }
     }
 
     fn vertices(chunks: &[ColorChunk]) -> usize {
@@ -700,7 +741,7 @@ mod tests {
                     id: i,
                     color: colors[(rnd() * 3.0) as usize % 3],
                     smooth: true,
-                    marker: false, dash: None,
+                    marker: false, dash: None, pencil: false,
                     points: (0..8).map(|k| Point::new(x + dx * k as f32 / 7.0, y + dy * (k as f32 / 7.0).powi(2), 0.3 + rnd() * 0.6)).collect(),
                 }
             })
@@ -732,7 +773,7 @@ mod tests {
                 id: i,
                 color: if i % 2 == 0 { 0xff000000 } else { 0xff0000ff },
                 smooth: true,
-                marker: false, dash: None,
+                marker: false, dash: None, pencil: false,
                 points: (0..20).map(|k| Point::new((i % 40) as f32 * 5.0 + k as f32 * 0.2, (i / 40) as f32 * 3.0, 0.4)).collect(),
             })
             .collect();
@@ -767,7 +808,7 @@ mod tests {
             id: 7,
             color: 0xff000000,
             smooth: true,
-            marker: false, dash: None,
+            marker: false, dash: None, pencil: false,
             points: (0..80).map(|i| Point::new(i as f32 * 0.1, (i as f32 * 0.2).sin(), 0.4)).collect(),
         };
         let mut single = Vec::new();
@@ -810,7 +851,7 @@ mod tests {
             id: 1,
             color: 0xff000000,
             smooth: true,
-            marker: false, dash: None,
+            marker: false, dash: None, pencil: false,
             points: (0..200).map(|i| Point::new(i as f32 * 0.05, (i as f32 * 0.1).sin() * 3.0, 0.4)).collect(),
         };
         let pages = MeshPages::default();
@@ -858,7 +899,7 @@ mod tests {
             id: 8,
             color: 0xff000000,
             smooth: true,
-            marker: false, dash: None,
+            marker: false, dash: None, pencil: false,
             points: (0..200).map(|i| Point::new(i as f32 * 0.05, (i as f32 * 0.1).sin() * 3.0, 0.4)).collect(),
         };
         let pages = MeshPages::default();
@@ -900,7 +941,7 @@ mod tests {
                 id: i,
                 color: 0xff000000,
                 smooth: true,
-                marker: false, dash: None,
+                marker: false, dash: None, pencil: false,
                 points: (0..40).map(|k| Point::new(k as f32 * 0.2, (k as f32 * 0.7 + i as f32).sin(), 0.4)).collect(),
             })
             .collect();
@@ -1000,5 +1041,27 @@ mod tests {
         let m = pages.fetch(key, 0).unwrap();
         assert!(m.ink.iter().any(|c| c.color == yellow));
         assert!((chunk_area(&m.markers) - bar).abs() < 0.5);
+    }
+
+    // ET-04: a pencil stroke's mesh covers each point once (it never darkens where it overlaps
+    // itself), and pencil chunks are never packed with pen chunks of the same colour.
+    #[test]
+    fn pencil_strokes_are_overlap_free_and_kept_apart() {
+        let pages = MeshPages::default();
+        let key = (1, 1);
+        // An hourglass of straight segments: the first and third segment cross.
+        let looped = vec![Point::new(0.0, 0.0, 2.0), Point::new(10.0, 10.0, 2.0), Point::new(10.0, 0.0, 2.0), Point::new(0.0, 10.0, 2.0)];
+        let pencil = StrokeInput { pencil: true, smooth: false, points: looped.clone(), ..line(1, 0xff000000, 0.0) };
+        let pen = StrokeInput { smooth: false, points: looped, ..line(2, 0xff000000, 0.0) };
+        pages.open_page(key, vec![], vec![pencil.clone(), pen.clone()]);
+        let m = pages.fetch(key, 0).unwrap();
+        assert!(m.ink.iter().any(|c| c.pencil) && m.ink.iter().any(|c| !c.pencil));
+        let area = |chunks: &[ColorChunk]| chunk_area(chunks);
+        let pencil_area = area(&m.ink.iter().filter(|c| c.pencil).cloned().collect::<Vec<_>>());
+        let pen_area = area(&m.ink.iter().filter(|c| !c.pencil).cloned().collect::<Vec<_>>());
+        // Same shape: the pen mesh counts the overlaps, the pencil mesh doesn't.
+        assert!(pencil_area < pen_area - 1.0, "pencil {pencil_area} pen {pen_area}");
+        let single = marker::merge(&[&pen.mesh(&pages.params(0))]);
+        assert!((pencil_area - chunk_area(&{ let mut c = Vec::new(); append(&mut c, 0, &single); c })).abs() < 0.01);
     }
 }

@@ -29,10 +29,12 @@ extension StrokeKindExtension on StrokeKind {
 }
 
 /// What a stroke is drawn with (ET-02). Markers are drawn see-through ([Stroke.markerOpacity])
-/// under all other ink; their [Stroke.color] is stored solid.
+/// under all other ink; their [Stroke.color] is stored solid. Pencil strokes (ET-04) are drawn
+/// see-through ([Stroke.pencilOpacity]) with a graphite grain, in stroke order with the pen.
 enum StrokeInk {
   pen,
   marker,
+  pencil,
 }
 extension StrokeInkExtension on StrokeInk {
   String toJson() => name;
@@ -91,9 +93,18 @@ class Stroke {
 
   bool get isMarker => ink == StrokeInk.marker;
 
+  bool get isPencil => ink == StrokeInk.pencil;
+
+  /// Opacity pencil strokes are drawn with (on top of the grain's own).
+  static const double pencilOpacity = 0.8;
+
   /// The colour to paint with where a stroke is drawn on its own (classic renderer, selection
   /// previews): markers see-through. The mesh renderer applies the opacity to merged markers.
-  Color get drawColor => isMarker ? color.withValues(alpha: color.a * markerOpacity) : color;
+  Color get drawColor => switch (ink) {
+        StrokeInk.marker => color.withValues(alpha: color.a * markerOpacity),
+        StrokeInk.pencil => color.withValues(alpha: color.a * pencilOpacity),
+        StrokeInk.pen => color,
+      };
 
   Stroke({
     required this.color,

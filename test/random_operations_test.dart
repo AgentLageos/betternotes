@@ -250,7 +250,7 @@ Stroke _randomStroke(Random random) {
     color: Color(0xFF000000 | random.nextInt(0xFFFFFF)),
     width: 0.5 + random.nextInt(8) * 0.25,
     kind: random.nextInt(4) == 0 ? StrokeKind.shape : StrokeKind.freehand,
-    ink: random.nextInt(4) == 0 ? StrokeInk.marker : StrokeInk.pen,
+    ink: random.nextInt(2) == 0 ? StrokeInk.pen : StrokeInk.values[random.nextInt(StrokeInk.values.length)],
     dash: random.nextInt(4) == 0 ? StrokeDash(on: random.nextInt(3).toDouble(), off: 1 + random.nextInt(3).toDouble(), solidFrom: random.nextInt(4)) : null,
     points: [
       for (var i = 0; i < 1 + random.nextInt(6); i++)

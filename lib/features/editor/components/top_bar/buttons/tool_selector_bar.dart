@@ -475,10 +475,10 @@ class _ToolSelectorBarState extends ConsumerState<ToolSelectorBar> {
                     RadioListTile<PenType>(dense: true, visualDensity: VisualDensity(vertical: -4), value: PenType.fountain, groupValue: penType, title: Text(language.fountain_pen), onChanged: (v) {setState(() {penType = v!;});},),
 
                     RadioListTile<PenType>(dense: true, visualDensity: VisualDensity(vertical: -4), value: PenType.marker, groupValue: penType, title: Text(language.marker), onChanged: (v) {setState(() {penType = v!;});},),
+                    RadioListTile<PenType>(dense: true, visualDensity: VisualDensity(vertical: -4), value: PenType.pencil, groupValue: penType, title: Text(language.pencil), onChanged: (v) {setState(() {penType = v!;});},),
 
                     //TODO   VVV   REIMLEMENT ME   VVV
                     /*
-                    RadioListTile<PenType>(dense: true, visualDensity: VisualDensity(vertical: -4), value: PenType.pencil, groupValue: penType, title: Text("${language.pencil} [NOT IMPLEMENTED]"), onChanged: (v) {setState(() {penType = v!;});},),
                     const Divider(),
                     Text(language.draw_straight_lines, style: TextStyle(fontWeight: FontWeight.bold),),
                     RadioListTile<AutoLine>(dense: true, visualDensity: VisualDensity(vertical: -4), value: AutoLine.disabled, groupValue: autoline, title: Text(language.disabled), onChanged: (v) {setState(() {autoline = v!;});},),

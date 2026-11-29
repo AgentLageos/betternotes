@@ -13,6 +13,7 @@ import '../../../src/rust/api/mesh.dart';
 import '../models/page/page_model.dart';
 import '../models/page/stroke.dart';
 import 'page_renderer.dart';
+import 'pencil_grain.dart';
 
 /// [PageRenderer] that draws strokes as GPU triangle meshes built in Rust (D15, R12-01).
 ///
@@ -190,6 +191,7 @@ class MeshPageRenderer implements PageRenderer {
       stroke.color.toARGB32(),
       stroke.kind,
       stroke.dash,
+      stroke.ink,
       for (final p in stroke.points) ...[p.pos.dx, p.pos.dy, p.width],
     ]);
     var cached = _strokeCache[stroke];
@@ -200,9 +202,34 @@ class MeshPageRenderer implements PageRenderer {
       ]);
       _strokeCache[stroke] = cached;
     }
+    if (stroke.isPencil) {
+      _paintLivePencil(canvas, stroke, cached.meshes);
+      return;
+    }
     for (final m in cached.meshes) {
       m.draw(canvas);
     }
+  }
+
+  /// A pencil stroke not yet in the page meshes (ET-04): its mesh isn't merged (that would run on
+  /// the UI thread at every pen move), so it is drawn into a layer with replacing blend, where
+  /// overlapping triangles write the same grain pixel instead of adding up, and the layer is shown
+  /// at the pencil opacity: the same picture as the merged page mesh after pen-up.
+  void _paintLivePencil(Canvas canvas, Stroke stroke, List<_ColorMesh> meshes) {
+    var bounds = Rect.zero;
+    var first = true;
+    var width = 0.0;
+    for (final p in stroke.points) {
+      final r = Rect.fromCircle(center: p.pos, radius: 0);
+      bounds = first ? r : bounds.expandToInclude(r);
+      first = false;
+      if (p.width > width) width = p.width;
+    }
+    canvas.saveLayer(bounds.inflate(width + 1), Paint()..color = Color.fromRGBO(0, 0, 0, Stroke.pencilOpacity));
+    for (final m in meshes) {
+      m.drawPencil(canvas, opacity: 1, blendMode: BlendMode.src);
+    }
+    canvas.restore();
   }
 
   // ---- internals ----
@@ -288,6 +315,7 @@ class MeshPageRenderer implements PageRenderer {
             dashOn: stroke.dash?.on ?? 0,
             dashOff: stroke.dash?.off ?? 0,
             solidFrom: stroke.dash?.solidFrom ?? 0,
+            pencil: stroke.isPencil,
             points: stroke.meshPoints,
           ),
       ];
@@ -373,14 +401,31 @@ class PageMeshes extends ChangeNotifier {
 class _ColorMesh {
   _ColorMesh.fromChunk(MeshChunk c)
       : color = c.color,
+        pencil = c.pencil,
         _paint = (Paint()..color = Color(c.color)),
         vertices = ui.Vertices.raw(ui.VertexMode.triangles, c.positions, indices: c.indices);
 
   /// 0xAARRGGBB
   final int color;
+  /// Pencil chunk: drawn with the grain of its colour (ET-04).
+  final bool pencil;
   final Paint _paint;
   final ui.Vertices vertices;
   Paint? _seeThrough;
+
+  /// Pencil: the colour's grain texture at [opacity] (plain colour while the texture is made).
+  void drawPencil(Canvas canvas, {double opacity = Stroke.pencilOpacity, BlendMode blendMode = BlendMode.srcOver}) {
+    final shader = PencilGrain.instance.shaderFor(color);
+    final paint = Paint()..blendMode = blendMode;
+    if (shader != null) {
+      paint
+        ..shader = shader
+        ..color = Color.fromRGBO(255, 255, 255, opacity);
+    } else {
+      paint.color = Color(color).withValues(alpha: Color(color).a * opacity * 0.65); // about the grain's average
+    }
+    canvas.drawVertices(vertices, BlendMode.srcOver, paint);
+  }
 
   /// Drawn with its colour at [opacity] (markers: merged, so no overlaps add up).
   void drawSeeThrough(Canvas canvas, double opacity) {
@@ -390,7 +435,7 @@ class _ColorMesh {
 
   /// Plain meshes without vertex colours, drawn in the paint's colour (srcOver; Impeller's MSAA
   /// smooths the edges, design doc §4.5).
-  void draw(Canvas canvas) => canvas.drawVertices(vertices, BlendMode.srcOver, _paint);
+  void draw(Canvas canvas) => pencil ? drawPencil(canvas) : canvas.drawVertices(vertices, BlendMode.srcOver, _paint);
 
   void dispose() => vertices.dispose();
 }

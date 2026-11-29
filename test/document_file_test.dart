@@ -66,7 +66,7 @@ void main() {
         pageWidth: 210,
         pageHeight: 297,
         pageColor: const Color(0xFFFAFAFA),
-        strokes: [stroke(1), stroke(10, type: StrokeType.dotted), stroke(20, kind: StrokeKind.shape), stroke(30, ink: StrokeInk.marker), stroke(40, dash: const StrokeDash(on: 2, off: 1.5, solidFrom: 2))],
+        strokes: [stroke(1), stroke(10, type: StrokeType.dotted), stroke(20, kind: StrokeKind.shape), stroke(30, ink: StrokeInk.marker), stroke(35, ink: StrokeInk.pencil), stroke(40, dash: const StrokeDash(on: 2, off: 1.5, solidFrom: 2))],
         backgroundStrokes: [stroke(50)],
         images: [image, copy],
         backgroundImage: background,

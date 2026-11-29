@@ -677,10 +677,12 @@ impl SseDecode for crate::api::mesh::MeshChunk {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         let mut var_color = <u32>::sse_decode(deserializer);
+        let mut var_pencil = <bool>::sse_decode(deserializer);
         let mut var_positions = <Vec<f32>>::sse_decode(deserializer);
         let mut var_indices = <Vec<u16>>::sse_decode(deserializer);
         return crate::api::mesh::MeshChunk {
             color: var_color,
+            pencil: var_pencil,
             positions: var_positions,
             indices: var_indices,
         };
@@ -721,6 +723,7 @@ impl SseDecode for crate::api::mesh::MeshStroke {
         let mut var_dashOn = <f32>::sse_decode(deserializer);
         let mut var_dashOff = <f32>::sse_decode(deserializer);
         let mut var_solidFrom = <u32>::sse_decode(deserializer);
+        let mut var_pencil = <bool>::sse_decode(deserializer);
         let mut var_points = <Vec<f32>>::sse_decode(deserializer);
         return crate::api::mesh::MeshStroke {
             id: var_id,
@@ -730,6 +733,7 @@ impl SseDecode for crate::api::mesh::MeshStroke {
             dash_on: var_dashOn,
             dash_off: var_dashOff,
             solid_from: var_solidFrom,
+            pencil: var_pencil,
             points: var_points,
         };
     }
@@ -833,6 +837,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::mesh::MeshChunk {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         [
             self.color.into_into_dart().into_dart(),
+            self.pencil.into_into_dart().into_dart(),
             self.positions.into_into_dart().into_dart(),
             self.indices.into_into_dart().into_dart(),
         ]
@@ -885,6 +890,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::mesh::MeshStroke {
             self.dash_on.into_into_dart().into_dart(),
             self.dash_off.into_into_dart().into_dart(),
             self.solid_from.into_into_dart().into_dart(),
+            self.pencil.into_into_dart().into_dart(),
             self.points.into_into_dart().into_dart(),
         ]
         .into_dart()
@@ -1001,6 +1007,7 @@ impl SseEncode for crate::api::mesh::MeshChunk {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         <u32>::sse_encode(self.color, serializer);
+        <bool>::sse_encode(self.pencil, serializer);
         <Vec<f32>>::sse_encode(self.positions, serializer);
         <Vec<u16>>::sse_encode(self.indices, serializer);
     }
@@ -1030,6 +1037,7 @@ impl SseEncode for crate::api::mesh::MeshStroke {
         <f32>::sse_encode(self.dash_on, serializer);
         <f32>::sse_encode(self.dash_off, serializer);
         <u32>::sse_encode(self.solid_from, serializer);
+        <bool>::sse_encode(self.pencil, serializer);
         <Vec<f32>>::sse_encode(self.points, serializer);
     }
 }
