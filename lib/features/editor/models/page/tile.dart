@@ -9,7 +9,7 @@ import 'package:betternotes/features/editor/models/page/abstract_stroke.dart';
 import 'package:betternotes/features/editor/models/page/point.dart';
 
 /// One raster tile of the classic Dart renderer: the stroke pieces it covers and their rendered
-/// images (ink and background), painted by `ActivePainter`.
+/// images (ink and background), painted by `PagePainter`.
 class Tile {
   final Rect rect;
   ui.Image? image;
