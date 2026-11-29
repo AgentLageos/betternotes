@@ -1364,6 +1364,9 @@ branch (`editor-tools/tap-to-edit`, project owner's choice).
     R8-03 finding: zoomed out it's draw calls, not pixels); a **pre-coloured texture without filter
     272** (as fast as plain). Merge per stroke (3000 strokes, arm64): L0 +347 ms, L1 +134 ms, L2
     +89 ms, L4 +44 ms on the worker thread, once per stroke and level.
+  - [-] **Rough edge** (geometry noise on width and position, `stroke_mesh_rough`): built and
+    reverted 2026-11-29, project owner: "doesn't look good at all". Edges stay as they are; a soft
+    feather (per-vertex alpha on the merged outline) is the remaining option, needs a benchmark.
   - Classic renderer (D21): see-through colour, no grain.
   - Tests: `pencil_strokes_are_overlap_free_and_kept_apart` (Rust), round trips with pencil ink,
     `mesh_pen_up_test.dart` (pencil drawn and stored).
