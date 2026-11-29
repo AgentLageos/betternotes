@@ -70,6 +70,8 @@
  "renderer_hint": "Gilt für danach geöffnete Dokumente. Klassisch ist der ältere Renderer, für den Fall, dass der Mesh-Renderer auf einem Gerät Probleme macht.",
  "coarse_overview": "Gröbere Übersichtsstufen",
  "coarse_overview_hint": "Mesh-Renderer: weniger Vertices bei starkem Herauszoomen; kleine Schleifen wirken eckig",
+ "pdf_resolution": "Auflösung beim PDF-Import",
+ "pdf_resolution_hint": "Pixel pro PDF-Punkt für neu importierte Seiten. Höher ist schärfer, braucht aber mehr Speicher und importiert langsamer.",
  "manage_app_permissions":"App Berechtigungen Verwalten",
 
 
@@ -180,6 +182,10 @@
   "import_action": "Importieren",
   "import_failed": "Import fehlgeschlagen",
   "import_pdf_failed": "Die PDF konnte nicht importiert werden.\n\n{error}",
+  "pdf_import_progress": "{name} wird importiert: {done} / {total} Seiten. Bitte die App geöffnet lassen.",
+  "pdf_import_opening": "{name} wird geöffnet…",
+  "pdf_import_done": "{name} importiert",
+  "pdf_import_wait": "Bitte warten, bis der PDF-Import abgeschlossen ist.",
   "invalid_input": "Ungültige Eingabe",
   "advanced_settings": "Erweiterte Einstellungen",
   "more_settings_here": "Hier kommen weitere Einstellungen hin",

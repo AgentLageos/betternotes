@@ -1154,3 +1154,19 @@ thread; R7-05 passes with **~8k-vertex chunks**.
   (SAF tree URI; needs file access through the URI instead of `dart:io` paths, affects lazy
   loading and saving), automatic export / backup to a picked folder, Android Auto Backup
   (size limits). Found 2026-11-29 during P6-03.
+- [~] **P6-08** PDF import (current pdfx path, until M6): progress and resolution (project owner,
+  2026-11-29, after a 300+ page PDF). Decided with the project owner: a small banner below the file
+  manager's top bar instead of the full-screen loading page; browsing folders and the settings
+  stay usable, opening notes, file operations and a second import are blocked meanwhile (option
+  a); resolution adjustable in the developer settings, default 6 px per PDF point (432 dpi, was 2).
+  Done 2026-11-29 (branch `pdf-import/progress-banner`, based on `p6-03/saf-export`): the import
+  moved from the list widget into `pdfImportProvider` (`pdf_import_notifier.dart`), so it keeps
+  running while the user navigates; `PdfImportBanner` shows "Importing name: n / total pages. Keep
+  the app open." with a progress bar, then "Imported name" (hides after 4 s, list refreshed) or the
+  error (until closed). Long press (selection), opening notes, PDFs and file import are refused
+  with a message while it runs; a running selection / move / copy is cancelled when an import
+  starts; back is blocked. **Settings → Advanced:** "PDF import resolution" 2× / 3× / 4× / 6×
+  (`pdfPixelsPerPoint`), the longest side is capped at 8192 px (GPU texture limit). Test
+  `pdf_import_banner_test.dart`. The old progress bar did move (checked in a test); with 300+
+  pages one page is ~0.3 % of the bar. **Missing:** check on the tablet (import time and memory at
+  6×, banner, blocked actions).

@@ -15,6 +15,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:betternotes/l10n/app_localizations.dart';
 import 'package:betternotes/core/utils/pref_keys.dart';
 import 'package:betternotes/core/utils/file_export.dart';
+import 'package:betternotes/features/file_manager/components/pdf_import_banner.dart';
+import 'package:betternotes/features/file_manager/providers/pdf_import_notifier.dart';
 
 
 class FileManager extends ConsumerStatefulWidget {
@@ -205,6 +207,7 @@ class _FileManagerState extends ConsumerState<FileManager> {
   String importStatus = '';
 
   Future<void> importFilesWithPicker() async {
+    if (blockedByPdfImport(context, ref)) return;
     final text = AppLocalizations.of(context)!;
     try {
       final internalDir = currentDir!;
@@ -285,14 +288,40 @@ class _FileManagerState extends ConsumerState<FileManager> {
       );
     }
 
-    return Scaffold(
+    // PDF import (pdfImportProvider): leaves selection / move / copy mode when it starts, so no
+    // file operation runs on the note being written; shows the new note when it's done.
+    ref.listen(pdfImportProvider, (previous, next) {
+      if (next != null && next.running && previous?.running != true && mode != 0) {
+        copyFiles = {};
+        _cancelSelection();
+      }
+      if (next != null && next.finished && previous?.running == true && currentDir != null) {
+        _loadDir(currentDir!);
+      }
+    });
+    final importRunning = ref.watch(pdfImportProvider.select((i) => i?.running ?? false));
+
+    return PopScope(
+      canPop: !importRunning,         //closing the app would stop the import
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) blockedByPdfImport(context, ref);
+      },
+      child: Scaffold(
       appBar                                                                   //depending on user long clicked on contents, display a normal top bar, or the topbar for editing/moving files
           :mode == 1 ? FileManagerTopBarEdit(onCancelSelection: _cancelSelection, numberOfSelectedFiles: selectedFiles.length, onDeleteSelected: _deleteSelected, onSelectAll: _selectAll, selectedFiles: selectedFiles, onSetMode: _setMode, onMoveSetup: _moveSetup, onCopySetup: _copySetup, currentDir: currentDir!, onLoadDir: _loadDir, onExportFiles: exportFilesWithPicker)
           :mode ==2 ? FileManagerMoveBar(onCancelSelection: _cancelSelection, currentDir: currentDir!, onLoadDir: _loadDir, onMoveEntities: _moveEntities,)
           :mode ==3 ? FileManagerCopyBar(onCancelSelection: _cancelSelection, currentDir: currentDir!, onLoadDir: _loadDir, onCopyEntities: _copyEntities,)
           :FileManagerTopBar(currentDir: currentDir!, onLoadDir: _loadDir, onImportFiles: importFilesWithPicker,),
 
-      body: FileManagerList(onCancelSelection: _cancelSelection, onToggleSelection: _toggleSelection, files: files, mode: mode, selectedFiles: selectedFiles, onDeleteSelected: _deleteSelected, onLoadDir: _loadDir, currentDir: currentDir!),
+      body: Column(
+        children: [
+          const PdfImportBanner(),
+          Expanded(
+            child: FileManagerList(onCancelSelection: _cancelSelection, onToggleSelection: _toggleSelection, files: files, mode: mode, selectedFiles: selectedFiles, onDeleteSelected: _deleteSelected, onLoadDir: _loadDir, currentDir: currentDir!),
+          ),
+        ],
+      ),
+      ),
     );
   }
 
