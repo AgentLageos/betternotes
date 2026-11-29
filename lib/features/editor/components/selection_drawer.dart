@@ -18,10 +18,13 @@ class SelectionDrawer extends StatelessWidget {
   final VoidCallback colorSelection;
   /// Repaints the outline while the selection is dragged (the page widget isn't rebuilt per move).
   final Listenable? repaint;
+  /// Colour of the handles and the menu outline (the area and outline use the stroke's colour).
+  final Color controlColor;
 
   const SelectionDrawer({
     super.key,
     this.repaint,
+    this.controlColor = Colors.red,
     required this.width,
     required this.height,
     required this.selectionStrokes,
@@ -43,6 +46,7 @@ class SelectionDrawer extends StatelessWidget {
           size: Size(width, height),
           painter: SelectionPainter(
             repaint: repaint,
+            controlColor: controlColor,
             selectionStrokes: selectionStrokes,
             selectionActive: selectionActive,
             selectionOperation: selectionOperation,
@@ -96,7 +100,9 @@ class SelectionPainter extends CustomPainter {
   final bool selectionActive;
   final int selectionOperation;
 
-  SelectionPainter({Listenable? repaint, required this.selectionStrokes, required this.selectionActive, required this.selectionOperation})
+  final Color controlColor;
+
+  SelectionPainter({Listenable? repaint, this.controlColor = Colors.red, required this.selectionStrokes, required this.selectionActive, required this.selectionOperation})
       : super(repaint: repaint);
 
   @override
@@ -141,8 +147,9 @@ class SelectionPainter extends CustomPainter {
       }
 
       if (selectionActive){
+        // the controls (handles, rotate handle, menu) in the control colour
         Paint paint = Paint()
-          ..color = stroke.color
+          ..color = controlColor
           ..style = PaintingStyle.fill
           ..strokeWidth = stroke.points.first.width
           ..isAntiAlias = true;
@@ -168,7 +175,7 @@ class SelectionPainter extends CustomPainter {
         final radius = ((p1-p0)/4).distance;
 
         paint = Paint()
-          ..color = stroke.color
+          ..color = controlColor
           ..strokeWidth = stroke.points.first.width
           ..style = PaintingStyle.stroke
           ..isAntiAlias = true;

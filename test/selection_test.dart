@@ -5,6 +5,7 @@ import 'package:betternotes/core/providers/global_providers.dart';
 import 'package:betternotes/core/providers/platform_notifier.dart';
 import 'package:betternotes/features/editor/components/drawer_widget.dart';
 import 'package:betternotes/features/editor/components/page_widget.dart';
+import 'package:betternotes/features/editor/components/selection_drawer.dart';
 import 'package:betternotes/features/editor/data/document_file.dart';
 import 'package:betternotes/features/editor/models/page/document_model.dart';
 import 'package:betternotes/features/editor/models/page/editor_setup.dart';
@@ -33,7 +34,7 @@ class _TestSettings extends SettingsNotifier {
 
 class _TestEditorSetup extends EditorSetupNotifier {
   @override
-  List<EditorSetup> build() => [EditorSetup(tools: [SelectionTool()], toolIndex: 0, selectionMode: false)];
+  List<EditorSetup> build() => [EditorSetup(tools: [SelectionTool(selectionColor: Colors.green, controlColor: Colors.orange)], toolIndex: 0, selectionMode: false)];
 }
 
 void main() {
@@ -98,6 +99,9 @@ void main() {
     expect(state.selectionActive, isTrue);
     expect({for (final s in state.activeStrokes) s.strokeID}, {inside[0].strokeID, inside[1].strokeID});
     expect(state.activeImages.single.imageID, image.imageID);
+    // the selection tool's colours: area for the outline, controls for handles and menu
+    expect(state.selectionStrokes.last.color, Colors.green);
+    expect(tester.widget<SelectionDrawer>(find.byType(SelectionDrawer)).controlColor, Colors.orange);
 
     // Drag from inside the selection (away from the rotate handle near its top) by (+20, +10).
     final pageElement = tester.element(find.byType(PageWidget));
@@ -139,5 +143,15 @@ void main() {
 
     await tester.pumpWidget(const SizedBox());
     await tester.runAsync(() => container.read(openDocumentsProvider.notifier).close(docID));
+  });
+
+  test('selection tools keep their colours; defaults blue area, red controls', () {
+    final tool = SelectionTool(selectionColor: Colors.green, controlColor: Colors.orange);
+    final restored = SelectionTool.fromJson(tool.toJson());
+    expect(restored.selectionColor.toARGB32(), Colors.green.toARGB32());
+    expect(restored.controlColor.toARGB32(), Colors.orange.toARGB32());
+    final old = SelectionTool().toJson()..remove('controlColor');        //settings from before
+    expect(SelectionTool.fromJson(old).controlColor, Colors.red);
+    expect(SelectionTool().selectionColor, Colors.blue);
   });
 }

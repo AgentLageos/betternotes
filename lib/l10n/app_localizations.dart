@@ -869,6 +869,18 @@ abstract class AppLocalizations {
   /// **'Draws a border in the selection colour around each selected stroke'**
   String get selection_highlight_hint;
 
+  /// No description provided for @selection_area_color.
+  ///
+  /// In en, this message translates to:
+  /// **'Area color'**
+  String get selection_area_color;
+
+  /// No description provided for @selection_control_color.
+  ///
+  /// In en, this message translates to:
+  /// **'Controls color'**
+  String get selection_control_color;
+
   /// No description provided for @adjust_stroke_width.
   ///
   /// In en, this message translates to:

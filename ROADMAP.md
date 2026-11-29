@@ -931,8 +931,36 @@ thread; R7-05 passes with **~8k-vertex chunks**.
   and the page afterwards lacks exactly those. Checked on the tablet by the project owner
   ("the fix works", profile build with the perf test document).
 - [~] **R10-03** Lasso/rect selection. **Done:** selected strokes are hidden in the page mesh
-  while moving and drawn as active strokes. **Missing:** hit test in Rust (both rules), the
-  moving group drawn with an extra transform instead of rebuilt meshes, selection highlight mesh.
+  while moving and drawn as active strokes.
+  **2026-11-29 (branch `r10-03/selection`, agreed with the project owner first):**
+  - **Move and rotate through a matrix:** the live layer draws the selected strokes with one
+    transform (`LiveSelection`), so their meshes are reused while dragging and the page widget isn't
+    rebuilt per move (the outline repaints through the live layer's notifier); the points are
+    transformed at pen-up (exact: smoothing doesn't change under moves and rotations). **Scaling**
+    stays exact (points per move, option a): a stretched transform would also stretch line widths.
+  - **Images move live** (was in `NEEDS_FIX.txt`): the page leaves selected images out
+    (`PagePainter.hiddenImageIDs`), the live layer draws them where they are moved (above the
+    page ink while dragging).
+  - **Lasso hit test stays in Dart** (once per lasso; `lib/features/editor/editing/lasso.dart`):
+    "touches" also counts segments coming closer to a lasso edge than half the line width (long
+    shape edges, lines); "inside" rejects segments leaving a concave lasso.
+  - **Highlight:** a wider copy of each selected stroke in the selection colour under it (one
+    layer, no overlap darkening), hidden while scaling; **Settings → Editor → Highlight selected
+    strokes** (on by default).
+  - **Colours per selection tool:** area (fill, outline, highlight; default blue) and controls
+    (handles, rotate handle, menu and its buttons; default red), set in the tool's menu. The
+    editor setup's `selectionColor` is no longer used. Saving the selection menu no longer resets
+    the tool's ID.
+  - A drag no longer loses its first step.
+  - Tests: `lasso_test.dart`, `selection_test.dart` (lasso, drag without rebuild, exact points,
+    image live, stored; colours).
+  - Measured: BN after (profile, perf test document, large selection dragged / rotated / scaled):
+    21 % of frames over budget, longest build 78 ms; the BN before log was not captured, so no
+    measured comparison. Project owner: "works and feels much faster".
+  **Still open (not needed now):** hit test in Rust; the lasso rule is one setting for all
+  selection tools (`EditorSetup.selectionMode`), although the tool has its own field
+  (`SelectionTool.selectionRule`, also read from a misspelled JSON key).
+  **Missing:** check of the colours on the tablet.
 - [x] **R10-04** Laser on the mesh renderer. Done 2026-11-29 (branch `r10-04/laser-mesh`, agreed
   with the project owner first): laser strokes are drawn with `meshStroke` like the pen (classic
   renderer: Dart path, D21), coloured stroke plus a white core of half the width. Fade (option

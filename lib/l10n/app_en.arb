@@ -159,6 +159,8 @@
   "eraser_partial": "Partial",
   "selection_highlight": "Highlight selected strokes",
   "selection_highlight_hint": "Draws a border in the selection colour around each selected stroke",
+  "selection_area_color": "Area color",
+  "selection_control_color": "Controls color",
 
 
 

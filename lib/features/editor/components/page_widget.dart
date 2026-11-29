@@ -100,7 +100,7 @@ class PageWidgetState extends ConsumerState<PageWidget> {
             images: activeImages,
             // no highlight while scaling: its copies would be rebuilt on every move too
             highlight: ref.read(settingsProvider).selectionHighlight && selectionOperation != 2
-                ? ref.read(editorSetupProvider)[editorIndex].selectionColor
+                ? _selectionColor
                 : null,
           )
         : null,
@@ -111,6 +111,11 @@ class PageWidgetState extends ConsumerState<PageWidget> {
   /// ([_applySelectionTransform]). Scaling changes the points directly (exact preview, decided
   /// with the project owner 2026-11-29: a stretched transform would also stretch line widths).
   Matrix4 _selectionTransform = Matrix4.identity();
+
+  /// Colours of the selection being made or edited, from its selection tool (taken when the lasso
+  /// starts): area (fill, outline, highlight) and controls (handles, menu).
+  Color _selectionColor = Colors.blue;
+  Color _selectionControlColor = Colors.red;
 
   /// Applies [step] to the selection: to its matrix and to the outline (4 points, cheap).
   void _transformSelection(Matrix4 step) {
@@ -215,7 +220,7 @@ class PageWidgetState extends ConsumerState<PageWidget> {
     final setup =ref.read(editorSetupProvider.select((setup) => setup[editorIndex]));
 
     Tool selectedTool = ref.read(editorSetupProvider)[editorIndex].tools[setup.toolIndex];
-    final selectionColor = setup.selectionColor;
+    final selectionColor = _selectionControlColor;      //the selection menu's buttons
 
 
     final page = doc.pages.where((p) => p.pageID == pageID).firstOrNull;
@@ -278,7 +283,7 @@ class PageWidgetState extends ConsumerState<PageWidget> {
                     children: [
                       DrawerWidget(pageID: pageID, docID: docID, live: _live, erasedStrokes: erasedStrokes, erasedImages: selectionActive ? erasedImages : const []),
                       //VVV  displaying selection outline and selection menu   VVV
-                      SelectionDrawer(repaint: _live, width: pageWidth, height: pageHeight, selectionStrokes: selectionStrokes, selectionActive: selectionActive, selectionOperation: selectionOperation, selectionColor: selectionColor, deleteSelection: () { deleteSelection(); }, copySelection: () { copySelection();}, colorSelection: () { colorSelection(ref); },),
+                      SelectionDrawer(repaint: _live, controlColor: _selectionControlColor, width: pageWidth, height: pageHeight, selectionStrokes: selectionStrokes, selectionActive: selectionActive, selectionOperation: selectionOperation, selectionColor: selectionColor, deleteSelection: () { deleteSelection(); }, copySelection: () { copySelection();}, colorSelection: () { colorSelection(ref); },),
                       if (settings.debugMode) Positioned(right: 16, bottom: 16, child: Text("$pageID    ${pageIndex + 1}", style: TextStyle(fontSize: 12, color: Colors.grey.shade700),),)       //displaying pagenumber and pageid, NEEDS TO BE HERE SO STYLUS IS RECOGNIZED OVER TEXT AND DOESNT GET OVERLAYED WHILE ERASING
                       else Positioned(right: 16, bottom: 16, child: Text("${pageIndex + 1}", style: TextStyle(fontSize: 12, color: Colors.grey.shade700),),),
                       // Loading indicator until the Dart renderer has tiles (the mesh renderer is fast enough without).
@@ -415,7 +420,11 @@ class PageWidgetState extends ConsumerState<PageWidget> {
 
 
       else if (selectedTool is SelectionTool && selectionActive==false) {
-        addPointsToSelectionStrokes(setup.selectionColor, PointModel(pos : localPosition, width: 0.3), selectedTool);
+        if (selectionStrokes.isEmpty) {
+          _selectionColor = selectedTool.selectionColor;
+          _selectionControlColor = selectedTool.controlColor;
+        }
+        addPointsToSelectionStrokes(_selectionColor, PointModel(pos : localPosition, width: 0.3), selectedTool);
         setState(() {});
 
       }
