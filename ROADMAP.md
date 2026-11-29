@@ -737,6 +737,40 @@ thread; R7-05 passes with **~8k-vertex chunks**.
   Decided 2026-11-29 (project owner): update to Flutter 3.50.1 (FU-01). Workaround until then and
   after: a smaller (not maximized) window, or display scaling 2.0 instead of 1.5. Still open:
   report the 60 fps cap and the large-window slowdown to Flutter (test app as reproduction).
+- [~] **R9-09** Linux: the whole app (menus too) is slow on weaker hardware (project owner,
+  2026-11-29: ThinkPad Yoga 260, Intel HD 520 with Mesa, Fedora 45, KDE Wayland; Stylus Labs
+  Write runs fine there; Windows on a ThinkPad E14 Gen 5 with AMD is fine). Findings:
+  - **Renderer is not the cause:** a test switch for Skia instead of Impeller
+    (`fl_dart_project_set_enable_impeller`) made no difference; `FLUTTER_LINUX_RENDERER=software`
+    crashes. Switch removed again.
+  - **Fractional scaling:** at 120 % GTK3 renders at scale 2 (logical 1600×900 → 3200×1800 px, 2.8×
+    the display's pixels). Minimal Flutter test app: ~30 fps at 120 %, 60 fps at 100 %. Same
+    mechanism as R9-08. Workaround: integer scaling (100 % / 200 %).
+  - **Full screen at 100 %:** minimal test app maximized (1920×988) 52–60 fps (visible stutter,
+    project owner); BetterNotes maximized while drawing only 11–23 frames per second, although a
+    frame costs ~1.5 ms build + ~5–7 ms raster. Idle CPU 0 %. The startup warning
+    `Timed out waiting for subsurface frame of size …` is Flutter waiting for the first frame of a
+    new window size; harmless once at startup.
+  - **Low pen rate (cause open):** BetterNotes receives only 12–38 stylus events per second (touch:
+    52–74), and each one triggers a frame, so few events mean few frames. Suspected GTK event
+    compression; **fix merged anyway (2026-11-29):** `linux/runner/my_application.cc` turns
+    compression off for the window and the `FlView` (`gdk_window_set_event_compression`); both
+    report it off. The project owner found drawing better with it, but the measured pen rate did
+    not rise (13–32 per second after), so the real limit is elsewhere: hardware / libinput, Flutter's
+    Linux input handling, or BetterNotes.
+  - **Monitor change bug (Flutter 3.50):** after moving the window from the 4K monitor (scale 2) to
+    the second monitor (scale 1) the content fills only the top left quarter, the rest is black.
+    Reproduced on the desktop with and without the event fix (KWin script + screenshots). Cause:
+    the subsurface renderer sets `wl_surface_set_buffer_scale` only when the subsurface is created
+    (`fl_subsurface_egl.cc`). Workaround: start the app on the monitor it is used on. Not worked
+    around in our runner (would mean recreating Flutter's internal view).
+  - **Decided 2026-11-29 (project owner):** Linux stays as it is for now. **Next, later:** set up the
+    project on the Yoga and measure there: raw pen rate (`sudo libinput debug-events`), a minimal
+    Flutter pen test app (counts events, draws a red dot per point; source kept in the session
+    scratchpad, rebuild if gone), DevTools. Flutter bug reports still to write: fractional scaling
+    rendered at ceil(scale); buffer scale not updated on monitor change; frame rate in large
+    windows and the 60 fps cap on 120 Hz.
+
 - [ ] **R9-05** Motion prediction (own, about one frame ahead) with a setting to turn it off.
   In-app pen-event-to-frame timing as regression check against the Dart renderer.
 - [~] **R9-06** Undo/redo. **Done:** undo/redo goes through the change API (add / remove strokes,
