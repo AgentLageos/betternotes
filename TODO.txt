@@ -8,12 +8,6 @@ import pass-word protected pdf
 
 
 
-
-import pdf (file_manager_list _importPdf) better without loading entire file and showing progress screen
-
-temp pages while loading are always a4
-
-
 when running on linux without disabling impeller will freeze
 also many warnings when starting
 
