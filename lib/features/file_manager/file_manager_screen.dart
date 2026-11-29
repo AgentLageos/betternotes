@@ -226,21 +226,8 @@ class _FileManagerState extends ConsumerState<FileManager> {
 
       for (var pickedFile in pickedFiles) {
         {
-          String newPath = path.join(internalDir.path, pickedFile.name);
-          File newFile = File(newPath);
-
-          // 🔁 prevent override --> find new name
-          if (await newFile.exists()) {
-            final baseName = path.basenameWithoutExtension(pickedFile.name);
-            final extension = path.extension(pickedFile.name);
-
-            int counter = 1;
-            do {
-              newPath = path.join(internalDir.path, '${baseName}_$counter$extension');
-              newFile = File(newPath);
-              counter++;
-            } while (await newFile.exists());
-          }
+          // Never overwrite: a name that exists already gets a counter ("name (1).ext").
+          final newFile = File(path.join(internalDir.path, await freeName(internalDir.path, pickedFile.name)));
 
           // Stream the data: on Android the picked file is a content:// URI without a file path.
           final sink = newFile.openWrite();
