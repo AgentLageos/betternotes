@@ -176,6 +176,7 @@ class _ToolSelectorBarState extends ConsumerState<ToolSelectorBar> {
 
       double tempWidth = currentWidth;
       bool finger = tool.finger;
+      bool partial = tool.partial;
 
       showMenu(
         context: context,
@@ -211,6 +212,20 @@ class _ToolSelectorBarState extends ConsumerState<ToolSelectorBar> {
 
                     const Divider(),
 
+                    Text(language.eraser_mode, style: TextStyle(fontWeight: FontWeight.bold)),
+                    SizedBox(height: 4),
+                    SegmentedButton<bool>(
+                      showSelectedIcon: false,
+                      segments: [
+                        ButtonSegment(value: false, label: Text(language.eraser_whole_stroke)),
+                        ButtonSegment(value: true, label: Text(language.eraser_partial)),
+                      ],
+                      selected: {partial},
+                      onSelectionChanged: (v) => setState(() => partial = v.first),
+                    ),
+
+                    const Divider(),
+
                     Text(
                       language.input,
                       style: TextStyle(fontWeight: FontWeight.bold),
@@ -238,7 +253,8 @@ class _ToolSelectorBarState extends ConsumerState<ToolSelectorBar> {
                         ),
                         TextButton(
                           onPressed: () {
-                            ref.read(editorSetupProvider.notifier).setTool(editorIndex, toolIndex, EraserTool(width: tempWidth, finger: finger));
+                            // copyWith keeps the tool's ID and shape (each eraser tool has its own settings)
+                            ref.read(editorSetupProvider.notifier).setTool(editorIndex, toolIndex, tool.copyWith(width: tempWidth, finger: finger, partial: partial));
 
                             Navigator.of(context).pop();
                           },

@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:betternotes/features/editor/components/drawer_widget.dart';
 import 'package:betternotes/features/editor/components/laser_trail.dart';
+import 'package:betternotes/features/editor/editing/partial_erase.dart';
 import 'package:betternotes/features/editor/models/tools/eraser_tool.dart';
 import 'package:betternotes/features/editor/models/tools/laser_tool.dart';
 import 'package:betternotes/features/editor/models/tools/selection_tool.dart';
@@ -88,9 +89,14 @@ class PageWidgetState extends ConsumerState<PageWidget> {
   /// The live layer (strokes being drawn, pending strokes, laser). Pen moves call
   /// [LiveStrokes.changed] instead of `setState`, so only that layer repaints (R9-03).
   late final LiveStrokes _live = LiveStrokes(
-    active: () => [...pendingStrokes, ...activeStrokes],
+    active: () => [...pendingStrokes, ...activeStrokes, for (final piece in _erasePieces) piece.stroke],
     laser: () => _laser.traces(),
   );
+
+  /// Partial eraser (R10-02), during one drag: the pieces of the strokes it cut (those are hidden
+  /// through [erasedStrokes]), drawn in the live layer, each with the ID of the page stroke it came
+  /// from. Committed at pen-up in one undo step, at their stroke's place in the stroke order.
+  List<({Stroke stroke, int originID})> _erasePieces = [];
 
   /// Laser strokes and their fade (R10-04).
   late final LaserTrail _laser = LaserTrail(onChanged: () => _live.changed());
@@ -322,12 +328,21 @@ class PageWidgetState extends ConsumerState<PageWidget> {
       else if (selectedTool is EraserTool) {                                                      //if erase (selectedTool==1) is selected
 
         eraseRadius = selectedTool.width;
+        final previous = _eraserPosition;
         _eraserPosition = localPosition; //update eraser circle  position
+        // The path since the last event in steps of at most half the radius, so a fast move
+        // can't skip strokes (R10-02).
+        final steps = eraserSteps(previous, localPosition, eraseRadius);
 
         // A set, not erasedStrokes.contains: that scan made every event cost (page strokes ×
         // erased strokes) and froze long erase drags (FX-01).
         final alreadyErased = {for (final s in erasedStrokes) s.strokeID};
-        erasedStrokes.insertAll(0, page.strokes.where((stroke) => !alreadyErased.contains(stroke.strokeID) && strokeHitByEraser(stroke, localPosition, eraseRadius)).toList());
+        if (selectedTool.partial) {
+          _partialErase(page.strokes, steps, alreadyErased);
+        } else {
+          erasedStrokes.insertAll(0, page.strokes.where((stroke) => !alreadyErased.contains(stroke.strokeID) &&
+              steps.any((center) => strokeHitByEraser(stroke, center, eraseRadius))).toList());
+        }
 
 
         for (final img in page.images) {
@@ -409,7 +424,15 @@ class PageWidgetState extends ConsumerState<PageWidget> {
       else if ((erasedImages.isNotEmpty || erasedStrokes.isNotEmpty) && selectedTool is EraserTool) {
         Set<int>idsToRemove = erasedStrokes.map((s) => s.strokeID).toSet();
         _eraserPosition = null;
-        await ref.read(documentProvider(docID).notifier).modifyElements(pageID, [], [], idsToRemove.toList(), erasedImages);
+        if (_erasePieces.isNotEmpty || selectedTool.partial) {
+          // The pieces stay in the live layer until the change is rendered (the await).
+          final (pieces, indexes) = _placePieces(idsToRemove);
+          await ref.read(documentProvider(docID).notifier).modifyElements(pageID, pieces, [], idsToRemove.toList(), erasedImages,
+              addStrokeIndexes: indexes);
+          _erasePieces = [];
+        } else {
+          await ref.read(documentProvider(docID).notifier).modifyElements(pageID, [], [], idsToRemove.toList(), erasedImages);
+        }
         erasedImages = [];
         erasedStrokes =[];
       }
@@ -1299,6 +1322,60 @@ class PageWidgetState extends ConsumerState<PageWidget> {
     }
     return Rect.fromLTRB(minX, minY, maxX, maxY);
   }();
+
+  /// Partial eraser: cuts the page strokes and the pieces cut earlier in this drag at each eraser
+  /// position in [steps]. Cut page strokes go to [erasedStrokes] (hidden), their pieces to
+  /// [_erasePieces].
+  void _partialErase(List<Stroke> pageStrokes, List<Offset> steps, Set<int> alreadyErased) {
+    bool near(Stroke stroke, Offset center) =>
+        _eraserBounds(stroke).inflate(eraseRadius).contains(center);
+
+    for (final center in steps) {
+      final cutAgain = <({Stroke stroke, int originID})>[];
+      for (final piece in _erasePieces) {
+        final pieces = near(piece.stroke, center) ? cutStroke(piece.stroke, center, eraseRadius) : null;
+        if (pieces == null) {
+          cutAgain.add(piece);
+        } else {
+          cutAgain.addAll([for (final p in pieces) (stroke: p, originID: piece.originID)]);
+        }
+      }
+      _erasePieces = cutAgain;
+
+      for (final stroke in pageStrokes) {
+        if (alreadyErased.contains(stroke.strokeID) || stroke.points.isEmpty || !near(stroke, center)) continue;
+        final pieces = cutStroke(stroke, center, eraseRadius);
+        if (pieces == null) continue;
+        alreadyErased.add(stroke.strokeID);
+        erasedStrokes.add(stroke);
+        _erasePieces.addAll([for (final p in pieces) (stroke: p, originID: stroke.strokeID)]);
+      }
+    }
+  }
+
+  /// The partial eraser's pieces in page order, with their positions in the stroke list after
+  /// the cut strokes ([removedIDs]) are replaced by them, so each piece keeps its stroke's place.
+  (List<Stroke>, List<int>) _placePieces(Set<int> removedIDs) {
+    final byOrigin = <int, List<Stroke>>{};
+    for (final piece in _erasePieces) {
+      (byOrigin[piece.originID] ??= []).add(piece.stroke);
+    }
+    final page = ref.read(documentProvider(docID)).loadedPage(pageID);
+    final pieces = <Stroke>[];
+    final indexes = <int>[];
+    var position = 0;
+    for (final stroke in page?.strokes ?? const <Stroke>[]) {
+      if (!removedIDs.contains(stroke.strokeID)) {
+        position++;
+        continue;
+      }
+      for (final piece in byOrigin[stroke.strokeID] ?? const <Stroke>[]) {
+        pieces.add(piece);
+        indexes.add(position++);
+      }
+    }
+    return (pieces, indexes);
+  }
 
   bool strokeHitByEraser(Stroke stroke, Offset eraserPos, double eraseRadius) {
     if (stroke.points.isEmpty) return false;

@@ -154,6 +154,9 @@
   "laser_end_trail": "Trail",
   "laser_end_instant": "Disappear",
   "laser_trail_duration": "Trail Duration",
+  "eraser_mode": "Erase",
+  "eraser_whole_stroke": "Whole stroke",
+  "eraser_partial": "Partial",
 
 
 
