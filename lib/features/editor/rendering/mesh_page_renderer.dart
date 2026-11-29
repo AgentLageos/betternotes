@@ -335,11 +335,20 @@ class PageMeshes extends ChangeNotifier {
   }
 
   /// Markers (ET-02), see-through, under the ink. Each colour comes merged without overlaps, so
-  /// it never gets darker where markers cross. Colours in [except] are left out (the page painter
-  /// draws them in a layer with markers being drawn, see [paintMarkersSolid]).
-  void paintMarkers(Canvas canvas, {Set<int> except = const {}}) {
+  /// it never gets darker where markers cross. Colours are in [markerColors] order.
+  void paintMarkers(Canvas canvas) {
     for (final m in _markers) {
-      if (!except.contains(m.color)) m.drawSeeThrough(canvas, Stroke.markerOpacity);
+      m.drawSeeThrough(canvas, Stroke.markerOpacity);
+    }
+  }
+
+  /// Marker colours in drawing order (Rust orders them by first appearance on the page).
+  List<int> get markerColors => [for (final m in _markers) m.color].toSet().toList();
+
+  /// The markers of [color], see-through.
+  void paintMarkersSeeThrough(Canvas canvas, int color) {
+    for (final m in _markers) {
+      if (m.color == color) m.drawSeeThrough(canvas, Stroke.markerOpacity);
     }
   }
 

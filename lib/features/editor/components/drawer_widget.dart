@@ -263,9 +263,15 @@ class PagePainter extends CustomPainter {
       meshes.paintMarkers(canvas);
       return;
     }
-    final colors = {for (final s in liveMarkers) s.color.toARGB32()};
-    meshes.paintMarkers(canvas, except: colors);
-    for (final color in colors) {
+    // Each colour keeps its place in the drawing order (a colour new to the page goes on top,
+    // where it is after pen-up too); colours being drawn go into a layer at that place.
+    final liveColors = {for (final s in liveMarkers) s.color.toARGB32()};
+    final order = [...meshes.markerColors, ...liveColors.where((c) => !meshes.markerColors.contains(c))];
+    for (final color in order) {
+      if (!liveColors.contains(color)) {
+        meshes.paintMarkersSeeThrough(canvas, color);
+        continue;
+      }
       canvas.saveLayer(Offset.zero & size, Paint()..color = Color.fromRGBO(0, 0, 0, Stroke.markerOpacity));
       meshes.paintMarkersSolid(canvas, color);
       for (final stroke in liveMarkers) {
