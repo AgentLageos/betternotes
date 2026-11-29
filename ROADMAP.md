@@ -757,7 +757,37 @@ thread; R7-05 passes with **~8k-vertex chunks**.
     compression off for the window and the `FlView` (`gdk_window_set_event_compression`); both
     report it off. The project owner found drawing better with it, but the measured pen rate did
     not rise (13–32 per second after), so the real limit is elsewhere: hardware / libinput, Flutter's
-    Linux input handling, or BetterNotes.
+    Linux input handling, or BetterNotes. **Update 2026-11-29 (measured on the Yoga, see below):**
+    hardware, libinput and KWin are ruled out (~200 pen events/s reach the process), and GTK event
+    compression is confirmed as a real cause; the 13–32 measurement after the fix is unexplained
+    (unclear which build it used).
+  - **Measured on the Yoga (2026-11-29)**, CI build from PR #5 (Flutter 3.50.1, built *without* the
+    event compression fix), maximized at 100 %, `WAYLAND_DEBUG=client` + `top -H`:
+    - **Baseline:** native GL (`es2gears_wayland -fullscreen`, 1920×1080) runs at a steady 60 fps.
+      KWin and the Mesa/i915 driver can present full-screen frames at the refresh rate.
+    - **Pen input:** KWin delivers ~200 `zwp_tablet_tool_v2.motion` events per second to the process
+      while drawing, so the loss happens inside the process.
+    - **GTK event compression confirmed:** a plain GTK3 test (PyGObject, pen motion counter,
+      artificial 35 ms per frame, ~14 fps) gets ~14 pen events/s with compression on (one per frame)
+      and ~200/s with it off on the toplevel `GdkWindow`. The runner fix above is therefore correct
+      for GTK. Still to check with a build from master: does Flutter then see ~200/s? If not, the
+      loss is in Flutter's Linux pointer handling.
+    - **Full-window software repaint per frame (main cause of slow frames):** each Flutter frame
+      (EGL subsurface `wl_surface.commit`) is paired with a commit of GTK's toplevel surface that
+      uses a *new* `wl_shm` buffer of 1920×1036 (~8 MB; 516 `create_pool` for 600 commits), damage
+      `(0, 48, 1920, 988)` = the whole Flutter area, plus `set_min_size` / `set_max_size` /
+      `set_window_geometry` each time. Source: Flutter 3.50.1 `fl_view_renderer_subsurface.cc`
+      presents the frame, then `g_idle_add(redraw_cb)` → `gtk_widget_queue_draw()`; the subsurface is
+      synchronized, so the parent must commit to show the frame, and GTK3 on Wayland repaints the
+      damaged area into a CPU (shm) buffer, which KWin then uploads as a texture. At 20–30 fps that
+      is ~200 MB/s of CPU drawing + uploads on a dual-core i5-6300U sharing memory bandwidth with the
+      HD 520. Every frame pays it (menus, scrolling, drawing), and it grows with window area,
+      which also explains R9-08. While drawing: 20–30 frames/s, main thread ~50–60 % of a core
+      (GTK, Dart UI and the repaint run on it in sequence).
+    - Pen rate and frame rate amplify each other: with compression on, slow frames mean fewer pen
+      events, which mean fewer frames.
+    - Tools kept in the session scratchpad (rebuild if gone): `pen_gtk3.py` (GTK3 pen rate test),
+      `timeline.py` (per-second pen/touch/pointer events and commits from a `WAYLAND_DEBUG` log).
   - **Monitor change bug (Flutter 3.50):** after moving the window from the 4K monitor (scale 2) to
     the second monitor (scale 1) the content fills only the top left quarter, the rest is black.
     Reproduced on the desktop with and without the event fix (KWin script + screenshots). Cause:
@@ -769,7 +799,12 @@ thread; R7-05 passes with **~8k-vertex chunks**.
     Flutter pen test app (counts events, draws a red dot per point; source kept in the session
     scratchpad, rebuild if gone), DevTools. Flutter bug reports still to write: fractional scaling
     rendered at ceil(scale); buffer scale not updated on monitor change; frame rate in large
-    windows and the 60 fps cap on 120 Hz.
+    windows and the 60 fps cap on 120 Hz; **subsurface renderer forces a full GTK software repaint
+    + new shm buffer of the parent surface per frame** (evidence: the Wayland log above; fix
+    idea: commit the parent without redrawing, or desynchronized subsurface). Raw pen rate and
+    the GTK side are done (see measurements above). **Next:** rerun the `WAYLAND_DEBUG`
+    measurement with a build from master (event fix included) and count the pen events Flutter
+    receives. Workaround until Flutter fixes the repaint: a smaller window instead of maximized.
 
 - [ ] **R9-05** Motion prediction (own, about one frame ahead) with a setting to turn it off.
   In-app pen-event-to-frame timing as regression check against the Dart renderer.
