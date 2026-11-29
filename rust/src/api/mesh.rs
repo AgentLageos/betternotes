@@ -12,7 +12,7 @@ use flutter_rust_bridge::frb;
 
 use crate::engine::geometry::Point;
 use crate::engine::dash::Dash;
-use crate::engine::mesh::{stroke_mesh_dashed, stroke_mesh_rough};
+use crate::engine::mesh::stroke_mesh_dashed;
 use crate::engine::mesh_page::{self, ColorChunk, MeshPages, StrokeInput};
 
 static PAGES: LazyLock<MeshPages> = LazyLock::new(MeshPages::default);
@@ -165,8 +165,7 @@ pub fn mesh_stroke(stroke: MeshStroke, level: u32) -> Vec<MeshChunk> {
     // Pencil strokes are not merged here (this runs on the UI thread at every pen move and the
     // merge grows with the stroke): Dart draws them in a layer with replacing blend, which covers
     // each pixel once like the merged page mesh (ET-04).
-    let params = PAGES.params(level as usize);
-    let mesh = if s.pencil { stroke_mesh_rough(&s.points, s.smooth, &params) } else { stroke_mesh_dashed(&s.points, s.smooth, s.dash.as_ref(), &params) };
+    let mesh = stroke_mesh_dashed(&s.points, s.smooth, s.dash.as_ref(), &PAGES.params(level as usize));
     let mut chunks = Vec::new();
     if !mesh.indices.is_empty() {
         mesh_page::append_stroke(&mut chunks, s.color, s.pencil, &mesh);
