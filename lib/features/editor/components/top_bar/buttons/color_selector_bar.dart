@@ -46,13 +46,30 @@ class _ColorSelectorBarState extends ConsumerState<ColorSelectorBar> {
     });
   }
 
+  /// A tap on the selected colour opens its picker, any other tap selects (long press always edits).
   void _onTap(int index) {
+    if (index == selectedIndex) {
+      _editColor(index);
+      return;
+    }
     setState(() {
       selectedIndex = index;
     });
     widget.onColorSelected(colors[index]);
 
     ref.read(editorSetupProvider.notifier).setColorIndex(editorIndex, index);
+  }
+
+  Future<void> _editColor(int index) async {
+    final picked = await pickColor(context, colors[index]);
+    if (picked != null) {
+      setState(() {
+        colors[index] = picked;
+      });
+      if (index == selectedIndex) {
+        widget.onColorSelected(picked);
+      }
+    }
   }
 
   @override
@@ -71,17 +88,7 @@ class _ColorSelectorBarState extends ConsumerState<ColorSelectorBar> {
 
           return GestureDetector(
             onTap: () => _onTap(index),
-            onLongPress: () async {
-              final picked = await pickColor(context, color);
-              if (picked != null) {
-                setState(() {
-                  colors[index] = picked;
-                });
-                if (index == selectedIndex) {
-                  widget.onColorSelected(picked);
-                }
-              }
-            },
+            onLongPress: () => _editColor(index),
             child: Container(
               width: 36,
               height: 36,

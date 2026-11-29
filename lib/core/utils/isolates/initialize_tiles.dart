@@ -116,7 +116,7 @@ Future<({
         if (stroke == null) continue;
 
 
-        Color color = stroke.color;
+        Color color = stroke.drawColor; // markers see-through (classic renderer, ET-02)
         double width = stroke.width;
 
         tileTileStrokes.add(Stroke(color : color, width: width, points: []));
@@ -334,7 +334,7 @@ List<List<List<bool>>> backgroundSameWidths
         if (stroke == null) continue;
 
 
-        Color color = stroke.color;
+        Color color = stroke.drawColor; // markers see-through (classic renderer, ET-02)
         double width = stroke.width;
 
         tileTileStrokes.add(Stroke(color : color, width: width, points: []));
@@ -506,7 +506,7 @@ List<bool> backgroundSameWidths
     if (stroke == null) continue;
 
 
-    Color color = stroke.color;
+    Color color = stroke.drawColor; // markers see-through (classic renderer, ET-02)
     double width = stroke.width;
 
     tileTileStrokes.add(Stroke(color : color, width: width, points: []));

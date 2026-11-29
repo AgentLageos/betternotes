@@ -15,6 +15,7 @@
 //! [`MeshParams::for_tolerance`]. Units are millimetres like the rest of the engine.
 use std::f32::consts::PI;
 
+use super::dash::{pieces, Dash};
 use super::geometry::Point;
 
 /// Turns below this angle (radians) bend the strip; above it a round join is inserted.
@@ -125,6 +126,22 @@ pub fn stroke_mesh(points: &[Point], smooth: bool, params: &MeshParams) -> Strok
     let line = without_duplicates(&line);
     build_outline(&mut mesh, &line, params);
     mesh.outline = line;
+    mesh
+}
+
+/// Mesh of a stroke with a dash pattern (ET-03): each piece of [`dash::pieces`] meshed like a
+/// stroke of its own, all in one mesh. Without a pattern this is [`stroke_mesh`]. The outline is
+/// the whole stroke (hit tests treat a dashed stroke as continuous).
+pub fn stroke_mesh_dashed(points: &[Point], smooth: bool, dash: Option<&Dash>, params: &MeshParams) -> StrokeMesh {
+    let Some(dash) = dash else { return stroke_mesh(points, smooth, params) };
+    let mut mesh = StrokeMesh::default();
+    for piece in pieces(points, dash) {
+        let m = stroke_mesh(&piece, smooth, params);
+        let base = mesh.vertex_count() as u32;
+        mesh.positions.extend_from_slice(&m.positions);
+        mesh.indices.extend(m.indices.iter().map(|i| i + base));
+    }
+    mesh.outline = without_duplicates(points);
     mesh
 }
 

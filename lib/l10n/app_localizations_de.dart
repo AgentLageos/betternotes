@@ -321,6 +321,27 @@ class AppLocalizationsDe extends AppLocalizations {
   String get arrow => 'Pfeil';
 
   @override
+  String get sine => 'Sinuswelle';
+
+  @override
+  String get zigzag => 'Zickzack';
+
+  @override
+  String get grid_size => 'Rastergröße';
+
+  @override
+  String get line_style => 'Stil';
+
+  @override
+  String get solid => 'Durchgezogen';
+
+  @override
+  String get dashed => 'Gestrichelt';
+
+  @override
+  String get dotted => 'Gepunktet';
+
+  @override
   String get rect => 'Rechteck';
 
   @override

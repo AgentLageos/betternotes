@@ -21,11 +21,13 @@ Future<ui.Image> solidImage(int width, int height, Color color) {
   return recorder.endRecording().toImage(width, height);
 }
 
-Stroke stroke(double x, {StrokeType type = StrokeType.normal, StrokeKind kind = StrokeKind.freehand}) => Stroke(
+Stroke stroke(double x, {StrokeType type = StrokeType.normal, StrokeKind kind = StrokeKind.freehand, StrokeInk ink = StrokeInk.pen, StrokeDash? dash}) => Stroke(
       color: const Color(0xFF112233),
       width: 1.5,
       strokeType: type,
       kind: kind,
+      ink: ink,
+      dash: dash,
       points: [
         PointModel(pos: Offset(x, 1), width: 1),
         PointModel(pos: Offset(x + 2, 3), width: 1.2),
@@ -40,6 +42,8 @@ void expectSameStrokes(List<Stroke> actual, List<Stroke> expected) {
     expect(actual[i].width, expected[i].width);
     expect(actual[i].strokeType, expected[i].strokeType);
     expect(actual[i].kind, expected[i].kind);
+    expect(actual[i].ink, expected[i].ink);
+    expect(actual[i].dash, expected[i].dash);
     expect([for (final pt in actual[i].points) (pt.pos, pt.width)],
         [for (final pt in expected[i].points) (pt.pos, pt.width)]);
   }
@@ -62,7 +66,7 @@ void main() {
         pageWidth: 210,
         pageHeight: 297,
         pageColor: const Color(0xFFFAFAFA),
-        strokes: [stroke(1), stroke(10, type: StrokeType.dotted), stroke(20, kind: StrokeKind.shape)],
+        strokes: [stroke(1), stroke(10, type: StrokeType.dotted), stroke(20, kind: StrokeKind.shape), stroke(30, ink: StrokeInk.marker), stroke(35, ink: StrokeInk.pencil), stroke(40, dash: const StrokeDash(on: 2, off: 1.5, solidFrom: 2))],
         backgroundStrokes: [stroke(50)],
         images: [image, copy],
         backgroundImage: background,
@@ -177,6 +181,20 @@ void main() {
     expect(live.meshPoints.length, 3);
     points.add(const PointModel(pos: Offset(2, 3), width: 0.5));
     expect(live.meshPoints, Float32List.fromList([1, 1, 1, 2, 3, 0.5]));
+  });
+
+  // ET-02/ET-03: the ink byte and the dash pattern come after the points; strokes saved before
+  // they existed read as solid pen strokes.
+  test('strokes without the ink byte or dash pattern still read', () {
+    final dashed = stroke(1, ink: StrokeInk.marker, dash: const StrokeDash(on: 0, off: 2, solidFrom: 5));
+    expectSameStrokes([Stroke.fromBytes(dashed.toBytes())], [dashed]);
+
+    final plain = stroke(1, ink: StrokeInk.marker);
+    final bytes = plain.toBytes(); // ..., ink, dash flag 0
+    final beforeDashes = Stroke.fromBytes(Uint8List.sublistView(bytes, 0, bytes.length - 1));
+    expectSameStrokes([beforeDashes], [plain]);
+    final beforeMarkers = Stroke.fromBytes(Uint8List.sublistView(bytes, 0, bytes.length - 2));
+    expectSameStrokes([beforeMarkers], [plain.copyWith(ink: StrokeInk.pen)]);
   });
 }
 

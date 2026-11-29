@@ -145,9 +145,9 @@ class ToolButton extends ConsumerWidget {   //widget for displaying tools
         icon = Icons.horizontal_rule;
       } else if (tool.line == LineType.arrow) {
         icon = Icons.arrow_right_alt_rounded;
-      } else if (tool.line == LineType.dotted) {
-        icon = Icons.more_horiz_outlined;
       } else if (tool.line == LineType.sine) {
+        icon = Icons.waves;
+      } else if (tool.line == LineType.zigzag) {
         icon = Icons.show_chart;
       } else {
         icon = Icons.horizontal_rule;

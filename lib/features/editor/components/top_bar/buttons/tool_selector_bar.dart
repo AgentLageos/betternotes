@@ -108,6 +108,12 @@ class _ToolSelectorBarState extends ConsumerState<ToolSelectorBar> {
           return GestureDetector(
             key: buttonKey,
             onTap: () {
+              // A tap on the selected tool opens its settings, any other tap selects it
+              // (long press always opens the settings).
+              if (isSelected) {
+                _editTool(toolType, index, buttonKey);
+                return;
+              }
               setState(() {
                 selectedIndex = index;
                 ref.read(editorSetupProvider.notifier).setToolIndex(editorIndex, index);
@@ -468,10 +474,11 @@ class _ToolSelectorBarState extends ConsumerState<ToolSelectorBar> {
                     RadioListTile<PenType>(dense: true, visualDensity: VisualDensity(vertical: -4), value: PenType.normal, groupValue: penType, title: Text(language.normal), onChanged: (v) {setState(() {penType = v!;});},),
                     RadioListTile<PenType>(dense: true, visualDensity: VisualDensity(vertical: -4), value: PenType.fountain, groupValue: penType, title: Text(language.fountain_pen), onChanged: (v) {setState(() {penType = v!;});},),
 
+                    RadioListTile<PenType>(dense: true, visualDensity: VisualDensity(vertical: -4), value: PenType.marker, groupValue: penType, title: Text(language.marker), onChanged: (v) {setState(() {penType = v!;});},),
+                    RadioListTile<PenType>(dense: true, visualDensity: VisualDensity(vertical: -4), value: PenType.pencil, groupValue: penType, title: Text(language.pencil), onChanged: (v) {setState(() {penType = v!;});},),
+
                     //TODO   VVV   REIMLEMENT ME   VVV
                     /*
-                    RadioListTile<PenType>(dense: true, visualDensity: VisualDensity(vertical: -4), value: PenType.pencil, groupValue: penType, title: Text("${language.pencil} [NOT IMPLEMENTED]"), onChanged: (v) {setState(() {penType = v!;});},),
-                    RadioListTile<PenType>(dense: true, visualDensity: VisualDensity(vertical: -4), value: PenType.marker, groupValue: penType, title: Text(language.marker), onChanged: (v) {setState(() {penType = v!;});},),
                     const Divider(),
                     Text(language.draw_straight_lines, style: TextStyle(fontWeight: FontWeight.bold),),
                     RadioListTile<AutoLine>(dense: true, visualDensity: VisualDensity(vertical: -4), value: AutoLine.disabled, groupValue: autoline, title: Text(language.disabled), onChanged: (v) {setState(() {autoline = v!;});},),
@@ -534,6 +541,7 @@ class _ToolSelectorBarState extends ConsumerState<ToolSelectorBar> {
       ShapeShape shape = tool.shape;
       ShapeOrigin shapeOrigin = tool.shapeOrigin;
       bool snapToGrid = tool.snapToGrid;
+      double gridSize = tool.gridSize;
       bool finger = tool.finger;
 
 
@@ -586,6 +594,11 @@ class _ToolSelectorBarState extends ConsumerState<ToolSelectorBar> {
                     RadioListTile<ShapeOrigin>(dense: true, visualDensity: VisualDensity(vertical: -4), value: ShapeOrigin.center, groupValue: shapeOrigin, title: Text(language.center), onChanged: (v) {setState(() {shapeOrigin = v!;});},),
 
                     SwitchListTile(dense: true, title: Text(language.snap_to_grid), value: snapToGrid, onChanged: (v) {setState(() {snapToGrid = v;});},),
+                    if (snapToGrid) Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      child: Text('${language.grid_size}: ${gridSize.toStringAsFixed(1)} mm'),
+                    ),
+                    if (snapToGrid) Slider(value: gridSize, min: 1, max: 20, divisions: 38, onChanged: (v) {setState(() {gridSize = v;});},),
 
                     const Divider(),
 
@@ -605,7 +618,7 @@ class _ToolSelectorBarState extends ConsumerState<ToolSelectorBar> {
                         TextButton(
                           onPressed: () {
 
-                            ref.read(editorSetupProvider.notifier).setTool(editorIndex, toolIndex, ShapeTool(shape: shape, shapeOrigin: shapeOrigin, snapToGrid: snapToGrid,finger: finger, ));
+                            ref.read(editorSetupProvider.notifier).setTool(editorIndex, toolIndex, tool.copyWith(shape: shape, shapeOrigin: shapeOrigin, snapToGrid: snapToGrid, gridSize: gridSize, finger: finger));
 
 
                             Navigator.of(context).pop();
@@ -637,6 +650,8 @@ class _ToolSelectorBarState extends ConsumerState<ToolSelectorBar> {
     if (tool is LineTool) {
 
       LineType line = tool.line;
+      LineStyle style = tool.style;
+      double gridSize = tool.gridSize;
       LineOrigin lineOrigin = tool.lineOrigin;
       bool snapToGrid = tool.snapToGrid;
       bool finger = tool.finger;
@@ -677,8 +692,16 @@ class _ToolSelectorBarState extends ConsumerState<ToolSelectorBar> {
 
                     RadioListTile<LineType>(dense: true, visualDensity: VisualDensity(vertical: -4), value: LineType.line, groupValue: line, title: Text(language.line), onChanged: (v) {setState(() {line = v!;});},),
                     RadioListTile<LineType>(dense: true, visualDensity: VisualDensity(vertical: -4), value: LineType.arrow, groupValue: line, title: Text(language.arrow), onChanged: (v) {setState(() {line = v!;});},),
-                    //RadioListTile<LineType>(dense: true, visualDensity: VisualDensity(vertical: -4), value: LineType.dotted, groupValue: line, title: Text("dotted"), onChanged: (v) {setState(() {line = v!;});},),
-                    //RadioListTile<LineType>(dense: true, visualDensity: VisualDensity(vertical: -4), value: LineType.sine, groupValue: line, title: Text("sine"), onChanged: (v) {setState(() {line = v!;});},),
+                    RadioListTile<LineType>(dense: true, visualDensity: VisualDensity(vertical: -4), value: LineType.sine, groupValue: line, title: Text(language.sine), onChanged: (v) {setState(() {line = v!;});},),
+                    RadioListTile<LineType>(dense: true, visualDensity: VisualDensity(vertical: -4), value: LineType.zigzag, groupValue: line, title: Text(language.zigzag), onChanged: (v) {setState(() {line = v!;});},),
+
+                    const Divider(),
+
+                    Text(language.line_style, style: TextStyle(fontWeight: FontWeight.bold),),
+
+                    RadioListTile<LineStyle>(dense: true, visualDensity: VisualDensity(vertical: -4), value: LineStyle.solid, groupValue: style, title: Text(language.solid), onChanged: (v) {setState(() {style = v!;});},),
+                    RadioListTile<LineStyle>(dense: true, visualDensity: VisualDensity(vertical: -4), value: LineStyle.dashed, groupValue: style, title: Text(language.dashed), onChanged: (v) {setState(() {style = v!;});},),
+                    RadioListTile<LineStyle>(dense: true, visualDensity: VisualDensity(vertical: -4), value: LineStyle.dotted, groupValue: style, title: Text(language.dotted), onChanged: (v) {setState(() {style = v!;});},),
 
 
                     const Divider(),
@@ -691,6 +714,11 @@ class _ToolSelectorBarState extends ConsumerState<ToolSelectorBar> {
 
 
                     SwitchListTile(dense: true, title: Text(language.snap_to_grid), value: snapToGrid, onChanged: (v) {setState(() {snapToGrid = v;});},),
+                    if (snapToGrid) Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      child: Text('${language.grid_size}: ${gridSize.toStringAsFixed(1)} mm'),
+                    ),
+                    if (snapToGrid) Slider(value: gridSize, min: 1, max: 20, divisions: 38, onChanged: (v) {setState(() {gridSize = v;});},),
 
                     const Divider(),
 
@@ -710,7 +738,8 @@ class _ToolSelectorBarState extends ConsumerState<ToolSelectorBar> {
                         TextButton(
                           onPressed: () {
 
-                            ref.read(editorSetupProvider.notifier).setTool(editorIndex, toolIndex, LineTool(line: line, lineOrigin: lineOrigin, snapToGrid: snapToGrid,finger: finger, ));
+                            // copyWith keeps the remembered curve values (amplitude, period, spacing)
+                            ref.read(editorSetupProvider.notifier).setTool(editorIndex, toolIndex, tool.copyWith(line: line, style: style, lineOrigin: lineOrigin, snapToGrid: snapToGrid, gridSize: gridSize, finger: finger));
 
 
                             Navigator.of(context).pop();

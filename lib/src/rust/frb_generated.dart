@@ -683,12 +683,13 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   MeshChunk dco_decode_mesh_chunk(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 3)
-      throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
+    if (arr.length != 4)
+      throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
     return MeshChunk(
       color: dco_decode_u_32(arr[0]),
-      positions: dco_decode_list_prim_f_32_strict(arr[1]),
-      indices: dco_decode_list_prim_u_16_strict(arr[2]),
+      pencil: dco_decode_bool(arr[1]),
+      positions: dco_decode_list_prim_f_32_strict(arr[2]),
+      indices: dco_decode_list_prim_u_16_strict(arr[3]),
     );
   }
 
@@ -696,8 +697,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   MeshPageData dco_decode_mesh_page_data(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 7)
-      throw Exception('unexpected arr length: expect 7 but see ${arr.length}');
+    if (arr.length != 8)
+      throw Exception('unexpected arr length: expect 8 but see ${arr.length}');
     return MeshPageData(
       version: dco_decode_u_64(arr[0]),
       level: dco_decode_u_32(arr[1]),
@@ -706,6 +707,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       built: dco_decode_u_32(arr[4]),
       background: dco_decode_list_mesh_chunk(arr[5]),
       ink: dco_decode_list_mesh_chunk(arr[6]),
+      markers: dco_decode_list_mesh_chunk(arr[7]),
     );
   }
 
@@ -713,13 +715,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   MeshStroke dco_decode_mesh_stroke(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 4)
-      throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
+    if (arr.length != 9)
+      throw Exception('unexpected arr length: expect 9 but see ${arr.length}');
     return MeshStroke(
       id: dco_decode_i_64(arr[0]),
       color: dco_decode_u_32(arr[1]),
       smooth: dco_decode_bool(arr[2]),
-      points: dco_decode_list_prim_f_32_strict(arr[3]),
+      marker: dco_decode_bool(arr[3]),
+      dashOn: dco_decode_f_32(arr[4]),
+      dashOff: dco_decode_f_32(arr[5]),
+      solidFrom: dco_decode_u_32(arr[6]),
+      pencil: dco_decode_bool(arr[7]),
+      points: dco_decode_list_prim_f_32_strict(arr[8]),
     );
   }
 
@@ -868,10 +875,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   MeshChunk sse_decode_mesh_chunk(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var var_color = sse_decode_u_32(deserializer);
+    var var_pencil = sse_decode_bool(deserializer);
     var var_positions = sse_decode_list_prim_f_32_strict(deserializer);
     var var_indices = sse_decode_list_prim_u_16_strict(deserializer);
     return MeshChunk(
       color: var_color,
+      pencil: var_pencil,
       positions: var_positions,
       indices: var_indices,
     );
@@ -887,6 +896,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_built = sse_decode_u_32(deserializer);
     var var_background = sse_decode_list_mesh_chunk(deserializer);
     var var_ink = sse_decode_list_mesh_chunk(deserializer);
+    var var_markers = sse_decode_list_mesh_chunk(deserializer);
     return MeshPageData(
       version: var_version,
       level: var_level,
@@ -895,6 +905,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       built: var_built,
       background: var_background,
       ink: var_ink,
+      markers: var_markers,
     );
   }
 
@@ -904,11 +915,21 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_id = sse_decode_i_64(deserializer);
     var var_color = sse_decode_u_32(deserializer);
     var var_smooth = sse_decode_bool(deserializer);
+    var var_marker = sse_decode_bool(deserializer);
+    var var_dashOn = sse_decode_f_32(deserializer);
+    var var_dashOff = sse_decode_f_32(deserializer);
+    var var_solidFrom = sse_decode_u_32(deserializer);
+    var var_pencil = sse_decode_bool(deserializer);
     var var_points = sse_decode_list_prim_f_32_strict(deserializer);
     return MeshStroke(
       id: var_id,
       color: var_color,
       smooth: var_smooth,
+      marker: var_marker,
+      dashOn: var_dashOn,
+      dashOff: var_dashOff,
+      solidFrom: var_solidFrom,
+      pencil: var_pencil,
       points: var_points,
     );
   }
@@ -1093,6 +1114,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   void sse_encode_mesh_chunk(MeshChunk self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_u_32(self.color, serializer);
+    sse_encode_bool(self.pencil, serializer);
     sse_encode_list_prim_f_32_strict(self.positions, serializer);
     sse_encode_list_prim_u_16_strict(self.indices, serializer);
   }
@@ -1107,6 +1129,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_u_32(self.built, serializer);
     sse_encode_list_mesh_chunk(self.background, serializer);
     sse_encode_list_mesh_chunk(self.ink, serializer);
+    sse_encode_list_mesh_chunk(self.markers, serializer);
   }
 
   @protected
@@ -1115,6 +1138,11 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_i_64(self.id, serializer);
     sse_encode_u_32(self.color, serializer);
     sse_encode_bool(self.smooth, serializer);
+    sse_encode_bool(self.marker, serializer);
+    sse_encode_f_32(self.dashOn, serializer);
+    sse_encode_f_32(self.dashOff, serializer);
+    sse_encode_u_32(self.solidFrom, serializer);
+    sse_encode_bool(self.pencil, serializer);
     sse_encode_list_prim_f_32_strict(self.points, serializer);
   }
 
