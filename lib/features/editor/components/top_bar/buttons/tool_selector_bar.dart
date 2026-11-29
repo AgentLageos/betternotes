@@ -287,6 +287,26 @@ class _ToolSelectorBarState extends ConsumerState<ToolSelectorBar> {
       SelectionShape shape = tool.shape;
       bool selectionRule = ref.watch(editorSetupProvider)[editorIndex].selectionMode;
       bool finger = tool.finger;
+      Color areaColor = tool.selectionColor;
+      Color controlColor = tool.controlColor;
+
+      Widget colorRow(String title, Color color, void Function(Color) onPicked, BuildContext menuContext) => ListTile(
+            dense: true,
+            title: Text(title),
+            trailing: Container(
+              width: 28,
+              height: 28,
+              decoration: BoxDecoration(
+                color: color,
+                shape: BoxShape.circle,
+                border: Border.all(color: Theme.of(menuContext).colorScheme.onSurface),
+              ),
+            ),
+            onTap: () async {
+              final picked = await pickColor(menuContext, color);
+              if (picked != null) onPicked(picked);
+            },
+          );
 
       final RenderBox buttonRenderBox =
       buttonKey.currentContext!.findRenderObject() as RenderBox;
@@ -343,6 +363,11 @@ class _ToolSelectorBarState extends ConsumerState<ToolSelectorBar> {
 
                     const Divider(),
 
+                    colorRow(language.selection_area_color, areaColor, (c) => setState(() => areaColor = c), context),
+                    colorRow(language.selection_control_color, controlColor, (c) => setState(() => controlColor = c), context),
+
+                    const Divider(),
+
                     Text(
                       language.input,
                       style: TextStyle(fontWeight: FontWeight.bold),
@@ -369,7 +394,8 @@ class _ToolSelectorBarState extends ConsumerState<ToolSelectorBar> {
                         TextButton(
                           onPressed: () {
 
-                            ref.read(editorSetupProvider.notifier).setTool(editorIndex, toolIndex, SelectionTool(shape: shape, selectionRule: selectionRule, finger: finger));
+                            // copyWith keeps the tool's ID (each selection tool has its own settings)
+                            ref.read(editorSetupProvider.notifier).setTool(editorIndex, toolIndex, tool.copyWith(shape: shape, selectionRule: selectionRule, finger: finger, selectionColor: areaColor, controlColor: controlColor));
                             ref.read(editorSetupProvider.notifier).setSelectionMode(editorIndex, selectionRule);
 
                             Navigator.of(context).pop();

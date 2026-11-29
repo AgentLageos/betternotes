@@ -396,6 +396,12 @@ class AppLocalizationsDe extends AppLocalizations {
   String get selection_highlight_hint => 'Zeichnet einen Rand in der Auswahlfarbe um jeden ausgewählten Strich';
 
   @override
+  String get selection_area_color => 'Farbe der Auswahl';
+
+  @override
+  String get selection_control_color => 'Farbe der Bedienelemente';
+
+  @override
   String get adjust_stroke_width => 'Linienbreite anpassen';
 
   @override
