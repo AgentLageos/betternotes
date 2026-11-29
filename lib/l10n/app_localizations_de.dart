@@ -558,4 +558,79 @@ class AppLocalizationsDe extends AppLocalizations {
   String open_failed_message(String error) {
     return 'Die Notiz konnte nicht geöffnet werden. Sie ist möglicherweise beschädigt oder wurde mit einer älteren Version von BetterNotes gespeichert.\n\n$error';
   }
+
+  @override
+  String get storage => 'Speicher';
+
+  @override
+  String get backup => 'Sicherung';
+
+  @override
+  String get backup_explanation => 'Notizen werden in der App gespeichert. Wenn die App deinstalliert wird oder ihre Daten gelöscht werden, sind sie weg. Ein Sicherungsordner enthält eine Kopie, die bei jedem Speichern aktualisiert wird. Wähle einen Ordner auf dem Gerät oder in einer Cloud-App; BetterNotes legt darin den Ordner \"BetterNotes backup\" an.';
+
+  @override
+  String get backup_folder => 'Sicherungsordner';
+
+  @override
+  String get backup_no_folder => 'Kein Sicherungsordner. Deine Notizen werden nicht gesichert.';
+
+  @override
+  String get backup_pick_folder => 'Ordner wählen';
+
+  @override
+  String get backup_change_folder => 'Ordner ändern';
+
+  @override
+  String get backup_remove_folder => 'Sicherung beenden';
+
+  @override
+  String get backup_remove_confirm => 'Sicherung beenden? Der Sicherungsordner und seine Dateien bleiben erhalten.';
+
+  @override
+  String get backup_now => 'Jetzt sichern';
+
+  @override
+  String get backup_running => 'Wird gesichert…';
+
+  @override
+  String backup_last(String time) {
+    return 'Letzte Sicherung: $time';
+  }
+
+  @override
+  String get backup_never => 'Noch nicht gesichert';
+
+  @override
+  String backup_failed(String error) {
+    return 'Sicherung fehlgeschlagen: $error';
+  }
+
+  @override
+  String get backup_done => 'Sicherung abgeschlossen';
+
+  @override
+  String get backup_restore => 'Aus Sicherung wiederherstellen';
+
+  @override
+  String get backup_restore_confirm => 'Die Notizen aus dem Sicherungsordner in die App kopieren? Notizen in der App werden nie überschrieben: Weicht eine Notiz von ihrer Sicherung ab, kommt die Sicherung als \"Name (1)\" zurück.';
+
+  @override
+  String get backup_restore_done => 'Notizen aus der Sicherung wiederhergestellt';
+
+  @override
+  String backup_restore_failed(String error) {
+    return 'Wiederherstellen fehlgeschlagen: $error';
+  }
+
+  @override
+  String get backup_existing_title => 'Dieser Ordner enthält bereits eine Sicherung';
+
+  @override
+  String get backup_existing_message => 'Zuerst wiederherstellen (Notizen in der App bleiben erhalten, nichts wird überschrieben) oder die Sicherung durch die Notizen dieses Geräts ersetzen? Beim Ersetzen werden Notizen in der Sicherung gelöscht, die nicht in der App sind.';
+
+  @override
+  String get backup_existing_restore => 'Wiederherstellen';
+
+  @override
+  String get backup_existing_replace => 'Sicherung ersetzen';
 }

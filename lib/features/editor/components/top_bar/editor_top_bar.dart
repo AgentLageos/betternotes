@@ -15,6 +15,7 @@ import 'package:betternotes/features/editor/components/top_bar/page_setup_menu.d
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:betternotes/core/providers/global_providers.dart';
+import 'package:betternotes/core/backup/backup_notifier.dart';
 import 'package:image_picker/image_picker.dart';
 
 
@@ -95,6 +96,7 @@ class EditorTopBar extends ConsumerWidget implements PreferredSizeWidget {
                   IconButton(
                     onPressed: () async {
                       await ref.read(openDocumentsProvider.notifier).close(docID);
+                      ref.read(backupProvider.notifier).backUpAfterSave();     //closing saves (P6-07)
                       await ref.read(editorSetupProvider.notifier).saveToJson();
                       print("editor_top_bar: currnetDir= ${ref.read(platformProvider).currentDirectory}");
                       if (!context.mounted) return;
@@ -107,8 +109,12 @@ class EditorTopBar extends ConsumerWidget implements PreferredSizeWidget {
                   ),
 
                   IconButton(
-                    onPressed: () {
-                      ref.read(documentProvider(docID).notifier).save();
+                    onPressed: () async {
+                      final backup = ref.read(backupProvider.notifier);
+                      final saved = ref.read(documentProvider(docID).notifier).save();
+                      await saved;
+                      backup.backUpAfterSave();
+                      if (!context.mounted) return;
 
                       ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(content: Text(AppLocalizations.of(context)!.saved)),
