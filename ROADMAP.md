@@ -1293,7 +1293,9 @@ branch (`editor-tools/tap-to-edit`, project owner's choice).
 - [x] **ET-01** Tap to edit: in the tool, width and colour bars a tap on an item that isn't
   selected selects it, a tap on the selected item opens its menu, a long press opens the menu on
   any item (as before). Done 2026-11-29, checked on the tablet by the project owner.
-- [~] **ET-02** Marker as a pen type (next to fountain pen). Built 2026-11-29, tablet check open.
+- [x] **ET-02** Marker as a pen type (next to fountain pen). Done 2026-11-29, checked on the tablet by
+  the project owner ("feels good"; a colour being drawn jumped above the other colours until pen-up,
+  fixed: it keeps its place in the colour order, first appearance on the page).
   - Drawn **under all other ink**, whatever order the strokes were drawn in; the stroke being
     drawn too. Width = selected width (shared width bar) × `Stroke.markerWidthFactor` (4).
     Opacity `Stroke.markerOpacity` (0.4).
