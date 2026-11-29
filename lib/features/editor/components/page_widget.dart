@@ -221,6 +221,9 @@ class PageWidgetState extends ConsumerState<PageWidget> {
 
     Tool selectedTool = ref.read(editorSetupProvider)[editorIndex].tools[setup.toolIndex];
     final selectionColor = _selectionControlColor;      //the selection menu's buttons
+    // The colour the colour button applies (colorSelection), shown on the button; watched alone, so
+    // only a colour change rebuilds.
+    final penColor = ref.watch(editorSetupProvider.select((s) => s[editorIndex].colors[s[editorIndex].colorIndex]));
 
 
     final page = doc.pages.where((p) => p.pageID == pageID).firstOrNull;
@@ -283,7 +286,7 @@ class PageWidgetState extends ConsumerState<PageWidget> {
                     children: [
                       DrawerWidget(pageID: pageID, docID: docID, live: _live, erasedStrokes: erasedStrokes, erasedImages: selectionActive ? erasedImages : const []),
                       //VVV  displaying selection outline and selection menu   VVV
-                      SelectionDrawer(repaint: _live, controlColor: _selectionControlColor, width: pageWidth, height: pageHeight, selectionStrokes: selectionStrokes, selectionActive: selectionActive, selectionOperation: selectionOperation, selectionColor: selectionColor, deleteSelection: () { deleteSelection(); }, copySelection: () { copySelection();}, colorSelection: () { colorSelection(ref); },),
+                      SelectionDrawer(repaint: _live, controlColor: _selectionControlColor, applyColor: penColor, width: pageWidth, height: pageHeight, selectionStrokes: selectionStrokes, selectionActive: selectionActive, selectionOperation: selectionOperation, selectionColor: selectionColor, deleteSelection: () { deleteSelection(); }, copySelection: () { copySelection();}, colorSelection: () { colorSelection(ref); },),
                       if (settings.debugMode) Positioned(right: 16, bottom: 16, child: Text("$pageID    ${pageIndex + 1}", style: TextStyle(fontSize: 12, color: Colors.grey.shade700),),)       //displaying pagenumber and pageid, NEEDS TO BE HERE SO STYLUS IS RECOGNIZED OVER TEXT AND DOESNT GET OVERLAYED WHILE ERASING
                       else Positioned(right: 16, bottom: 16, child: Text("${pageIndex + 1}", style: TextStyle(fontSize: 12, color: Colors.grey.shade700),),),
                       // Loading indicator until the Dart renderer has tiles (the mesh renderer is fast enough without).

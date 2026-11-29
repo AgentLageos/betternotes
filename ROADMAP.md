@@ -950,7 +950,8 @@ thread; R7-05 passes with **~8k-vertex chunks**.
   - **Colours per selection tool:** area (fill, outline, highlight; default blue) and controls
     (handles, rotate handle, menu and its buttons; default red), set in the tool's menu. The
     editor setup's `selectionColor` is no longer used. Saving the selection menu no longer resets
-    the tool's ID.
+    the tool's ID. The selection menu's colour button is drawn in the colour it applies
+    (the current pen colour; project owner).
   - A drag no longer loses its first step.
   - Tests: `lasso_test.dart`, `selection_test.dart` (lasso, drag without rebuild, exact points,
     image live, stored; colours).

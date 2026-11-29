@@ -20,11 +20,14 @@ class SelectionDrawer extends StatelessWidget {
   final Listenable? repaint;
   /// Colour of the handles and the menu outline (the area and outline use the stroke's colour).
   final Color controlColor;
+  /// The colour the colour button applies (the current pen colour), shown on that button.
+  final Color? applyColor;
 
   const SelectionDrawer({
     super.key,
     this.repaint,
     this.controlColor = Colors.red,
+    this.applyColor,
     required this.width,
     required this.height,
     required this.selectionStrokes,
@@ -79,7 +82,9 @@ class SelectionDrawer extends StatelessWidget {
               ),
               GestureDetector(
                 onTap: colorSelection,
-                child: Icon(Icons.color_lens, color: selectionColor, size: 20),
+                // in the colour it applies, outlined in the control colour so light colours show
+                child: Icon(Icons.color_lens, color: applyColor ?? selectionColor, size: 20,
+                    shadows: [Shadow(color: selectionColor, blurRadius: 1.5)]),
               ),
             ],
           ),

@@ -102,6 +102,10 @@ void main() {
     // the selection tool's colours: area for the outline, controls for handles and menu
     expect(state.selectionStrokes.last.color, Colors.green);
     expect(tester.widget<SelectionDrawer>(find.byType(SelectionDrawer)).controlColor, Colors.orange);
+    // the colour button shows the colour it applies (the current pen colour)
+    final setup = container.read(editorSetupProvider)[0];
+    final colorIcon = tester.widget<Icon>(find.byIcon(Icons.color_lens));
+    expect(colorIcon.color, setup.colors[setup.colorIndex]);
 
     // Drag from inside the selection (away from the rotate handle near its top) by (+20, +10).
     final pageElement = tester.element(find.byType(PageWidget));
