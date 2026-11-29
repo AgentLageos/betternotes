@@ -390,6 +390,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get eraser_partial => 'Partial';
 
   @override
+  String get selection_highlight => 'Highlight selected strokes';
+
+  @override
+  String get selection_highlight_hint => 'Draws a border in the selection colour around each selected stroke';
+
+  @override
   String get adjust_stroke_width => 'Adjust Stroke Width';
 
   @override

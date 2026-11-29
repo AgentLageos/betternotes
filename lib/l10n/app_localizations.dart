@@ -857,6 +857,18 @@ abstract class AppLocalizations {
   /// **'Partial'**
   String get eraser_partial;
 
+  /// No description provided for @selection_highlight.
+  ///
+  /// In en, this message translates to:
+  /// **'Highlight selected strokes'**
+  String get selection_highlight;
+
+  /// No description provided for @selection_highlight_hint.
+  ///
+  /// In en, this message translates to:
+  /// **'Draws a border in the selection colour around each selected stroke'**
+  String get selection_highlight_hint;
+
   /// No description provided for @adjust_stroke_width.
   ///
   /// In en, this message translates to:

@@ -16,9 +16,12 @@ class SelectionDrawer extends StatelessWidget {
   final VoidCallback deleteSelection;
   final VoidCallback copySelection;
   final VoidCallback colorSelection;
+  /// Repaints the outline while the selection is dragged (the page widget isn't rebuilt per move).
+  final Listenable? repaint;
 
   const SelectionDrawer({
     super.key,
+    this.repaint,
     required this.width,
     required this.height,
     required this.selectionStrokes,
@@ -39,6 +42,7 @@ class SelectionDrawer extends StatelessWidget {
         CustomPaint(
           size: Size(width, height),
           painter: SelectionPainter(
+            repaint: repaint,
             selectionStrokes: selectionStrokes,
             selectionActive: selectionActive,
             selectionOperation: selectionOperation,
@@ -92,7 +96,8 @@ class SelectionPainter extends CustomPainter {
   final bool selectionActive;
   final int selectionOperation;
 
-  SelectionPainter({required this.selectionStrokes, required this.selectionActive, required this.selectionOperation});
+  SelectionPainter({Listenable? repaint, required this.selectionStrokes, required this.selectionActive, required this.selectionOperation})
+      : super(repaint: repaint);
 
   @override
   void paint(Canvas canvas, Size size) {
