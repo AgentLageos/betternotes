@@ -912,7 +912,7 @@ thread; R7-05 passes with **~8k-vertex chunks**.
   move can't skip strokes. Saving the eraser menu no longer resets the tool's shape and ID. Tests:
   `partial_erase_test.dart` (geometry), `eraser_test.dart` (drag over lines, order, undo / redo;
   the FX-01 reference now uses the steps), `random_operations_test.dart` (cuts with undo / redo /
-  save / reload). **Missing:** check on the tablet. **Still open (not needed now, project owner:
+  save / reload). Partial eraser checked on the tablet by the project owner 2026-11-29. **Still open (not needed now, project owner:
   the eraser feels good):** hit test in Rust (spatial index, one bridge call per event),
   re-sending only changed chunks.
 - [x] **FX-01** **(high)** Eraser freezes the editor during a long drag, worse the more strokes are
