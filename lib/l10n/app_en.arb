@@ -135,6 +135,7 @@
   "arrow": "Arrow",
   "sine": "Sine wave",
   "zigzag": "Zigzag",
+  "grid_size": "Grid size",
   "line_style": "Style",
   "solid": "Solid",
   "dashed": "Dashed",

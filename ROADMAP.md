@@ -1332,6 +1332,10 @@ branch (`editor-tools/tap-to-edit`, project owner's choice).
     tool in its menu or leaving the page commits too. Committed as a **plain shape stroke**, one
     undo step. Solid lines and arrows commit at pen-up as before. Handles are sized in mm like the
     selection's (hit radius 3 mm).
+  - With **snap to grid** the end handles snap and moving the curve goes in grid steps (amplitude,
+    period and spacing stay free; drags are computed from where they started, so small moves add
+    up). **Grid size** is a line tool setting (slider 1–20 mm, default 5 mm = checkered A4); it
+    applies to solid lines and arrows too. (Project owner, 2026-11-29.)
   - Each line tool **remembers** amplitude, period, dash/gap and dot spacing (start: 3 / 10 / 3 / 2 /
     2 mm), saved with the tool.
   - Dashes are cut by the Rust geometry (`engine/dash.rs`, `stroke_mesh_dashed`): one stroke stays

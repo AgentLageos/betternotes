@@ -45,6 +45,8 @@ class LineTool extends Tool{
   LineType line;
   LineOrigin lineOrigin;
   bool snapToGrid;
+  /// Grid for [snapToGrid] (mm); 5 fits a checkered A4 page.
+  double gridSize;
   LineStyle style;
 
   /// Last used curve values (ET-03), in mm: wave height and length, dash length and gap, dot
@@ -64,6 +66,7 @@ class LineTool extends Tool{
     LineType? line,
     LineOrigin? lineOrigin,
     bool? snapToGrid,
+    double? gridSize,
     LineStyle? style,
     double? amplitude,
     double? period,
@@ -77,6 +80,7 @@ class LineTool extends Tool{
         line = line ?? LineType.line,
         lineOrigin = lineOrigin ?? LineOrigin.corner,
         snapToGrid = snapToGrid ?? false,
+        gridSize = gridSize ?? 5,
         style = style ?? LineStyle.solid,
         amplitude = amplitude ?? 3,
         period = period ?? 10,
@@ -92,6 +96,7 @@ class LineTool extends Tool{
     LineType? line,
     LineOrigin? lineOrigin,
     bool? snapToGrid,
+    double? gridSize,
     LineStyle? style,
     double? amplitude,
     double? period,
@@ -107,6 +112,7 @@ class LineTool extends Tool{
         line: line ?? this.line,
         lineOrigin: lineOrigin ?? this.lineOrigin,
         snapToGrid: snapToGrid ?? this.snapToGrid,
+        gridSize: gridSize ?? this.gridSize,
         style: style ?? this.style,
         amplitude: amplitude ?? this.amplitude,
         period: period ?? this.period,
@@ -127,6 +133,7 @@ class LineTool extends Tool{
     'line': line.toJson(),
     'lineOrigin': lineOrigin.toJson(),
     'snapToGrid': snapToGrid,
+    'gridSize': gridSize,
     'style': style.toJson(),
     'amplitude': amplitude,
     'period': period,
@@ -142,6 +149,7 @@ class LineTool extends Tool{
     line: LineTypeExtension.fromJson(json['line']),
     lineOrigin: LineOriginExtension.fromJson(json['lineOrigin']),
     snapToGrid: json['snapToGrid'],
+    gridSize: (json['gridSize'] as num?)?.toDouble(),
     style: LineStyleExtension.fromJson(json['style']),
     amplitude: (json['amplitude'] as num?)?.toDouble(),
     period: (json['period'] as num?)?.toDouble(),

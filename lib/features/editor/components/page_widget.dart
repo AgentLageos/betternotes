@@ -155,10 +155,11 @@ class PageWidgetState extends ConsumerState<PageWidget> {
   int _curveStrokeID = 0;
   /// Where drawing started (the centre with `LineOrigin.center`).
   Offset _curveInitial = Offset.zero;
-  /// The handle being dragged, by which pointer, and its last position.
+  /// The handle being dragged, by which pointer, where the drag started and the curve then.
   CurveHandle? _curveDrag;
   int? _curveDragPointer;
-  Offset _curveLast = Offset.zero;
+  Offset _curveDragFrom = Offset.zero;
+  LineCurve? _curveBeforeDrag;
   /// A touch that only closed the curve: its moves draw nothing.
   int? _swallowedPointer;
   /// Handle hit radius (mm), like the selection's.
@@ -383,8 +384,9 @@ class PageWidgetState extends ConsumerState<PageWidget> {
     if (curve != null && handle != null && event.pointer == _curveDragPointer) {
       final canvasBox = _canvasKey.currentContext!.findRenderObject() as RenderBox;
       final pos = canvasBox.globalToLocal(event.position);
-      _curve = curve.drag(handle, pos - _curveLast);
-      _curveLast = pos;
+      final tool = ref.read(editorSetupProvider)[editorIndex].tools.where((t) => t.toolID == _curveToolID).firstOrNull;
+      final grid = tool is LineTool && tool.snapToGrid ? tool.gridSize : null;
+      _curve = (_curveBeforeDrag ?? curve).drag(handle, pos - _curveDragFrom, grid: grid);
       activeStrokes = [_curve!.toStroke(strokeID: _curveStrokeID)];
       _live.changed();
       return;
@@ -1359,7 +1361,7 @@ class PageWidgetState extends ConsumerState<PageWidget> {
 
   /// Draws a line tool curve (ET-03) from where the pen went down to [pos].
   void _drawCurve(LineTool tool, Color color, double width, Offset pos) {
-    const grid = 5.0;
+    final grid = tool.gridSize;
     final p = tool.snapToGrid ? Offset((pos.dx / grid).roundToDouble() * grid, (pos.dy / grid).roundToDouble() * grid) : pos;
     final curve = _curve;
     if (curve == null) {
@@ -1389,7 +1391,8 @@ class PageWidgetState extends ConsumerState<PageWidget> {
     if (handle != null) {
       _curveDrag = handle;
       _curveDragPointer = event.pointer;
-      _curveLast = pos;
+      _curveDragFrom = pos;
+      _curveBeforeDrag = curve;
     } else {
       _swallowedPointer = event.pointer;
       _commitCurve();
@@ -1422,7 +1425,7 @@ class PageWidgetState extends ConsumerState<PageWidget> {
   }
 
   void addLinePointsToActiveStroke(LineTool tool, Color color, PointModel point) {
-    final grid = 5;
+    final grid = tool.gridSize;
 
 
 
@@ -1440,9 +1443,9 @@ class PageWidgetState extends ConsumerState<PageWidget> {
         activeStrokes.last.points.last = point;
       } else if(tool.line == LineType.arrow) {
         if (tool.snapToGrid) {
-          activeStrokes.last.points[0] = activeStrokes.last.points[0].copyWith(pos: Offset((initialPosition.dx/5).roundToDouble()*5, (initialPosition.dy/5).roundToDouble()*5));
-          activeStrokes.last.points[1] = activeStrokes.last.points[1].copyWith(pos: Offset((initialPosition.dx/5).roundToDouble()*5, (initialPosition.dy/5).roundToDouble()*5));
-          point = point.copyWith(pos: Offset((point.pos.dx/5).roundToDouble()*5, (point.pos.dy/5).roundToDouble()*5));
+          activeStrokes.last.points[0] = activeStrokes.last.points[0].copyWith(pos: Offset((initialPosition.dx/grid).roundToDouble()*grid, (initialPosition.dy/grid).roundToDouble()*grid));
+          activeStrokes.last.points[1] = activeStrokes.last.points[1].copyWith(pos: Offset((initialPosition.dx/grid).roundToDouble()*grid, (initialPosition.dy/grid).roundToDouble()*grid));
+          point = point.copyWith(pos: Offset((point.pos.dx/grid).roundToDouble()*grid, (point.pos.dy/grid).roundToDouble()*grid));
         }
         activeStrokes.last.points[2] = point;
         activeStrokes.last.points[4] = point;
@@ -1470,8 +1473,8 @@ class PageWidgetState extends ConsumerState<PageWidget> {
       }
       else if (tool.line == LineType.arrow) {
         if (tool.snapToGrid) {
-          activeStrokes.last.points[1] = activeStrokes.last.points[1].copyWith(pos: Offset((initialPosition.dx/5).roundToDouble()*5, (initialPosition.dy/5).roundToDouble()*5));
-          point = point.copyWith(pos: Offset((point.pos.dx/5).roundToDouble()*5, (point.pos.dy/5).roundToDouble()*5));
+          activeStrokes.last.points[1] = activeStrokes.last.points[1].copyWith(pos: Offset((initialPosition.dx/grid).roundToDouble()*grid, (initialPosition.dy/grid).roundToDouble()*grid));
+          point = point.copyWith(pos: Offset((point.pos.dx/grid).roundToDouble()*grid, (point.pos.dy/grid).roundToDouble()*grid));
         }
         activeStrokes.last.points[2] = point;
         activeStrokes.last.points[4] = point;

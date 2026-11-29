@@ -327,6 +327,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get zigzag => 'Zigzag';
 
   @override
+  String get grid_size => 'Grid size';
+
+  @override
   String get line_style => 'Style';
 
   @override

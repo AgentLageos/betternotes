@@ -327,6 +327,9 @@ class AppLocalizationsDe extends AppLocalizations {
   String get zigzag => 'Zickzack';
 
   @override
+  String get grid_size => 'Rastergröße';
+
+  @override
   String get line_style => 'Stil';
 
   @override
