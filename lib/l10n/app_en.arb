@@ -157,6 +157,8 @@
   "eraser_mode": "Erase",
   "eraser_whole_stroke": "Whole stroke",
   "eraser_partial": "Partial",
+  "selection_highlight": "Highlight selected strokes",
+  "selection_highlight_hint": "Draws a border in the selection colour around each selected stroke",
 
 
 

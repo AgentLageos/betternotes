@@ -390,6 +390,12 @@ class AppLocalizationsDe extends AppLocalizations {
   String get eraser_partial => 'Teilweise';
 
   @override
+  String get selection_highlight => 'Ausgewählte Striche hervorheben';
+
+  @override
+  String get selection_highlight_hint => 'Zeichnet einen Rand in der Auswahlfarbe um jeden ausgewählten Strich';
+
+  @override
   String get adjust_stroke_width => 'Linienbreite anpassen';
 
   @override
