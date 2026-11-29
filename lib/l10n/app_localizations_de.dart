@@ -381,6 +381,15 @@ class AppLocalizationsDe extends AppLocalizations {
   String get laser_trail_duration => 'Spurdauer';
 
   @override
+  String get eraser_mode => 'Radieren';
+
+  @override
+  String get eraser_whole_stroke => 'Ganzer Strich';
+
+  @override
+  String get eraser_partial => 'Teilweise';
+
+  @override
   String get adjust_stroke_width => 'Linienbreite anpassen';
 
   @override

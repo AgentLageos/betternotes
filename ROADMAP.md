@@ -895,10 +895,26 @@ thread; R7-05 passes with **~8k-vertex chunks**.
 - [x] **R10-01** Shapes and lines: live mesh while dragging, moved into the page at release
   (R12-01).
 - [~] **R10-02** Eraser. **Done:** strokes hit while dragging are hidden in Rust
-  (`meshSetHidden`), the erase is one `modifyElements` at pen-up. **Missing:** the hit test is
-  still in Dart (`strokeHitByEraser` over all page strokes per pointer move); planned: spatial
-  index per page, swept hit test on the drawn geometry, one bridge call per event (hit + hide +
-  chunk re-send + IDs for undo). Report hit positions too (partial eraser later).
+  (`meshSetHidden`), the erase is one `modifyElements` at pen-up.
+  **Partial eraser (2026-11-29, branch `r10-02/partial-eraser`, agreed with the project owner
+  first):** **Erase: Whole stroke / Partial** in the eraser menu, per eraser tool. Cutting happens
+  in Dart on the stored points (`lib/features/editor/editing/partial_erase.dart`; the eraser
+  feels fine, so no Rust hit test for now): points inside the eraser are dropped, a new end point
+  (width interpolated) is inserted where a segment crosses the eraser radius plus half the stroke
+  width, so the round cap ends at the eraser's edge; long segments (shapes, lines) are split;
+  pieces shorter than their width are dropped; pieces get new IDs and are smoothed again from their
+  own points (the curve right at a cut can move slightly). While dragging, cut strokes are hidden
+  and their pieces drawn in the live layer (and cut again); at pen-up one undo step replaces each
+  cut stroke by its pieces **at its place in the stroke order** (`modifyElements` and
+  `ModifyElementsCommand` take insert positions for added strokes, redo uses them). Images are
+  erased as with the whole-stroke eraser (when the eraser touches an image's edge; project owner).
+  Both erasers now cover the path between two pointer events in steps of half the radius, so a fast
+  move can't skip strokes. Saving the eraser menu no longer resets the tool's shape and ID. Tests:
+  `partial_erase_test.dart` (geometry), `eraser_test.dart` (drag over lines, order, undo / redo;
+  the FX-01 reference now uses the steps), `random_operations_test.dart` (cuts with undo / redo /
+  save / reload). **Missing:** check on the tablet. **Still open (not needed now, project owner:
+  the eraser feels good):** hit test in Rust (spatial index, one bridge call per event),
+  re-sending only changed chunks.
 - [x] **FX-01** **(high)** Eraser freezes the editor during a long drag, worse the more strokes are
   erased without lifting (project owner, 2026-11-29; both renderers, also before R9-03).
   Measured with a VM timeline from the tablet (perf test document): the time to handle one

@@ -149,6 +149,9 @@
     "laser_end_trail": "Spur",
     "laser_end_instant": "Verschwinden",
     "laser_trail_duration": "Spurdauer",
+    "eraser_mode": "Radieren",
+    "eraser_whole_stroke": "Ganzer Strich",
+    "eraser_partial": "Teilweise",
 
     "adjust_stroke_width": "Linienbreite anpassen",
     "select_color": "Farbe auswählen",
