@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/utils/id_generator.dart';
+import '../../../core/utils/perf_log.dart';
 import '../data/document_store.dart';
 import '../models/commands/command.dart';
 import '../models/commands/modify_elements_command.dart';
@@ -245,6 +246,7 @@ class DocumentNotifier extends Notifier<DocumentModel> {
   /// window are saved and dropped from memory, new pages are added as placeholders and loaded in
   /// the background.
   Future<void> setCurrentPageIndex(int currentPage) async {
+    final start = PerfLog.now();
     final doc = state;
 
     final newPages = <PageModel>[];
@@ -268,6 +270,8 @@ class DocumentNotifier extends Notifier<DocumentModel> {
       currentPageIndex: currentPage,
       pages: newPages,
     );
+    PerfLog.log('setCurrentPageIndex $currentPage: ${removePages.length} page(s) out, '
+        '${newPages.where((p) => p.isTemp).length} to load, sync part ${(PerfLog.now() - start).toStringAsFixed(1)} ms');
 
     unawaited(loadWindowPages());          //load pages in the background
   }
@@ -285,8 +289,13 @@ class DocumentNotifier extends Notifier<DocumentModel> {
       }
     }
 
+    final loadStart = PerfLog.now();
     final loadedByID = {for (final p in await _store.loadPages(pagesToLoad)) p.pageID: p};
     if (!ref.mounted) return;
+    if (pagesToLoad.isNotEmpty) {
+      PerfLog.log('loadWindowPages: ${pagesToLoad.length} page(s) loaded in ${(PerfLog.now() - loadStart).toStringAsFixed(1)} ms (wall)');
+    }
+    final applyStart = PerfLog.now();
 
     // The state may have changed while the pages were loading (undo/redo, pages added or removed,
     // window moved). Apply the loaded pages to the current state, replacing only placeholders.
@@ -302,6 +311,9 @@ class DocumentNotifier extends Notifier<DocumentModel> {
       // A page shown earlier may have changed while the pages were loading.
       final current = state.loadedPage(page.pageID);
       if (current != null) _renderer.showPage(_key(page.pageID), current);
+    }
+    if (pagesToLoad.isNotEmpty) {
+      PerfLog.log('loadWindowPages: applied and shown in ${(PerfLog.now() - applyStart).toStringAsFixed(1)} ms');
     }
   }
 
