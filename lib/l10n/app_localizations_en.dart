@@ -363,6 +363,24 @@ class AppLocalizationsEn extends AppLocalizations {
   String get fade_out => 'Fade Out';
 
   @override
+  String get laser_color => 'Color';
+
+  @override
+  String get laser_end => 'After drawing';
+
+  @override
+  String get laser_end_fade => 'Fade out';
+
+  @override
+  String get laser_end_trail => 'Trail';
+
+  @override
+  String get laser_end_instant => 'Disappear';
+
+  @override
+  String get laser_trail_duration => 'Trail Duration';
+
+  @override
   String get adjust_stroke_width => 'Adjust Stroke Width';
 
   @override

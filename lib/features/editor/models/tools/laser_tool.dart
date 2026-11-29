@@ -1,14 +1,29 @@
-
 import 'package:betternotes/features/editor/models/tools/tool.dart';
 import 'package:flutter/material.dart';
 
+/// How a laser stroke disappears after pen-up.
+enum LaserEnd {
+  /// Stays briefly, then fades out as a whole; the white core turns into the colour first.
+  fade,
+
+  /// Vanishes from its first point onwards: each point disappears [LaserTool.fadeOutDuration]
+  /// seconds after it was drawn, already while drawing (a trail following the pen).
+  trail,
+
+  /// Disappears at pen-up.
+  instant;
+
+  static LaserEnd fromJson(Object? value) =>
+      LaserEnd.values.where((e) => e.name == value).firstOrNull ?? LaserEnd.fade;
+}
 
 class LaserTool extends Tool{
   Color color;
   Color iconColor;
   double width;
-  bool leaveTrail; //when enabled, the laser pointer will leave a trail that disappears some time after
-  bool fadeOut;
+  bool leaveTrail; //when enabled, the laser pointer leaves a trail; otherwise it is a single dot
+  LaserEnd end;
+  /// Seconds: the whole fade ([LaserEnd.fade]) or how long each point stays ([LaserEnd.trail]).
   double fadeOutDuration;
 
   LaserTool({
@@ -17,7 +32,7 @@ class LaserTool extends Tool{
     double? width,
     super.finger,
     bool? leaveTrail,
-    bool? fadeOut,
+    LaserEnd? end,
     double? fadeOutDuration,
     super.toolID,
   })
@@ -25,7 +40,7 @@ class LaserTool extends Tool{
         iconColor = iconColor ?? Colors.black,
         width = width ?? 0.4,
         leaveTrail = leaveTrail ?? true,
-        fadeOut = fadeOut ?? true,
+        end = end ?? LaserEnd.fade,
         fadeOutDuration = fadeOutDuration ?? 4
   ;
 
@@ -35,7 +50,7 @@ class LaserTool extends Tool{
     double? width,
     bool? finger,
     bool? leaveTrail,
-    bool? fadeOut,
+    LaserEnd? end,
     double? fadeOutDuration,
     int? toolID
   }) {
@@ -45,7 +60,7 @@ class LaserTool extends Tool{
         width: width ?? this.width,
         finger: finger ?? this.finger,
         leaveTrail: leaveTrail ?? this.leaveTrail,
-        fadeOut: fadeOut ?? this.fadeOut,
+        end: end ?? this.end,
         fadeOutDuration: fadeOutDuration ?? this.fadeOutDuration,
         toolID: toolID ?? this.toolID
 
@@ -60,7 +75,7 @@ class LaserTool extends Tool{
     'width': width,
     'finger': finger,
     'leaveTrail': leaveTrail,
-    'fadeOut': fadeOut,
+    'end': end.name,
     'fadeOutDuration': fadeOutDuration,
   };
 
@@ -70,7 +85,9 @@ class LaserTool extends Tool{
     width: json['width'],
     finger: json['finger'],
     leaveTrail: json['leaveTrail'],
-    fadeOut: json['fadeOut'],
+    // settings from before the end modes had a fadeOut switch (off = disappear at pen-up)
+    end: json.containsKey('end') ? LaserEnd.fromJson(json['end'])
+        : json['fadeOut'] == false ? LaserEnd.instant : LaserEnd.fade,
     fadeOutDuration:  json['fadeOutDuration'],
   );
 

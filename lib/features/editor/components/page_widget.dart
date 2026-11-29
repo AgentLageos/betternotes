@@ -7,6 +7,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:betternotes/features/editor/components/drawer_widget.dart';
+import 'package:betternotes/features/editor/components/laser_trail.dart';
 import 'package:betternotes/features/editor/models/tools/eraser_tool.dart';
 import 'package:betternotes/features/editor/models/tools/laser_tool.dart';
 import 'package:betternotes/features/editor/models/tools/selection_tool.dart';
@@ -88,8 +89,11 @@ class PageWidgetState extends ConsumerState<PageWidget> {
   /// [LiveStrokes.changed] instead of `setState`, so only that layer repaints (R9-03).
   late final LiveStrokes _live = LiveStrokes(
     active: () => [...pendingStrokes, ...activeStrokes],
-    laser: () => laserStrokes,
+    laser: () => _laser.traces(),
   );
+
+  /// Laser strokes and their fade (R10-04).
+  late final LaserTrail _laser = LaserTrail(onChanged: () => _live.changed());
 
   late double lastPressure;
 
@@ -99,8 +103,6 @@ class PageWidgetState extends ConsumerState<PageWidget> {
 
 
   List<Stroke> selectionStrokes = [];           //used for displaying and calculation the selection area
-  List<Stroke> laserStrokes = [];           //used for displaying the laserpointer
-  Map<int, Timer> laserTimers = {};           //per laser strokeID
   bool selectionActive = false;
   int selectionOperation = -1;
   Offset oldPosition = Offset(0,0);
@@ -149,6 +151,7 @@ class PageWidgetState extends ConsumerState<PageWidget> {
   @override
   void dispose() {
     activeStrokes.clear();
+    _laser.dispose();
     _live.dispose();
 
     super.dispose();
@@ -351,9 +354,7 @@ class PageWidgetState extends ConsumerState<PageWidget> {
       }
       if (selectedTool is LaserTool) {
         //if pen (selectedTool==0)is selected
-        addPointsToLaserStrokes(selectedTool.color, PointModel(pos: localPosition, width: selectedTool.width,), selectedTool);
-
-        _live.changed();
+        _laser.addPoint(selectedTool.color, PointModel(pos: localPosition, width: selectedTool.width), selectedTool);
 
       }
 
@@ -413,8 +414,8 @@ class PageWidgetState extends ConsumerState<PageWidget> {
         erasedStrokes =[];
       }
 
-      if (laserStrokes.isNotEmpty && selectedTool is LaserTool) {
-        finishAddingPointsToLaserStrokes(selectedTool.color, selectedTool);
+      if (_laser.strokes.isNotEmpty && selectedTool is LaserTool) {
+        _laser.finish(selectedTool.color, selectedTool);
 
       }
 
@@ -1331,87 +1332,6 @@ class PageWidgetState extends ConsumerState<PageWidget> {
 
     return false;
   }
-
-  void addPointsToLaserStrokes(Color color, PointModel point, LaserTool tool) {
-    if(laserStrokes.isEmpty) {
-
-      laserStrokes.add(Stroke(color: color, width: -1, points: [point]));
-    }
-    else if(laserStrokes.last.points.isEmpty) {
-      laserStrokes.last.points.add(point);
-    }
-    else if ((point.pos-laserStrokes.last.points.last.pos).distance > laserStrokes.last.points.last.width*0.1 && tool.leaveTrail){               //only add new point when the gap exceeds a minimum distance
-      laserStrokes.last.points.add(point);
-    } else if(!tool.leaveTrail){
-      laserStrokes.last.points.last = laserStrokes.last.points.last.copyWith(pos: point.pos);
-    }
-
-  }
-  void finishAddingPointsToLaserStrokes(Color color, LaserTool tool) {
-    // Strokes are immutable, so the fade replaces the stroke; it is found again by its ID.
-    final strokeID = laserStrokes.last.strokeID;
-    int indexOfStroke() => laserStrokes.indexWhere((s) => s.strokeID == strokeID);
-
-    // Timer 1: starts after 1 second
-    if(tool.fadeOut) {
-
-      final durationBegin = (tool.fadeOutDuration*100).toInt();
-      final durationEnd = (tool.fadeOutDuration*900).toInt();
-
-
-      final durationStep = 100;
-      final alphaStep = (255*2/(tool.fadeOutDuration*9)).toInt();
-
-
-
-      laserTimers[strokeID] = Timer(Duration(milliseconds: durationBegin), () {
-        if (!mounted || indexOfStroke() == -1) return;
-
-        int alpha = 255;
-
-        // smooth fade (~500ms)
-        Timer.periodic(Duration(milliseconds: durationStep), (fadeTimer) {
-          if (!mounted || indexOfStroke() == -1) {
-            fadeTimer.cancel();
-            return;
-          }
-
-          alpha -= alphaStep;
-
-          if (alpha <= 0) {
-            alpha = 0;
-            fadeTimer.cancel();
-          }
-
-          final index = indexOfStroke();
-          laserStrokes[index] = laserStrokes[index].copyWith(color: laserStrokes[index].color.withAlpha(alpha));
-          _live.changed();
-        });
-
-        // deleting timer
-        laserTimers[strokeID] = Timer(Duration(milliseconds: durationEnd), () {
-          if (!mounted) return;
-
-          laserTimers[strokeID]?.cancel();
-          laserTimers.remove(strokeID);
-
-          laserStrokes.removeWhere((s) => s.strokeID == strokeID);
-          _live.changed();
-        });
-      });
-
-    }
-    else {
-      laserStrokes.removeLast();
-
-    }
-
-
-    // deine Reihenfolge bleibt exakt gleich
-    laserStrokes.add(Stroke(color: color, width: -1, points: []));
-  }
-
-
 
   double distanceToSegment(Offset p, Offset a, Offset b) {
     final ab = b - a;

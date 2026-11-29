@@ -803,6 +803,42 @@ abstract class AppLocalizations {
   /// **'Fade Out'**
   String get fade_out;
 
+  /// No description provided for @laser_color.
+  ///
+  /// In en, this message translates to:
+  /// **'Color'**
+  String get laser_color;
+
+  /// No description provided for @laser_end.
+  ///
+  /// In en, this message translates to:
+  /// **'After drawing'**
+  String get laser_end;
+
+  /// No description provided for @laser_end_fade.
+  ///
+  /// In en, this message translates to:
+  /// **'Fade out'**
+  String get laser_end_fade;
+
+  /// No description provided for @laser_end_trail.
+  ///
+  /// In en, this message translates to:
+  /// **'Trail'**
+  String get laser_end_trail;
+
+  /// No description provided for @laser_end_instant.
+  ///
+  /// In en, this message translates to:
+  /// **'Disappear'**
+  String get laser_end_instant;
+
+  /// No description provided for @laser_trail_duration.
+  ///
+  /// In en, this message translates to:
+  /// **'Trail Duration'**
+  String get laser_trail_duration;
+
   /// No description provided for @adjust_stroke_width.
   ///
   /// In en, this message translates to:

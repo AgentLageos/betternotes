@@ -148,6 +148,12 @@
   "leave_trail": "Leave Trail",
   "fade_out_duration": "Fade Out Duration",
   "fade_out": "Fade Out",
+  "laser_color": "Color",
+  "laser_end": "After drawing",
+  "laser_end_fade": "Fade out",
+  "laser_end_trail": "Trail",
+  "laser_end_instant": "Disappear",
+  "laser_trail_duration": "Trail Duration",
 
 
 
