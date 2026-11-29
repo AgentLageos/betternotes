@@ -801,7 +801,8 @@ thread; R7-05 passes with **~8k-vertex chunks**.
     rendered at ceil(scale); buffer scale not updated on monitor change; frame rate in large
     windows and the 60 fps cap on 120 Hz; **subsurface renderer forces a full GTK software repaint
     + new shm buffer of the parent surface per frame** (evidence: the Wayland log above; fix
-    idea: commit the parent without redrawing, or desynchronized subsurface). Raw pen rate and
+    idea: commit the parent without redrawing, or desynchronized subsurface; draft:
+    `docs/flutter-issue-subsurface-repaint.md`, not filed yet). Raw pen rate and
     the GTK side are done (see measurements above). **Next:** rerun the `WAYLAND_DEBUG`
     measurement with a build from master (event fix included) and count the pen events Flutter
     receives. Workaround until Flutter fixes the repaint: a smaller window instead of maximized.
