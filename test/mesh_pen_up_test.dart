@@ -11,6 +11,7 @@ import 'package:betternotes/features/editor/models/page/page_model.dart';
 import 'package:betternotes/features/editor/models/page/stroke.dart';
 import 'package:betternotes/features/editor/models/tools/pen_tool.dart';
 import 'package:betternotes/features/editor/models/tools/shape_tool.dart';
+import 'package:betternotes/features/editor/models/tools/line_tool.dart';
 import 'package:betternotes/features/editor/rendering/mesh_page_renderer.dart';
 import 'package:betternotes/features/settings/models/settings.dart';
 import 'package:betternotes/features/settings/providers/settings_notifier.dart';
@@ -40,9 +41,13 @@ class _TestSettings extends SettingsNotifier {
 /// Editor setup without the config file: pen, a rectangle shape tool, a marker.
 class _TestEditorSetup extends EditorSetupNotifier {
   @override
-  List<EditorSetup> build() => [EditorSetup(tools: [PenTool(), ShapeTool(shape: ShapeShape.rect), PenTool(penType: PenType.marker)], toolIndex: 0)];
+  List<EditorSetup> build() => [EditorSetup(tools: [PenTool(), ShapeTool(shape: ShapeShape.rect), PenTool(penType: PenType.marker), LineTool(line: LineType.sine, style: LineStyle.dashed)], toolIndex: 0)];
 
   void useTool(int index) => state = [state[0].copyWith(toolIndex: index)];
+
+  /// No config file in tests (committing a curve remembers its values in the tool).
+  @override
+  Future<void> saveToJson() async {}
 }
 
 typedef _Points = List<(Offset, double)>;
@@ -300,6 +305,75 @@ void main() {
     });
     expect(stored().single.ink, StrokeInk.marker);
     expect(_points(stored().single), _points(drawn));
+    await tester.runAsync(() => container.read(openDocumentsProvider.notifier).close(docID));
+  });
+
+  // ET-03: a sine curve stays open with handles after pen-up; dragging the amplitude handle changes
+  // it, a touch next to it commits it as one dashed shape stroke and the tool remembers the values.
+  testWidgets('line tool curves stay editable until a touch next to them', (tester) async {
+    (container.read(editorSetupProvider.notifier) as _TestEditorSetup).useTool(3);
+    final path = p.join(dir.path, 'curve.bnf');
+    final page = PageModel(pageWidth: 210, pageHeight: 297);
+    final pageID = page.pageID;
+
+    late int docID;
+    await tester.runAsync(() async {
+      await (await createDocumentFile(path, DocumentModel(
+        pages: [page],
+        created: DateTime(2026),
+        author: 'a',
+        title: 't',
+        pageList: [pageID],
+        pageHeights: [page.pageHeight],
+      ))).close();
+      docID = (await container.read(openDocumentsProvider.notifier).open(path))!;
+      await container.read(documentProvider(docID).notifier).loadWindowPages();
+    });
+    List<Stroke> stored() => container.read(documentProvider(docID)).loadedPage(pageID)!.strokes;
+
+    await tester.pumpWidget(UncontrolledProviderScope(
+      container: container,
+      child: MaterialApp(home: Material(child: PageWidget(docID: docID, pageIndex: 0, pageID: pageID))),
+    ));
+    await tester.pump();
+    final state = tester.state<PageWidgetState>(find.byType(PageWidget));
+    final origin = tester.getTopLeft(find.descendant(of: find.byType(PageWidget), matching: find.byType(Stack)).first);
+
+    Future<void> stroke(List<Offset> positions) async {
+      final gesture = await tester.startGesture(origin + positions.first, kind: PointerDeviceKind.stylus);
+      for (final pos in positions.skip(1)) {
+        await gesture.moveTo(origin + pos);
+        await tester.pump();
+      }
+      await gesture.up();
+      await tester.pump();
+    }
+
+    // Draw from (30, 60) to (90, 60): open, nothing stored yet.
+    await stroke([const Offset(30, 60), const Offset(60, 60), const Offset(90, 60)]);
+    expect(stored(), isEmpty);
+    expect(state.activeStrokes.single.dash, isNotNull);
+
+    // Amplitude handle: a quarter wave in (10 mm wave), 3 mm up -> drag it 2 mm further.
+    await stroke([const Offset(32.5, 63), const Offset(32.5, 64), const Offset(32.5, 65)]);
+    expect(stored(), isEmpty);
+
+    // Touch next to it: committed; that touch draws nothing.
+    await stroke([const Offset(100, 150), const Offset(120, 160)]);
+    for (var i = 0; i < 200 && state.pendingStrokes.isNotEmpty; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
+      await tester.pump();
+    }
+    expect(state.activeStrokes, isEmpty);
+    final committed = stored().single;
+    expect(committed.kind, StrokeKind.shape);
+    expect(committed.dash, const StrokeDash(on: 3, off: 2, solidFrom: 1 << 30));
+    final top = committed.points.map((pt) => pt.pos.dy - 60).reduce((a, b) => a > b ? a : b);
+    expect(top, closeTo(5, 0.01));
+    final tool = container.read(editorSetupProvider)[0].tools[3] as LineTool;
+    expect(tool.amplitude, closeTo(5, 0.01));
+
+    await tester.pumpWidget(const SizedBox());
     await tester.runAsync(() => container.read(openDocumentsProvider.notifier).close(docID));
   });
 }

@@ -644,6 +644,7 @@ class _ToolSelectorBarState extends ConsumerState<ToolSelectorBar> {
     if (tool is LineTool) {
 
       LineType line = tool.line;
+      LineStyle style = tool.style;
       LineOrigin lineOrigin = tool.lineOrigin;
       bool snapToGrid = tool.snapToGrid;
       bool finger = tool.finger;
@@ -684,8 +685,16 @@ class _ToolSelectorBarState extends ConsumerState<ToolSelectorBar> {
 
                     RadioListTile<LineType>(dense: true, visualDensity: VisualDensity(vertical: -4), value: LineType.line, groupValue: line, title: Text(language.line), onChanged: (v) {setState(() {line = v!;});},),
                     RadioListTile<LineType>(dense: true, visualDensity: VisualDensity(vertical: -4), value: LineType.arrow, groupValue: line, title: Text(language.arrow), onChanged: (v) {setState(() {line = v!;});},),
-                    //RadioListTile<LineType>(dense: true, visualDensity: VisualDensity(vertical: -4), value: LineType.dotted, groupValue: line, title: Text("dotted"), onChanged: (v) {setState(() {line = v!;});},),
-                    //RadioListTile<LineType>(dense: true, visualDensity: VisualDensity(vertical: -4), value: LineType.sine, groupValue: line, title: Text("sine"), onChanged: (v) {setState(() {line = v!;});},),
+                    RadioListTile<LineType>(dense: true, visualDensity: VisualDensity(vertical: -4), value: LineType.sine, groupValue: line, title: Text(language.sine), onChanged: (v) {setState(() {line = v!;});},),
+                    RadioListTile<LineType>(dense: true, visualDensity: VisualDensity(vertical: -4), value: LineType.zigzag, groupValue: line, title: Text(language.zigzag), onChanged: (v) {setState(() {line = v!;});},),
+
+                    const Divider(),
+
+                    Text(language.line_style, style: TextStyle(fontWeight: FontWeight.bold),),
+
+                    RadioListTile<LineStyle>(dense: true, visualDensity: VisualDensity(vertical: -4), value: LineStyle.solid, groupValue: style, title: Text(language.solid), onChanged: (v) {setState(() {style = v!;});},),
+                    RadioListTile<LineStyle>(dense: true, visualDensity: VisualDensity(vertical: -4), value: LineStyle.dashed, groupValue: style, title: Text(language.dashed), onChanged: (v) {setState(() {style = v!;});},),
+                    RadioListTile<LineStyle>(dense: true, visualDensity: VisualDensity(vertical: -4), value: LineStyle.dotted, groupValue: style, title: Text(language.dotted), onChanged: (v) {setState(() {style = v!;});},),
 
 
                     const Divider(),
@@ -717,7 +726,8 @@ class _ToolSelectorBarState extends ConsumerState<ToolSelectorBar> {
                         TextButton(
                           onPressed: () {
 
-                            ref.read(editorSetupProvider.notifier).setTool(editorIndex, toolIndex, LineTool(line: line, lineOrigin: lineOrigin, snapToGrid: snapToGrid,finger: finger, ));
+                            // copyWith keeps the remembered curve values (amplitude, period, spacing)
+                            ref.read(editorSetupProvider.notifier).setTool(editorIndex, toolIndex, tool.copyWith(line: line, style: style, lineOrigin: lineOrigin, snapToGrid: snapToGrid, finger: finger));
 
 
                             Navigator.of(context).pop();

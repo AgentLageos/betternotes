@@ -1320,11 +1320,25 @@ branch (`editor-tools/tap-to-edit`, project owner's choice).
     merged, hidden, moved, removed), `document_file_test.dart` (round trip, old strokes read as
     pen), `random_operations_test.dart` (ink kept), `mesh_pen_up_test.dart` (marker drawn, stored,
     reopened).
-- [ ] **ET-03** Line tool curves: sine, zigzag, dotted/dashed (`LineType.sine`/`dotted` exist,
-  their branches are empty and the menu entries commented out). While drawing, the curve gets
-  controls like the selection tool: move, drag the end points, amplitude, period. Tapping next to
-  it closes the controls; the curve then becomes a **plain shape stroke** (no curve parameters in
-  the file). Dotted/dashed gaps come from the Rust geometry so one line stays one stroke (eraser,
-  selection, undo); the classic renderer draws it solid.
+- [~] **ET-03** Line tool curves. Built 2026-11-29, tablet check open. Decided with the project
+  owner:
+  - Types line, arrow, **sine**, **zigzag**; **style** solid / dashed / dotted combines with every
+    type (line menu). Arrow heads stay solid on dashed arrows (`StrokeDash.solidFrom`).
+  - Curves (sine, zigzag) and dashed/dotted lines stay **open with handles** after pen-up
+    (`editing/line_curve.dart`, unit tests `line_curve_test.dart`): end points (extend / turn),
+    the curve itself (move), amplitude (first crest, across), period (end of the first wave, along),
+    spacing (square beside the start, along; dashes keep their dash/gap ratio). A touch next to
+    the curve only commits it (that touch draws nothing); switching tools, changing the line
+    tool in its menu or leaving the page commits too. Committed as a **plain shape stroke**, one
+    undo step. Solid lines and arrows commit at pen-up as before. Handles are sized in mm like the
+    selection's (hit radius 3 mm).
+  - Each line tool **remembers** amplitude, period, dash/gap and dot spacing (start: 3 / 10 / 3 / 2 /
+    2 mm), saved with the tool.
+  - Dashes are cut by the Rust geometry (`engine/dash.rs`, `stroke_mesh_dashed`): one stroke stays
+    one object for eraser, selection and undo; the eraser treats it as continuous. Dots are
+    discs of the stroke width. `Stroke.dash` is stored after the ink byte (older strokes read as
+    solid). Classic renderer (D21): drawn solid.
+  - Tests: `dash.rs`, `line_curve_test.dart`, `document_file_test.dart` / `random_operations_test.dart`
+    (dash round trip), `mesh_pen_up_test.dart` (draw a sine, drag the amplitude, commit, remembered).
 - [ ] **ET-04** Pencil pen type, last (likely the hardest; a textured look failed the frame-rate
   gate on the tablet, design doc run 2). Discuss the look before building.
