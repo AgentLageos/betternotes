@@ -168,6 +168,14 @@ pub struct MeshPages {
     coarse_overview: std::sync::atomic::AtomicBool,
 }
 
+/// Frees `value` on a background thread. A page with built meshes holds thousands of allocations;
+/// freeing them took 11–21 ms on the UI thread of the tablet at every page change (R9-07).
+fn free_later<T: Send + 'static>(value: T) {
+    let spawned = std::thread::Builder::new().name("bn-free".into()).spawn(move || drop(value));
+    // If no thread can be started, the value comes back in the error and is freed right here.
+    drop(spawned);
+}
+
 fn entries(strokes: Vec<StrokeInput>) -> Vec<StrokeEntry> {
     strokes.into_iter().map(StrokeEntry::new).collect()
 }
@@ -202,7 +210,8 @@ impl MeshPages {
     }
 
     pub fn reset(&self) {
-        self.pages.lock().unwrap().clear();
+        let pages = std::mem::take(&mut *self.pages.lock().unwrap());
+        free_later(pages);
     }
 
     pub fn open_page(&self, key: PageKey, background: Vec<StrokeInput>, strokes: Vec<StrokeInput>) {
@@ -210,12 +219,23 @@ impl MeshPages {
         self.pages.lock().unwrap().insert(key, Arc::new(Mutex::new(page)));
     }
 
+    /// The page is freed on a background thread, outside the lock (see [`free_later`]).
     pub fn close_page(&self, key: PageKey) {
-        self.pages.lock().unwrap().remove(&key);
+        let removed = self.pages.lock().unwrap().remove(&key);
+        if let Some(page) = removed {
+            free_later(page);
+        }
     }
 
     pub fn close_document(&self, doc: i64) {
-        self.pages.lock().unwrap().retain(|(d, _), _| *d != doc);
+        let removed: Vec<_> = {
+            let mut pages = self.pages.lock().unwrap();
+            let keys: Vec<_> = pages.keys().filter(|(d, _)| *d == doc).copied().collect();
+            keys.into_iter().filter_map(|k| pages.remove(&k)).collect()
+        };
+        if !removed.is_empty() {
+            free_later(removed);
+        }
     }
 
     /// Adds strokes and returns the new version.
@@ -470,6 +490,29 @@ mod tests {
 
     fn vertices(chunks: &[ColorChunk]) -> usize {
         chunks.iter().map(|c| c.positions.len() / 2).sum()
+    }
+
+    // Closed pages are freed on a background thread (R9-07); closing must still remove exactly
+    // the closed pages right away, and a reopened page starts from its new content.
+    #[test]
+    fn closing_removes_only_the_closed_pages() {
+        let pages = MeshPages::default();
+        for key in [(1, 1), (1, 2), (2, 1)] {
+            pages.open_page(key, vec![], vec![line(1, 0xff000000, 0.0)]);
+            pages.fetch(key, 0).unwrap();
+        }
+        pages.close_page((1, 1));
+        assert!(pages.fetch((1, 1), 0).is_none());
+        assert!(pages.fetch((1, 2), 0).is_some());
+        pages.close_document(1);
+        assert!(pages.fetch((1, 2), 0).is_none());
+        assert!(pages.fetch((2, 1), 0).is_some());
+
+        pages.open_page((1, 1), vec![], vec![line(1, 0xff000000, 0.0), line(2, 0xff000000, 2.0)]);
+        let reopened = pages.fetch((1, 1), 0).unwrap();
+        assert_eq!(vertices(&reopened.ink), 2 * vertices(&pages.fetch((2, 1), 0).unwrap().ink));
+        pages.reset();
+        assert!(pages.fetch((2, 1), 0).is_none());
     }
 
     #[test]
