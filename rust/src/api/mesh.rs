@@ -23,6 +23,8 @@ pub struct MeshStroke {
     pub color: u32,
     /// Freehand stroke (smoothed); false for shapes and lines (straight segments).
     pub smooth: bool,
+    /// Marker (ET-02): see-through under the ink; returned merged in [`MeshPageData::markers`].
+    pub marker: bool,
     pub points: Vec<f32>,
 }
 
@@ -43,6 +45,8 @@ pub struct MeshPageData {
     pub built: u32,
     pub background: Vec<MeshChunk>,
     pub ink: Vec<MeshChunk>,
+    /// Markers, merged per colour (no overlaps inside a colour); drawn see-through under the ink.
+    pub markers: Vec<MeshChunk>,
 }
 
 fn input(s: MeshStroke) -> StrokeInput {
@@ -50,6 +54,7 @@ fn input(s: MeshStroke) -> StrokeInput {
         id: s.id,
         color: s.color,
         smooth: s.smooth,
+        marker: s.marker,
         points: s.points.chunks_exact(3).map(|p| Point::new(p[0], p[1], p[2])).collect(),
     }
 }
@@ -117,6 +122,7 @@ pub fn mesh_fetch_page(doc: i64, page: i64, level: u32) -> Option<MeshPageData> 
         built: m.built as u32,
         background: m.background.into_iter().map(chunk).collect(),
         ink: m.ink.into_iter().map(chunk).collect(),
+        markers: m.markers.into_iter().map(chunk).collect(),
     })
 }
 

@@ -7,5 +7,6 @@
 //!
 //! Units: page coordinates are millimetres (like the Dart models).
 pub mod geometry;
+pub mod marker;
 pub mod mesh;
 pub mod mesh_page;

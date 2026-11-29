@@ -152,6 +152,9 @@ class MeshPageData {
   final List<MeshChunk> background;
   final List<MeshChunk> ink;
 
+  /// Markers, merged per colour (no overlaps inside a colour); drawn see-through under the ink.
+  final List<MeshChunk> markers;
+
   const MeshPageData({
     required this.version,
     required this.level,
@@ -160,6 +163,7 @@ class MeshPageData {
     required this.built,
     required this.background,
     required this.ink,
+    required this.markers,
   });
 
   @override
@@ -170,7 +174,8 @@ class MeshPageData {
       packUs.hashCode ^
       built.hashCode ^
       background.hashCode ^
-      ink.hashCode;
+      ink.hashCode ^
+      markers.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -183,7 +188,8 @@ class MeshPageData {
           packUs == other.packUs &&
           built == other.built &&
           background == other.background &&
-          ink == other.ink;
+          ink == other.ink &&
+          markers == other.markers;
 }
 
 /// A stroke for the mesh renderer. `points` holds x, y, width per point (mm).
@@ -195,18 +201,26 @@ class MeshStroke {
 
   /// Freehand stroke (smoothed); false for shapes and lines (straight segments).
   final bool smooth;
+
+  /// Marker (ET-02): see-through under the ink; returned merged in [`MeshPageData::markers`].
+  final bool marker;
   final Float32List points;
 
   const MeshStroke({
     required this.id,
     required this.color,
     required this.smooth,
+    required this.marker,
     required this.points,
   });
 
   @override
   int get hashCode =>
-      id.hashCode ^ color.hashCode ^ smooth.hashCode ^ points.hashCode;
+      id.hashCode ^
+      color.hashCode ^
+      smooth.hashCode ^
+      marker.hashCode ^
+      points.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -216,5 +230,6 @@ class MeshStroke {
           id == other.id &&
           color == other.color &&
           smooth == other.smooth &&
+          marker == other.marker &&
           points == other.points;
 }

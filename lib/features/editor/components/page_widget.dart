@@ -355,6 +355,10 @@ class PageWidgetState extends ConsumerState<PageWidget> {
         if(selectedTool.penType == PenType.normal || selectedTool.penType == PenType.fountain && selectedTool.finger) {
           addPointsToActiveStrokes(color, PointModel(pos: localPosition, width: width));
         }
+        else if (selectedTool.penType == PenType.marker) {
+          // Wider than pens with the same width bar; drawn see-through under the ink (ET-02).
+          addPointsToActiveStrokes(color, PointModel(pos: localPosition, width: width * Stroke.markerWidthFactor), ink: StrokeInk.marker);
+        }
         else if (selectedTool.penType == PenType.fountain) {
           double pressure = width*((event.pressure)*1.5);
           if(activeStrokes.isNotEmpty && activeStrokes.last.points.isNotEmpty){
@@ -1012,10 +1016,10 @@ class PageWidgetState extends ConsumerState<PageWidget> {
 
 
 
-  void addPointsToActiveStrokes(Color color, PointModel point) {
+  void addPointsToActiveStrokes(Color color, PointModel point, {StrokeInk ink = StrokeInk.pen}) {
     if(activeStrokes.isEmpty) {
       activeStrokes = [];
-      activeStrokes.add(Stroke(color: color, width: -1, points: [point]));
+      activeStrokes.add(Stroke(color: color, width: -1, points: [point], ink: ink));
     }
     else if ((point.pos-activeStrokes.last.points.last.pos).distance > activeStrokes.last.points.last.width*0.1){               //only add new point when the gap exceeds a minimum distance
       activeStrokes.last.points.add(point);

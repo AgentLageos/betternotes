@@ -21,11 +21,12 @@ Future<ui.Image> solidImage(int width, int height, Color color) {
   return recorder.endRecording().toImage(width, height);
 }
 
-Stroke stroke(double x, {StrokeType type = StrokeType.normal, StrokeKind kind = StrokeKind.freehand}) => Stroke(
+Stroke stroke(double x, {StrokeType type = StrokeType.normal, StrokeKind kind = StrokeKind.freehand, StrokeInk ink = StrokeInk.pen}) => Stroke(
       color: const Color(0xFF112233),
       width: 1.5,
       strokeType: type,
       kind: kind,
+      ink: ink,
       points: [
         PointModel(pos: Offset(x, 1), width: 1),
         PointModel(pos: Offset(x + 2, 3), width: 1.2),
@@ -40,6 +41,7 @@ void expectSameStrokes(List<Stroke> actual, List<Stroke> expected) {
     expect(actual[i].width, expected[i].width);
     expect(actual[i].strokeType, expected[i].strokeType);
     expect(actual[i].kind, expected[i].kind);
+    expect(actual[i].ink, expected[i].ink);
     expect([for (final pt in actual[i].points) (pt.pos, pt.width)],
         [for (final pt in expected[i].points) (pt.pos, pt.width)]);
   }
@@ -62,7 +64,7 @@ void main() {
         pageWidth: 210,
         pageHeight: 297,
         pageColor: const Color(0xFFFAFAFA),
-        strokes: [stroke(1), stroke(10, type: StrokeType.dotted), stroke(20, kind: StrokeKind.shape)],
+        strokes: [stroke(1), stroke(10, type: StrokeType.dotted), stroke(20, kind: StrokeKind.shape), stroke(30, ink: StrokeInk.marker)],
         backgroundStrokes: [stroke(50)],
         images: [image, copy],
         backgroundImage: background,
@@ -177,6 +179,16 @@ void main() {
     expect(live.meshPoints.length, 3);
     points.add(const PointModel(pos: Offset(2, 3), width: 0.5));
     expect(live.meshPoints, Float32List.fromList([1, 1, 1, 2, 3, 0.5]));
+  });
+
+  // ET-02: the ink byte comes after the points; strokes saved before it existed read as pen.
+  test('strokes without the ink byte read as pen', () {
+    final marker = stroke(1, ink: StrokeInk.marker);
+    final bytes = marker.toBytes();
+    expect(Stroke.fromBytes(bytes).ink, StrokeInk.marker);
+    final old = Stroke.fromBytes(Uint8List.sublistView(bytes, 0, bytes.length - 1));
+    expect(old.ink, StrokeInk.pen);
+    expectSameStrokes([old], [marker.copyWith(ink: StrokeInk.pen)]);
   });
 }
 
