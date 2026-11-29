@@ -965,7 +965,8 @@ thread; R7-05 passes with **~8k-vertex chunks**.
   **Still open (not needed now):** hit test in Rust; the lasso rule is one setting for all
   selection tools (`EditorSetup.selectionMode`), although the tool has its own field
   (`SelectionTool.selectionRule`, also read from a misspelled JSON key).
-  **Missing:** check of the side handles on the tablet (colours checked by the project owner).
+  Checked on the tablet by the project owner 2026-11-29 (moving, rotating, scaling, side handles,
+  images, colours, highlight).
 - [x] **R10-04** Laser on the mesh renderer. Done 2026-11-29 (branch `r10-04/laser-mesh`, agreed
   with the project owner first): laser strokes are drawn with `meshStroke` like the pen (classic
   renderer: Dart path, D21), coloured stroke plus a white core of half the width. Fade (option
