@@ -9,7 +9,6 @@ import 'package:betternotes/features/editor/models/page/point.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/providers/global_providers.dart';
-import '../models/page/image_model.dart';
 import '../models/page/page_model.dart';
 import '../models/page/tile.dart';
 import '../rendering/page_tiles.dart';
@@ -17,20 +16,33 @@ import '../rendering/mesh_page_renderer.dart';
 import 'package:betternotes/core/utils/color_channels.dart';
 
 
+/// The strokes drawn above the page while the user works: strokes being drawn, committed strokes
+/// not yet in the page meshes or tiles, a selection being moved, and the laser. Read through
+/// getters, so the painter always sees the page widget's current lists. The page widget calls
+/// [changed] on pen moves: only the live layer repaints, the page layer and the page widget are
+/// not rebuilt (R9-03).
+class LiveStrokes extends ChangeNotifier {
+  LiveStrokes({required this.active, required this.laser});
+
+  final List<Stroke> Function() active;
+  final List<Stroke> Function() laser;
+
+  void changed() => notifyListeners();
+}
+
+
 class DrawerWidget extends ConsumerStatefulWidget {
   final int pageID;
   final int docID;
-  final List<Stroke> activeStrokes;
+  final LiveStrokes live;
   final List<Stroke> erasedStrokes;
-  final List<Stroke> laserStrokes;
 
   const DrawerWidget({
     super.key,
     required this.pageID,
     required this.docID,
-    required this.activeStrokes,
+    required this.live,
     required this.erasedStrokes,
-    required this.laserStrokes,
   });
 
 
@@ -67,9 +79,7 @@ class DrawerWidgetState extends ConsumerState<DrawerWidget> {
 
   @override
   Widget build(BuildContext context) {
-    final activeStrokes = widget.activeStrokes;
     final erasedStrokes = widget.erasedStrokes;
-    final laserStrokes = widget.laserStrokes;
 
     final page = ref.watch(documentProvider(docID).select((doc) => doc.pages.where((p) => p.pageID == pageID).firstOrNull));
 
@@ -77,73 +87,72 @@ class DrawerWidgetState extends ConsumerState<DrawerWidget> {
       return const SizedBox();
     }
 
-    // The page widget keeps committed strokes in activeStrokes until the renderer shows them
+    // The page widget keeps committed strokes in its live strokes until the renderer shows them
     // (PageRenderer.updateStrokes completes), so no extra frames of the old strokes are needed.
 
     if (meshRenderer != null) _updateHidden(erasedStrokes);
     final meshes = meshRenderer?.meshes(pageKey);
-    final tiles = meshRenderer != null
-        ? const <List<Tile>>[]
-        : ref.watch(pageTilesProvider.select((m) => m[pageKey]))?.grid ?? const <List<Tile>>[];
+    // Watched as a whole: the grid is updated in place, only the version changes.
+    final tiles = meshRenderer != null ? null : ref.watch(pageTilesProvider.select((m) => m[pageKey]));
 
+    final size = Size(page.pageWidth, page.pageHeight);
+    // Two layers, each behind its own repaint boundary (R9-03): the page repaints when the page,
+    // its meshes or tiles, or the erased strokes change; the live layer on every pen move.
     return ClipRect(
-      child: CustomPaint(
-        size: Size(page.pageWidth, page.pageHeight),
-        painter: ActivePainter(
-          tiles: tiles,
-          meshes: meshes,
-          meshRenderer: meshRenderer,
-          docID: docID,
-          activeStrokes: activeStrokes,
-          erasedStrokes: erasedStrokes,
-          page: page,
-          images: page.images,
-          debugMode: debugMode,
-          laserStrokes: laserStrokes,
-          backgroundImage: page.backgroundImage,
-        ),
+      child: Stack(
+        children: [
+          RepaintBoundary(
+            child: CustomPaint(
+              size: size,
+              painter: PagePainter(
+                tiles: tiles?.grid ?? const <List<Tile>>[],
+                tilesVersion: tiles?.version ?? 0,
+                meshes: meshes,
+                erasedStrokes: List.unmodifiable(erasedStrokes),
+                page: page,
+                debugMode: debugMode,
+              ),
+            ),
+          ),
+          RepaintBoundary(
+            child: CustomPaint(
+              size: size,
+              painter: LivePainter(live: widget.live, meshRenderer: meshRenderer, docID: docID),
+            ),
+          ),
+        ],
       ),
     );
   }
 }
 
 
-/// Paints one page: background, images, ink and the strokes being drawn, erased or moved.
+/// Paints one page: background, images and ink.
 ///
 /// Two renderers share this painter (D21): with the mesh renderer [meshes] holds the page and
 /// [tiles] is empty; with the classic Dart renderer [meshes] is null and the page comes from the
 /// raster [tiles]. Strokes in [erasedStrokes] must not show: the mesh renderer hides them in Rust
 /// (`DrawerWidgetState._updateHidden`), the Dart renderer skips the tiles they touch and redraws
-/// those tiles' other strokes directly.
-class ActivePainter extends CustomPainter {
-  /// Raster tiles of the Dart renderer (empty with the mesh renderer).
+/// those tiles' other strokes directly. Strokes being drawn are painted by [LivePainter] on top.
+class PagePainter extends CustomPainter {
+  /// Raster tiles of the Dart renderer (empty with the mesh renderer), updated in place.
   final List<List<Tile>> tiles;
+  /// Changes whenever [tiles] were updated (`PageTiles.version`).
+  final int tilesVersion;
   /// Meshes of the mesh renderer (null otherwise); repaints when new ones arrive.
   final PageMeshes? meshes;
-  /// Draws active strokes as meshes (same geometry as [meshes]) when set.
-  final MeshPageRenderer? meshRenderer;
-  /// Document of the page (the mesh renderer's detail level is per document).
-  final int docID;
+  /// A snapshot: the page widget changes its list in place.
   final List<Stroke> erasedStrokes;
-  final List<Stroke> activeStrokes;
   final PageModel page;
-  final List<ImageModel> images;
-  final ImageModel? backgroundImage;
   final bool debugMode;
-  final List<Stroke> laserStrokes;
 
-  ActivePainter({
+  PagePainter({
     required this.tiles,
+    required this.tilesVersion,
     this.meshes,
-    this.meshRenderer,
-    required this.docID,
-    required this.activeStrokes,
-    required this.page,
-    required this.images,
-    required this.debugMode,
     required this.erasedStrokes,
-    required this.laserStrokes,
-    required this.backgroundImage,
+    required this.page,
+    required this.debugMode,
   }) : super(repaint: meshes);
 
   @override
@@ -153,19 +162,9 @@ class ActivePainter extends CustomPainter {
     _paintImages(canvas);                         //images lie between background and ink
     meshes?.paintInk(canvas);                     //ink
     final redrawIDs = _paintTileInk(canvas);
-
-    final strokes = page.strokes.where((s) => redrawIDs.contains(s.strokeID)).toList()
-      ..addAll(activeStrokes);
-    final meshRenderer = this.meshRenderer;
-    if (meshRenderer != null) {
-      for (final stroke in strokes) {
-        meshRenderer.paintStroke(canvas, stroke, docID);
-      }
-    } else {
-      drawStrokes(canvas, strokes, 1, 0);
+    if (redrawIDs.isNotEmpty) {
+      drawStrokes(canvas, page.strokes.where((s) => redrawIDs.contains(s.strokeID)).toList(), 1, 0);
     }
-
-    _paintLaser(canvas);
   }
 
   bool _touchesErased(Tile tile) => erasedStrokes.any(tile.checkIfStrokeInRect);
@@ -211,12 +210,12 @@ class ActivePainter extends CustomPainter {
       canvas.restore();
     }
 
-    final background = backgroundImage;
+    final background = page.backgroundImage;
     final backgroundPixels = background?.image;
     if (background != null && backgroundPixels != null) {
       drawRotated(backgroundPixels, background.position, background.width, background.height, background.rotation);
     }
-    for (final image in images) {
+    for (final image in page.images) {
       drawRotated(image.image, image.position, image.width, image.height, image.rotation);
     }
   }
@@ -248,9 +247,54 @@ class ActivePainter extends CustomPainter {
     return redrawIDs;
   }
 
+  @override
+  bool shouldRepaint(covariant PagePainter oldDelegate) =>
+      !identical(page, oldDelegate.page) ||
+      !identical(tiles, oldDelegate.tiles) ||
+      tilesVersion != oldDelegate.tilesVersion ||
+      !identical(meshes, oldDelegate.meshes) ||
+      debugMode != oldDelegate.debugMode ||
+      !_sameStrokes(erasedStrokes, oldDelegate.erasedStrokes);
+
+  static bool _sameStrokes(List<Stroke> a, List<Stroke> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (!identical(a[i], b[i])) return false;
+    }
+    return true;
+  }
+}
+
+
+/// Paints [LiveStrokes] above the page: strokes being drawn, pending committed strokes and a moved
+/// selection (as meshes with the mesh renderer, the same geometry as the page, so pen-up shows no
+/// change), then the laser. Repaints when [live] reports a change.
+class LivePainter extends CustomPainter {
+  final LiveStrokes live;
+  /// Draws the strokes as meshes when set (mesh renderer), else with the Dart path.
+  final MeshPageRenderer? meshRenderer;
+  /// Document of the page (the mesh renderer's detail level is per document).
+  final int docID;
+
+  LivePainter({required this.live, this.meshRenderer, required this.docID}) : super(repaint: live);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final strokes = live.active();
+    final meshRenderer = this.meshRenderer;
+    if (meshRenderer != null) {
+      for (final stroke in strokes) {
+        meshRenderer.paintStroke(canvas, stroke, docID);
+      }
+    } else {
+      drawStrokes(canvas, strokes, 1, 0);
+    }
+    _paintLaser(canvas, live.laser());
+  }
+
   /// Laser strokes (still drawn by the Dart path with both renderers, R10-04): the coloured stroke
   /// with a white core of half the width.
-  void _paintLaser(Canvas canvas) {
+  void _paintLaser(Canvas canvas, List<Stroke> laserStrokes) {
     if (laserStrokes.isEmpty) return;
 
     final laserCores = [
@@ -266,8 +310,7 @@ class ActivePainter extends CustomPainter {
     drawStrokes(canvas, laserCores, 1, 0);
   }
 
+  /// A rebuild of the page widget (tool actions other than drawing) may have replaced the lists.
   @override
-  bool shouldRepaint(covariant ActivePainter oldDelegate) {
-    return false;
-  }
+  bool shouldRepaint(covariant LivePainter oldDelegate) => true;
 }

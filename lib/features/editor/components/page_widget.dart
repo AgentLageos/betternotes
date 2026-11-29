@@ -64,7 +64,6 @@ class PageWidgetState extends ConsumerState<PageWidget> {
 
   double eraseRadius = 10.0;      //size of the eraser
   Offset? _eraserPosition;        //position of eraser
-  Offset? _currentPosition;        //position of eraser
 
   final GlobalKey _canvasKey = GlobalKey();                                     //detecting if user writes out of bounds
 
@@ -83,6 +82,13 @@ class PageWidgetState extends ConsumerState<PageWidget> {
   /// Strokes already committed to the document but not yet visible in the rendered page; drawn
   /// like active strokes until [PageRenderer.updateStrokes] completes, so they never disappear.
   List<Stroke> pendingStrokes = [];
+
+  /// The live layer (strokes being drawn, pending strokes, laser). Pen moves call
+  /// [LiveStrokes.changed] instead of `setState`, so only that layer repaints (R9-03).
+  late final LiveStrokes _live = LiveStrokes(
+    active: () => [...pendingStrokes, ...activeStrokes],
+    laser: () => laserStrokes,
+  );
 
   late double lastPressure;
 
@@ -142,6 +148,7 @@ class PageWidgetState extends ConsumerState<PageWidget> {
   @override
   void dispose() {
     activeStrokes.clear();
+    _live.dispose();
 
     super.dispose();
   }
@@ -219,7 +226,7 @@ class PageWidgetState extends ConsumerState<PageWidget> {
 
                 child: Stack(
                     children: [
-                      DrawerWidget(pageID: pageID, docID: docID, activeStrokes: [...pendingStrokes, ...activeStrokes], erasedStrokes: erasedStrokes, laserStrokes: laserStrokes,),
+                      DrawerWidget(pageID: pageID, docID: docID, live: _live, erasedStrokes: erasedStrokes),
                       //VVV  displaying selection outline and selection menu   VVV
                       SelectionDrawer(width: pageWidth, height: pageHeight, selectionStrokes: selectionStrokes, selectionActive: selectionActive, selectionOperation: selectionOperation, selectionColor: selectionColor, deleteSelection: () { deleteSelection(); }, copySelection: () { copySelection();}, colorSelection: () { colorSelection(ref); },),
                       if (settings.debugMode) Positioned(right: 16, bottom: 16, child: Text("$pageID    ${pageIndex + 1}", style: TextStyle(fontSize: 12, color: Colors.grey.shade700),),)       //displaying pagenumber and pageid, NEEDS TO BE HERE SO STYLUS IS RECOGNIZED OVER TEXT AND DOESNT GET OVERLAYED WHILE ERASING
@@ -246,21 +253,6 @@ class PageWidgetState extends ConsumerState<PageWidget> {
 
 
 
-            if (selectedTool is PenTool &&  _currentPosition != null)
-              Positioned(
-                left: _currentPosition!.dx - activeStrokes.last.width / 2,
-                top: _currentPosition!.dy - activeStrokes.last.width / 2,
-                child: IgnorePointer(
-                  child: Container(
-                    width: activeStrokes.last.width,
-                    height: activeStrokes.last.width,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      border: Border.all(color: Colors.red, width: activeStrokes.last.width),
-                    ),
-                  ),
-                ),
-              ),
             if (selectedTool is EraserTool && _eraserPosition != null)
               Positioned(
                 left: _eraserPosition!.dx - selectedTool.width,
@@ -319,7 +311,7 @@ class PageWidgetState extends ConsumerState<PageWidget> {
           addPointsToActiveStrokes(color, PointModel(pos: localPosition, width: pressure));
 
         }
-        setState(() {});
+        _live.changed();
 
       }
       else if (selectedTool is EraserTool) {                                                      //if erase (selectedTool==1) is selected
@@ -346,17 +338,17 @@ class PageWidgetState extends ConsumerState<PageWidget> {
 
       else if (selectedTool is ShapeTool) {                                                      //if erase (selectedTool==1) is selected
         addShapePointsToActiveStroke(selectedTool, color, PointModel(pos: localPosition, width: width));
-        setState(() {});
+        _live.changed();
       }
       else if (selectedTool is LineTool) {                                                      //if erase (selectedTool==1) is selected
         addLinePointsToActiveStroke(selectedTool, color, PointModel(pos: localPosition, width: width));
-        setState(() {});
+        _live.changed();
       }
       if (selectedTool is LaserTool) {
         //if pen (selectedTool==0)is selected
         addPointsToLaserStrokes(selectedTool.color, PointModel(pos: localPosition, width: selectedTool.width,), selectedTool);
 
-        setState(() {});
+        _live.changed();
 
       }
 
@@ -505,7 +497,6 @@ class PageWidgetState extends ConsumerState<PageWidget> {
       setState(() {
         newStroke = true;
         _eraserPosition = null;
-        _currentPosition = null;
       });
 
 
@@ -1379,10 +1370,9 @@ class PageWidgetState extends ConsumerState<PageWidget> {
             fadeTimer.cancel();
           }
 
-          setState(() {
-            final index = indexOfStroke();
-            laserStrokes[index] = laserStrokes[index].copyWith(color: laserStrokes[index].color.withAlpha(alpha));
-          });
+          final index = indexOfStroke();
+          laserStrokes[index] = laserStrokes[index].copyWith(color: laserStrokes[index].color.withAlpha(alpha));
+          _live.changed();
         });
 
         // deleting timer
@@ -1392,9 +1382,8 @@ class PageWidgetState extends ConsumerState<PageWidget> {
           laserTimers[strokeID]?.cancel();
           laserTimers.remove(strokeID);
 
-          setState(() {
-            laserStrokes.removeWhere((s) => s.strokeID == strokeID);
-          });
+          laserStrokes.removeWhere((s) => s.strokeID == strokeID);
+          _live.changed();
         });
       });
 
