@@ -917,8 +917,21 @@ thread; R7-05 passes with **~8k-vertex chunks**.
 - [~] **R10-03** Lasso/rect selection. **Done:** selected strokes are hidden in the page mesh
   while moving and drawn as active strokes. **Missing:** hit test in Rust (both rules), the
   moving group drawn with an extra transform instead of rebuilt meshes, selection highlight mesh.
-- [ ] **R10-04** Laser: still drawn by the Dart path (`drawStrokes` in `LivePainter`). Planned:
-  meshes with fading opacity; check overlap darkening visually.
+- [x] **R10-04** Laser on the mesh renderer. Done 2026-11-29 (branch `r10-04/laser-mesh`, agreed
+  with the project owner first): laser strokes are drawn with `meshStroke` like the pen (classic
+  renderer: Dart path, D21), coloured stroke plus a white core of half the width. Fade (option
+  a2): a fading stroke is drawn opaque into a layer of its opacity and the core into a nested layer
+  that is gone halfway through the fade, so overlapping triangles never darken and the stroke turns
+  fully into its colour before it disappears (the project owner liked that effect of the old
+  path, without its overlap circles). The fade is computed per frame from the time (`LaserTrail`,
+  `laser_trail.dart`) instead of 100 ms steps; same timing as before. Also, per laser tool: its
+  own colour (existing colour picker, shown on the tool icon) and an end mode (`LaserEnd`): fade
+  out, trail (each point vanishes the set time after it was drawn, already while drawing; the pen
+  position stays while the pen is down) or disappear at pen-up (the old fade-out switch off; old
+  settings are mapped). Saving the laser menu no longer resets the tool's colour and ID. Test
+  `laser_trail_test.dart`. Checked on the tablet by the project owner. The frame-time gate against
+  the Dart laser was skipped by the project owner (it looked good); the trail mode rebuilds the
+  laser mesh every frame while it shrinks (same cost as a pen move), not measured.
 - [x] **R10-05** Images: drawn between background and ink, so all ink lies on top of images. This is
   the intended order (project owner, 2026-11-28) and the same as in the Dart renderer; no
   per-element layer order. Eraser cursor and lasso outline stay Flutter UI (already the case).

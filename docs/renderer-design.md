@@ -35,8 +35,8 @@ measurements (section 5). Where they differ from section 0, section 0 is current
   coarser overview setting exists for L3/L4 (**Settings → Advanced**).
 - **Tools:** strokes being erased or moved by a selection are hidden in Rust (`meshSetHidden`)
   and drawn as active strokes (selection) or not at all (eraser). Hit tests for eraser and
-  selection are still in Dart (R10-02, R10-03); the laser is still drawn by the Dart path
-  (R10-04).
+  selection are still in Dart (R10-02, R10-03). The laser is drawn as meshes in `LivePainter`,
+  fading strokes through a layer per stroke (R10-04).
 - **Known limits:** every change re-sends all chunks of the page (R8-02); zooming far out over
   several dense pages can still stutter (R8-03, only really fixable with GPU-side geometry);
   pages leaving the loaded window drop their meshes (R9-06).
