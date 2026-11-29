@@ -381,6 +381,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get laser_trail_duration => 'Trail Duration';
 
   @override
+  String get eraser_mode => 'Erase';
+
+  @override
+  String get eraser_whole_stroke => 'Whole stroke';
+
+  @override
+  String get eraser_partial => 'Partial';
+
+  @override
   String get adjust_stroke_width => 'Adjust Stroke Width';
 
   @override

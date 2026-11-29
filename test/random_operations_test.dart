@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:betternotes/core/bnf/bnf_repository.dart';
+import 'package:betternotes/features/editor/editing/partial_erase.dart';
 import 'package:betternotes/features/editor/data/document_file.dart';
 import 'package:betternotes/features/editor/models/page/document_model.dart';
 import 'package:betternotes/features/editor/models/page/page_model.dart';
@@ -150,6 +151,25 @@ Future<void> _run(ProviderContainer container, String path, Random random, int o
       log.add('$op: add stroke ${stroke.strokeID} to page $pageID');
       await notifier().modifyElements(pageID, [stroke], [], [], []);
       reference.apply((s) => s.strokes[pageID]![stroke.strokeID] = stroke);
+    } else if (roll < 31) {
+      // Partial eraser (R10-02): a stroke is cut; its pieces take its place in the stroke order.
+      final pageID = randomPage();
+      if (r.strokes[pageID]!.isEmpty) continue;
+      final original = r.strokes[pageID]!.values.elementAt(random.nextInt(r.strokes[pageID]!.length));
+      final center = original.points[random.nextInt(original.points.length)].pos + Offset(random.nextDouble() - 0.5, 0);
+      final pieces = cutStroke(original, center, 0.3 + random.nextDouble() * 2)?.map((p) => p.frozen()).toList();
+      if (pieces == null) continue;
+      final position = r.strokes[pageID]!.keys.toList().indexOf(original.strokeID);
+      log.add('$op: cut stroke ${original.strokeID} on page $pageID into ${pieces.length} piece(s)');
+      await notifier().modifyElements(pageID, pieces, [], [original.strokeID], [],
+          addStrokeIndexes: [for (var i = 0; i < pieces.length; i++) position + i]);
+      reference.apply((s) {
+        final entries = s.strokes[pageID]!.entries.toList();
+        s.strokes[pageID] = {
+          for (final e in entries)
+            if (e.key == original.strokeID) ...{for (final piece in pieces) piece.strokeID: piece} else e.key: e.value,
+        };
+      });
     } else if (roll < 37) {
       // Erase (the eraser removes whole strokes).
       final pageID = randomPage();

@@ -13,6 +13,10 @@ class ModifyElementsCommand extends Command {
   /// (same order). Undo puts them back there, so overlaps look as before.
   final List<int> removedStrokeIndexes;
   final List<int> removedImageIndexes;
+
+  /// Where [addedStrokes] go in the page's stroke list after the change (same order), or null to
+  /// append them (drawn on top). Set by the partial eraser, so pieces keep their stroke's place.
+  final List<int>? addedStrokeIndexes;
   final int pageID;
 
   ModifyElementsCommand({
@@ -22,6 +26,7 @@ class ModifyElementsCommand extends Command {
     required this.removedImages,
     required this.removedStrokeIndexes,
     required this.removedImageIndexes,
+    this.addedStrokeIndexes,
     required this.pageID,
     super.commandID,
   });
