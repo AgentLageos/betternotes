@@ -822,7 +822,7 @@ thread; R7-05 passes with **~8k-vertex chunks**.
   still in Dart (`strokeHitByEraser` over all page strokes per pointer move); planned: spatial
   index per page, swept hit test on the drawn geometry, one bridge call per event (hit + hide +
   chunk re-send + IDs for undo). Report hit positions too (partial eraser later).
-- [ ] **FX-01** **(high)** Eraser freezes the editor during a long drag, worse the more strokes are
+- [x] **FX-01** **(high)** Eraser freezes the editor during a long drag, worse the more strokes are
   erased without lifting (project owner, 2026-11-29; both renderers, also before R9-03).
   Measured with a VM timeline from the tablet (perf test document): the time to handle one
   eraser pointer event grows from 0.2 ms to 5 ms over a 5 s drag; at ~220 events/s the UI thread
@@ -832,6 +832,11 @@ thread; R7-05 passes with **~8k-vertex chunks**.
   erased stroke) before the hit test, and the hit test walks every point of every stroke for its
   bounding box. Fix agreed with the project owner: a set of erased stroke IDs, and a cheap
   bounding-box rejection before the point-level test. The full Rust hit test stays R10-02.
+  Done 2026-11-29 (branch `fix/eraser-lag`): `alreadyErased` ID set per event, bounding boxes
+  cached per frozen stroke (`_eraserBounds`, an `Expando`). Test `eraser_test.dart`: one long
+  drag over 300 strokes erases after every event exactly the strokes the previous hit test did,
+  and the page afterwards lacks exactly those. Checked on the tablet by the project owner
+  ("the fix works", profile build with the perf test document).
 - [~] **R10-03** Lasso/rect selection. **Done:** selected strokes are hidden in the page mesh
   while moving and drawn as active strokes. **Missing:** hit test in Rust (both rules), the
   moving group drawn with an extra transform instead of rebuilt meshes, selection highlight mesh.
