@@ -38,4 +38,40 @@ void main() {
       await store.close({page.pageID});
     });
   });
+
+  // Pages identical to the version in the file are not encoded again (R9-07). An older page
+  // object coming back (undo) after a newer version was saved must still be written.
+  testWidgets('a page restored to an older object after a save is written again', (tester) async {
+    await tester.runAsync(() async {
+      final path = p.join(dir.path, 'doc.bnf');
+      final page = PageModel(pageWidth: 210, pageHeight: 100);
+      final doc = DocumentModel(pages: [page], created: DateTime(2026), author: 'a', title: 't',
+          pageList: [page.pageID], pageHeights: [100]);
+      await (await createDocumentFile(path, doc)).close();
+      Map<String, dynamic> metadata() => doc.toMetadata();
+
+      var store = await DocumentStore.open(path);
+      final loaded = (await store.loadPages([page.pageID])).single;
+      final stroke = Stroke(color: Colors.black, width: 1,
+          points: [PointModel(pos: const Offset(1, 1), width: 1), PointModel(pos: const Offset(2, 2), width: 1)]).frozen();
+      final edited = loaded.copyWith(strokes: [stroke]);
+
+      await store.save([loaded], metadata); // unchanged: skipped
+      await store.save([edited], metadata);
+      await store.close({page.pageID});
+      store = await DocumentStore.open(path);
+      expect((await store.loadPages([page.pageID])).single.strokes.map((s) => s.strokeID), [stroke.strokeID]);
+      await store.close({page.pageID});
+
+      // Undo brings back the object loaded first; the file holds the edited version by now.
+      store = await DocumentStore.open(path);
+      await store.loadPages([page.pageID]);
+      await store.save([edited], metadata);
+      await store.save([loaded], metadata);
+      await store.close({page.pageID});
+      store = await DocumentStore.open(path);
+      expect((await store.loadPages([page.pageID])).single.strokes, isEmpty);
+      await store.close({page.pageID});
+    });
+  });
 }

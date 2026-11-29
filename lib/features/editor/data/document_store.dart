@@ -18,6 +18,11 @@ class DocumentStore {
   Future<void> _saveChain = Future.value();
   bool _closed = false;
 
+  /// Per page ID, the page object whose content is in the file (loaded from it or saved to it).
+  /// Pages are immutable (D1), so a page that is still this object is unchanged and [save] skips
+  /// encoding it (R9-07: pages leaving the loaded window were encoded on every page change).
+  final Map<int, PageModel> _stored = {};
+
   /// [close] compacts when at least this share of the file can be freed.
   static const double closeCompactRatio = 0.1;
 
@@ -46,6 +51,9 @@ class DocumentStore {
         for (final id in pageIDs)
           if (records[id] != null) records[id]!,
       ]);
+      for (final page in pages) {
+        _stored[page.pageID] = page;
+      }
       PerfLog.log('loadPages ${pageIDs.length}: read ${(decodeStart - readStart).toStringAsFixed(1)} ms, '
           'decode ${(PerfLog.now() - decodeStart).toStringAsFixed(1)} ms (wall; '
           '${pages.fold<int>(0, (n, p) => n + p.strokes.length)} strokes)');
@@ -56,8 +64,8 @@ class DocumentStore {
     }
   }
 
-  /// Saves [pages] (unchanged ones are skipped) and the metadata returned by [metadata] at write
-  /// time. [metadata] returns null if the document is gone; nothing is written then.
+  /// Saves [pages] (unchanged ones are skipped: pages still identical to the version in the file
+  /// are not even encoded) and the metadata returned by [metadata] at write time. [metadata] returns null if the document is gone; nothing is written then.
   /// Compacts the file when enough garbage has piled up (keeping deleted pages: the undo history
   /// may still need them).
   Future<void> save(List<PageModel> pages, Map<String, dynamic>? Function() metadata) {
@@ -67,11 +75,18 @@ class DocumentStore {
         return;
       }
       final encodeStart = PerfLog.now();
-      final encoded = await encodePages(pages);
+      final changed = [
+        for (final page in pages)
+          if (!page.isTemp && !identical(_stored[page.pageID], page)) page,
+      ];
+      final encoded = await encodePages(changed);
       final currentMetadata = metadata();
       if (currentMetadata == null) return;
       final writeStart = PerfLog.now();
       final written = await repository.write(pages: encoded.pages, images: encoded.images, metadata: currentMetadata);
+      for (final page in changed) {
+        _stored[page.pageID] = page;
+      }
       PerfLog.log('save ${pages.length} page(s), ${encoded.pages.length} encoded: encode '
           '${(writeStart - encodeStart).toStringAsFixed(1)} ms, write ${(PerfLog.now() - writeStart).toStringAsFixed(1)} ms (wall)');
       if (written && repository.shouldCompact) {
