@@ -14,7 +14,7 @@ import '../models/page/page_model.dart';
 import '../models/page/tile.dart';
 import '../rendering/page_tiles.dart';
 import '../rendering/mesh_page_renderer.dart';
-import 'package:betternotes/core/utils/color_channels.dart';
+import 'laser_trail.dart';
 
 
 /// The strokes drawn above the page while the user works: strokes being drawn, committed strokes
@@ -26,7 +26,7 @@ class LiveStrokes extends ChangeNotifier {
   LiveStrokes({required this.active, required this.laser});
 
   final List<Stroke> Function() active;
-  final List<Stroke> Function() laser;
+  final List<LaserTrace> Function() laser;
 
   void changed() => notifyListeners();
 }
@@ -295,22 +295,68 @@ class LivePainter extends CustomPainter {
     _paintLaser(canvas, live.laser());
   }
 
-  /// Laser strokes (still drawn by the Dart path with both renderers, R10-04): the coloured stroke
-  /// with a white core of half the width.
-  void _paintLaser(Canvas canvas, List<Stroke> laserStrokes) {
-    if (laserStrokes.isEmpty) return;
+  /// Laser strokes (R10-04): the coloured stroke with a white core of half the width, as meshes
+  /// with the mesh renderer (Dart path with the classic one). Both are drawn opaque; a fading
+  /// stroke goes into a layer of its opacity, and a fading core into a nested layer, so
+  /// overlapping triangles or segments never show as darker spots, and the core blends into the
+  /// colour below as it fades.
+  void _paintLaser(Canvas canvas, List<LaserTrace> traces) {
+    for (final trace in traces) {
+      if (trace.opacity <= 0) continue;
+      final stroke = trace.stroke;
+      final bounds = _laserBounds(stroke);
+      if (trace.opacity < 1) canvas.saveLayer(bounds, _layerPaint(trace.opacity));
+      _paintOpaque(canvas, stroke);
+      if (trace.coreOpacity > 0) {
+        if (trace.coreOpacity < 1) canvas.saveLayer(bounds, _layerPaint(trace.coreOpacity));
+        _paintOpaque(canvas, _laserCore(stroke));
+        if (trace.coreOpacity < 1) canvas.restore();
+      }
+      if (trace.opacity < 1) canvas.restore();
+    }
+  }
 
-    final laserCores = [
-      for (final laser in laserStrokes)
-        Stroke(
-          color: Colors.white.withAlpha(laser.color.alpha8),
-          width: -1,
-          points: [for (final point in laser.points) PointModel(pos: point.pos, width: point.width / 2)],
-        ),
-    ];
+  void _paintOpaque(Canvas canvas, Stroke stroke) {
+    final meshRenderer = this.meshRenderer;
+    if (meshRenderer != null) {
+      meshRenderer.paintStroke(canvas, stroke, docID);
+    } else {
+      drawStrokes(canvas, [stroke], 1, 0);
+    }
+  }
 
-    drawStrokes(canvas, laserStrokes, 1, 0);
-    drawStrokes(canvas, laserCores, 1, 0);
+  static Paint _layerPaint(double opacity) => Paint()..color = Color.fromRGBO(0, 0, 0, opacity);
+
+  static Rect _laserBounds(Stroke stroke) {
+    var left = double.infinity, top = double.infinity, right = -double.infinity, bottom = -double.infinity;
+    var width = 0.0;
+    for (final p in stroke.points) {
+      if (p.pos.dx < left) left = p.pos.dx;
+      if (p.pos.dx > right) right = p.pos.dx;
+      if (p.pos.dy < top) top = p.pos.dy;
+      if (p.pos.dy > bottom) bottom = p.pos.dy;
+      if (p.width > width) width = p.width;
+    }
+    return Rect.fromLTRB(left, top, right, bottom).inflate(width);
+  }
+
+  /// The white core of a laser stroke, kept per stroke (so its mesh stays cached) and rebuilt only
+  /// when the stroke changed (points are only appended, or the last one moved).
+  static final Expando<({int signature, Stroke core})> _cores = Expando();
+
+  static Stroke _laserCore(Stroke stroke) {
+    final last = stroke.points.last;
+    final signature = Object.hash(stroke.points.length, last.pos, last.width);
+    final cached = _cores[stroke];
+    if (cached != null && cached.signature == signature) return cached.core;
+    final core = Stroke(
+      color: Colors.white,
+      width: -1,
+      kind: stroke.kind,
+      points: [for (final point in stroke.points) PointModel(pos: point.pos, width: point.width / 2)],
+    );
+    _cores[stroke] = (signature: signature, core: core);
+    return core;
   }
 
   /// A rebuild of the page widget (tool actions other than drawing) may have replaced the lists.
