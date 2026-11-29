@@ -130,11 +130,12 @@ class SettingsNotifier extends Notifier<Settings> {
 
 
 
-  Future<void> setMeshRenderer(bool value) async {
-    state = state.copyWith(meshRenderer: value);
-    ref.read(meshRendererEnabledProvider.notifier).set(value);
+  Future<void> setRenderer(RendererChoice value) async {
+    state = state.copyWith(renderer: value);
+    ref.read(meshRendererEnabledProvider.notifier).set(value == RendererChoice.mesh);
     final config = await loadConfig();
-    config['meshRenderer'] = value;
+    config['renderer'] = value.name;
+    config.remove('meshRenderer');      //developer switch before R11-02, ignored now
     await file.writeAsString(jsonEncode(config), flush: true,);
   }
 
@@ -273,7 +274,7 @@ class SettingsNotifier extends Notifier<Settings> {
       error: Color(config['error']),
       onError: Color(config['onError']),
       debugMode: config['debugMode'],
-      meshRenderer: config['meshRenderer'] == true,
+      renderer: RendererChoice.fromConfig(config['renderer']),
       coarseOverview: config['coarseOverview'] == true,
       theme: ThemeData(colorScheme: ColorScheme(
         brightness: brightness,
@@ -291,7 +292,7 @@ class SettingsNotifier extends Notifier<Settings> {
 
       ),
     );
-    ref.read(meshRendererEnabledProvider.notifier).set(state.meshRenderer);
+    ref.read(meshRendererEnabledProvider.notifier).set(state.renderer == RendererChoice.mesh);
     ref.read(meshCoarseOverviewProvider.notifier).set(state.coarseOverview);
   }
 

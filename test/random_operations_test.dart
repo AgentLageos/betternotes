@@ -7,6 +7,7 @@ import 'package:betternotes/features/editor/models/page/document_model.dart';
 import 'package:betternotes/features/editor/models/page/page_model.dart';
 import 'package:betternotes/features/editor/models/page/point.dart';
 import 'package:betternotes/features/editor/models/page/stroke.dart';
+import 'package:betternotes/features/editor/rendering/mesh_page_renderer.dart' show meshRendererEnabledProvider;
 import 'package:betternotes/features/editor/rendering/tile_renderer.dart';
 import 'package:betternotes/core/providers/global_providers.dart';
 import 'package:flutter/material.dart';
@@ -75,6 +76,8 @@ void main() {
   setUp(() async {
     dir = await Directory.systemTemp.createTemp('random_operations_test');
     container = ProviderContainer();
+    // Document data only: the classic Dart renderer, which needs no Rust library (the app default is mesh).
+    container.read(meshRendererEnabledProvider.notifier).set(false);
   });
 
   tearDown(() async {

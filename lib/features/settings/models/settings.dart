@@ -1,5 +1,16 @@
 import 'package:flutter/material.dart';
 
+/// Page renderer choice (D21): the mesh renderer is the default, the classic Dart renderer stays
+/// as a fallback selectable by hand. Stored as its [name] under the config key `renderer`.
+enum RendererChoice {
+  mesh,
+  classic;
+
+  /// Unknown or missing values (configs from before R11-02) fall back to [mesh].
+  static RendererChoice fromConfig(Object? value) =>
+      values.firstWhere((r) => r.name == value, orElse: () => mesh);
+}
+
 
 class Settings {
 
@@ -26,10 +37,12 @@ class Settings {
   final bool restartRequest;
 
 
+  //editor
+  /// Renderer for documents opened afterwards (R11-02): mesh by default, classic as fallback.
+  final RendererChoice renderer;
+
   //danger zone
   final bool debugMode; //when enabled shows additional information like grid of page-tiles and pageID
-  /// Use the mesh renderer (R12-01) for documents opened afterwards.
-  final bool meshRenderer;
   /// Coarser overview levels in the mesh renderer (R8-03, developer setting).
   final bool coarseOverview;
 
@@ -52,7 +65,7 @@ class Settings {
     Locale? language,
     bool? showPageNumbers,
     bool? debugMode,
-    bool? meshRenderer,
+    RendererChoice? renderer,
     bool? coarseOverview,
     ThemeData? theme,
     bool? restartRequest,
@@ -70,7 +83,7 @@ class Settings {
         language = language ?? const Locale('en'),
         showPageNumbers = showPageNumbers ?? true,
         debugMode = debugMode ?? false,
-        meshRenderer = meshRenderer ?? false,
+        renderer = renderer ?? RendererChoice.mesh,
         coarseOverview = coarseOverview ?? false,
         theme = theme ?? ThemeData(colorScheme: ColorScheme.fromSeed(seedColor: Colors.blue ,brightness: Brightness.light,)),
         restartRequest = restartRequest ?? false
@@ -93,7 +106,7 @@ class Settings {
     Locale? language,
     bool? showPageNumbers,
     bool? debugMode,
-    bool? meshRenderer,
+    RendererChoice? renderer,
     bool? coarseOverview,
     ThemeData? theme,
     bool? restartRequest,
@@ -115,7 +128,7 @@ class Settings {
       language: language ?? this.language,
       showPageNumbers: showPageNumbers ?? this.showPageNumbers,
       debugMode: debugMode ?? this.debugMode,
-      meshRenderer: meshRenderer ?? this.meshRenderer,
+      renderer: renderer ?? this.renderer,
       coarseOverview: coarseOverview ?? this.coarseOverview,
       theme: theme ?? this.theme,
       restartRequest: restartRequest ?? this.restartRequest,

@@ -61,8 +61,10 @@
 
   "danger_zone": "Advanced",
   "debug_mode": "Debug Mode",
-  "mesh_renderer": "Mesh renderer (experimental)",
-  "mesh_renderer_hint": "New renderer in development; applies to documents opened afterwards",
+  "renderer": "Renderer",
+  "renderer_mesh": "Mesh",
+  "renderer_classic": "Classic (fallback)",
+  "renderer_hint": "Applies to documents opened afterwards. Classic is the older renderer, kept in case the mesh renderer misbehaves on a device.",
   "coarse_overview": "Coarser overview levels",
   "coarse_overview_hint": "Mesh renderer: fewer vertices when zoomed far out; small loops look angular",
   "manage_app_permissions":"Manage App Permissions",
