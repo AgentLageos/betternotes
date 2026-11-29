@@ -14,6 +14,7 @@ import 'package:betternotes/features/file_manager/components/top_bar/file_manage
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:betternotes/l10n/app_localizations.dart';
 import 'package:betternotes/core/utils/pref_keys.dart';
+import 'package:betternotes/core/utils/file_export.dart';
 
 
 class FileManager extends ConsumerStatefulWidget {
@@ -171,38 +172,17 @@ class _FileManagerState extends ConsumerState<FileManager> {
         return;
       }
 
-      String? selectedDirectory = await FilePicker.getDirectoryPath(
+      // On Android a content:// tree URI (Storage Access Framework), elsewhere a file URI.
+      final target = await FilePicker.pickDirectory(
         dialogTitle: text.choose_destination,
       );
 
-      if (selectedDirectory == null) {
+      if (target == null) {
         debugPrint('Export canceled');
         return;
       }
 
-      // internal helper for the recursion
-      Future<void> copyRecursive(FileSystemEntity entity, String destinationPath) async {
-        if (entity is File) {
-          // copy the file
-          await entity.copy(destinationPath);
-        } else if (entity is Directory) {
-          // create the target folder if it doesn't exist
-          final newDir = Directory(destinationPath);
-          if (!await newDir.exists()) {
-            await newDir.create(recursive: true);
-          }
-
-          // list everything in the folder and copy it recursively
-          await for (final item in entity.list(recursive: false)) {
-            await copyRecursive(item, path.join(destinationPath, path.basename(item.path)));
-          }
-        }
-      }
-
-      for (var entity in files) {
-        final targetPath = path.join(selectedDirectory, path.basename(entity.path));
-        await copyRecursive(entity, targetPath);
-      }
+      final selectedDirectory = await exportEntities(files.toList(), target);
 
       debugPrint('All files and folders exported to: $selectedDirectory');
       if (mounted) {
@@ -246,21 +226,8 @@ class _FileManagerState extends ConsumerState<FileManager> {
 
       for (var pickedFile in pickedFiles) {
         {
-          String newPath = path.join(internalDir.path, pickedFile.name);
-          File newFile = File(newPath);
-
-          // 🔁 prevent override --> find new name
-          if (await newFile.exists()) {
-            final baseName = path.basenameWithoutExtension(pickedFile.name);
-            final extension = path.extension(pickedFile.name);
-
-            int counter = 1;
-            do {
-              newPath = path.join(internalDir.path, '${baseName}_$counter$extension');
-              newFile = File(newPath);
-              counter++;
-            } while (await newFile.exists());
-          }
+          // Never overwrite: a name that exists already gets a counter ("name (1).ext").
+          final newFile = File(path.join(internalDir.path, await freeName(internalDir.path, pickedFile.name)));
 
           // Stream the data: on Android the picked file is a content:// URI without a file path.
           final sink = newFile.openWrite();
