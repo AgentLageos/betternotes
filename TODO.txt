@@ -1,6 +1,14 @@
 ------ TODO ------
 
 import pass-word protected pdf
+reopen document with last zoom and scroll of the document
+reopen app with last open documents
+multiple tabs
+editor
+- pencil option in pen tool
+- marker option in pen tool
+- sine and other curves in line tool
+- edit tools with long tap while not selected, short tap while not selected
 
 
 

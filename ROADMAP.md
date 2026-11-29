@@ -1287,11 +1287,12 @@ thread; R7-05 passes with **~8k-vertex chunks**.
 
 ## Editor tools (top bar, from TODO.txt)
 
-Planned with the project owner 2026-11-29. Order: ET-01 → ET-02 → ET-03 → ET-04, one branch/PR each.
+Planned with the project owner 2026-11-29. Order: ET-01 → ET-02 → ET-03 → ET-04, all in one
+branch (`editor-tools/tap-to-edit`, project owner's choice).
 
-- [~] **ET-01** Tap to edit: in the tool, width and colour bars a tap on an item that isn't
+- [x] **ET-01** Tap to edit: in the tool, width and colour bars a tap on an item that isn't
   selected selects it, a tap on the selected item opens its menu, a long press opens the menu on
-  any item (as before). Built 2026-11-29 (branch `editor-tools/tap-to-edit`), tablet check open.
+  any item (as before). Done 2026-11-29, checked on the tablet by the project owner.
 - [ ] **ET-02** Marker as a pen type (next to fountain pen; `PenType.marker` exists but draws
   nothing today). Decided:
   - Drawn **under all other ink** (separate marker group in the page mesh between images and ink),
