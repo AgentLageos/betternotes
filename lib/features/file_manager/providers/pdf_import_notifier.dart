@@ -105,7 +105,7 @@ class PdfImportNotifier extends Notifier<PdfImportState?> {
       final notePath = await _freeBnfPath(pdfPath);
       final defaultPage = ref.read(editorSetupProvider)[0].defaultPage;
       final newDoc = DocumentModel(pages: [], defaultPage: defaultPage, author: 'name', title: 'title',
-          created: DateTime.now(), pageHeights: [], pageList: []);
+          created: DateTime.now(), pageHeights: [], pageWidths: [], pageList: []);
       await (await createDocumentFile(notePath, newDoc)).close();
 
       docID = await ref.read(openDocumentsProvider.notifier).open(notePath);

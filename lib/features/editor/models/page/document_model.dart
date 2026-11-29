@@ -8,7 +8,7 @@ import 'package:betternotes/core/utils/id_generator.dart';
 /// One open document. Immutable (D1): all fields are final, lists are unmodifiable, changes go
 /// through [copyWith].
 ///
-/// [pageList] and [pageHeights] describe the whole document; [pages] holds only the loaded window
+/// [pageList], [pageHeights] and [pageWidths] describe the whole document; [pages] holds only the loaded window
 /// around [currentPageIndex] (other pages are not in memory, see `DocumentNotifier`).
 class DocumentModel {
   final List<PageModel> pages;
@@ -35,6 +35,10 @@ class DocumentModel {
   /// Page heights in mm, same order as [pageList].
   final List<double> pageHeights;
 
+  /// Page widths in mm, same order as [pageList]. With [pageHeights], placeholders of pages that
+  /// aren't loaded yet get the page's real size (instead of A4).
+  final List<double> pageWidths;
+
   /// IDs of all pages in document order.
   final List<int> pageList;
 
@@ -53,6 +57,7 @@ class DocumentModel {
     required this.title,
     double? placeholderHeight,
     List<double>? pageHeights,
+    List<double>? pageWidths,
     List<int>? pageList,
   }) : pages = List.unmodifiable(pages),
         commands = List.unmodifiable(commands ?? const <Command>[]),
@@ -60,6 +65,8 @@ class DocumentModel {
         defaultPage = defaultPage ?? PageModel(pageWidth: 210, pageHeight: 297, pageColor: Colors.white),
         placeholderHeight = placeholderHeight ?? 0.0,
         pageHeights = List.unmodifiable(pageHeights ?? const [0.0]),
+        pageWidths = List.unmodifiable(pageWidths ??
+            List.filled((pageHeights ?? const [0.0]).length, (defaultPage?.pageWidth ?? 210))),
         pageList = List.unmodifiable(pageList ?? const <int>[]);
 
   DocumentModel copyWith({
@@ -77,6 +84,7 @@ class DocumentModel {
     String? title,
     double? placeholderHeight,
     List<double>? pageHeights,
+    List<double>? pageWidths,
     List<int>? pageList,
   }) {
     return DocumentModel(
@@ -94,6 +102,7 @@ class DocumentModel {
       title: title ?? this.title,
       placeholderHeight: placeholderHeight ?? this.placeholderHeight,
       pageHeights: pageHeights ?? this.pageHeights,
+      pageWidths: pageWidths ?? this.pageWidths,
       pageList: pageList ?? this.pageList,
     );
   }
@@ -125,6 +134,7 @@ class DocumentModel {
       'created': created.toIso8601String(),
       'defaultPage': defaultPage.toJson(),
       'pageHeights': pageHeights,
+      'pageWidths': pageWidths,
       'pageList': pageList,
     };
   }
