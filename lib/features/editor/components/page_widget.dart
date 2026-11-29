@@ -80,7 +80,7 @@ class PageWidgetState extends ConsumerState<PageWidget> {
 
   List<Stroke> activeStrokes = [];
   List<Stroke> erasedStrokes = [];
-  /// Strokes already committed to the document but not yet visible in the rendered tiles; drawn
+  /// Strokes already committed to the document but not yet visible in the rendered page; drawn
   /// like active strokes until [PageRenderer.updateStrokes] completes, so they never disappear.
   List<Stroke> pendingStrokes = [];
 
@@ -220,12 +220,11 @@ class PageWidgetState extends ConsumerState<PageWidget> {
                 child: Stack(
                     children: [
                       DrawerWidget(pageID: pageID, docID: docID, activeStrokes: [...pendingStrokes, ...activeStrokes], erasedStrokes: erasedStrokes, laserStrokes: laserStrokes,),
-                      //ActiveDrawer(pageWidth: pageWidth, pageHeight: pageHeight, tiles: tiles, activeStrokes: activeStrokes, page: page, images: page.images),          //drawing currently active strokes, drawing images, manages smooth erasing behavior
                       //VVV  displaying selection outline and selection menu   VVV
                       SelectionDrawer(width: pageWidth, height: pageHeight, selectionStrokes: selectionStrokes, selectionActive: selectionActive, selectionOperation: selectionOperation, selectionColor: selectionColor, deleteSelection: () { deleteSelection(); }, copySelection: () { copySelection();}, colorSelection: () { colorSelection(ref); },),
                       if (settings.debugMode) Positioned(right: 16, bottom: 16, child: Text("$pageID    ${pageIndex + 1}", style: TextStyle(fontSize: 12, color: Colors.grey.shade700),),)       //displaying pagenumber and pageid, NEEDS TO BE HERE SO STYLUS IS RECOGNIZED OVER TEXT AND DOESNT GET OVERLAYED WHILE ERASING
                       else Positioned(right: 16, bottom: 16, child: Text("${pageIndex + 1}", style: TextStyle(fontSize: 12, color: Colors.grey.shade700),),),
-                      // Loading indicator until the Dart renderer has tiles (the Rust renderer is fast enough without).
+                      // Loading indicator until the Dart renderer has tiles (the mesh renderer is fast enough without).
                       if(usesDartRenderer && ref.watch(pageTilesProvider.select((m) => m[(docID: docID, pageID: pageID)]?.isEmpty ?? true)))   Positioned.fill(
                         child: IgnorePointer(
                           child: Center(
@@ -594,7 +593,7 @@ class PageWidgetState extends ConsumerState<PageWidget> {
       scaleCenter = null;
       activeImages = [];
       erasedImages = [];
-      // Rebuild so DrawerWidget sees the cleared lists (the Rust renderer would keep the
+      // Rebuild so DrawerWidget sees the cleared lists (the mesh renderer would keep the
       // selected strokes hidden otherwise).
       if (mounted) setState(() {});
 

@@ -1,24 +1,16 @@
 import 'dart:math';
 import 'dart:ui' as ui;
 
-
 import 'package:betternotes/core/utils/draw_strokes.dart';
 import 'package:flutter/material.dart';
 
-import 'package:flutter/cupertino.dart';
-
 import 'package:betternotes/features/editor/models/page/stroke.dart';
-
-
 import 'package:betternotes/features/editor/models/page/abstract_stroke.dart';
 import 'package:betternotes/features/editor/models/page/point.dart';
 
-
-
-
-import 'dart:core';
-
-class Tile extends ChangeNotifier{
+/// One raster tile of the classic Dart renderer: the stroke pieces it covers and their rendered
+/// images (ink and background), painted by `ActivePainter`.
+class Tile {
   final Rect rect;
   ui.Image? image;
   ui.Image? backgroundImage;
@@ -150,35 +142,6 @@ class Tile extends ChangeNotifier{
 
 
 
-  bool checkIfPointsInRect(Offset p0, Offset p1, double width) {
-    width=width/2;
-    double x0=p0.dx;
-    double x1=p1.dx;
-    double y0=p0.dy;
-    double y1=p1.dy;
-
-    if(p1.dx>=p0.dx) {
-      x1 =p1.dx+width;
-      x0 =p0.dx-width;
-    }
-    else {
-      x1 =p1.dx-width;
-      x0 =p0.dx+width;
-    }
-
-    if(p1.dy>=p0.dy) {
-      y1 =p1.dy+width;
-      y0 =p0.dy-width;
-    }
-    else {
-      y1 =p1.dy-width;
-      y0 =p0.dy+width;
-    }
-
-
-    return rect.overlaps(Rect.fromPoints(Offset(x0, y0), Offset(x1, y1)));
-  }
-
   bool checkIfStrokeInRect(Stroke stroke) {
     List<PointModel> points = stroke.points;
 
@@ -243,73 +206,6 @@ class Tile extends ChangeNotifier{
     }
 
     return false;
-  }
-
-
-
-  void addStrokeAsAbstractStroke(Stroke stroke) {
-
-    final alreadyExists = aStrokes.any((s) => s.strokeID == stroke.strokeID);
-    if (alreadyExists) return;      //abort if stroke is already there
-
-    List<AbstractStroke> newAbstractStrokes = [];
-
-    int j = -1;
-
-    if (stroke.points.length < 2) return;      //Stroke.frozen() pads single-point strokes
-
-    double width = stroke.width;
-
-    for (int i = 0; i < stroke.points.length - 1; i++) {
-
-
-
-      if (width == -1) {
-        width = stroke.points[i].width + 14;
-      }
-
-      if (checkIfPointsInRect(stroke.points[i].pos, stroke.points[i + 1].pos, width)) {
-
-        if (j != i) {
-          newAbstractStrokes.add(AbstractStroke(
-            pointIndexes: {i, i + 1},
-            strokeID: stroke.strokeID,
-          ));
-        } else {
-          newAbstractStrokes.last.pointIndexes.addAll({i, i + 1});
-        }
-
-        j = i + 1;
-      }
-    }
-
-    aStrokes.addAll(newAbstractStrokes);
-  }
-
-
-  void addBackgroundStrokeAsAbstractStroke(Stroke stroke) {
-
-    List<AbstractStroke> newAbstractStrokes = [];
-
-    int j = -1;
-
-    if (stroke.points.length < 2) return;      //Stroke.frozen() pads single-point strokes
-
-    double width = stroke.width;
-
-    for (int i=0; i<stroke.points.length-1; i++) {
-
-      if (checkIfPointsInRect(stroke.points[i].pos, stroke.points[i+1].pos, width)) {
-        if (j!=i) {
-          newAbstractStrokes.add(AbstractStroke(pointIndexes: {i, i+1}, strokeID: stroke.strokeID));
-        } else {
-          newAbstractStrokes.last.pointIndexes.addAll({i, i+1});
-        }
-        j=i+1;
-      }
-    }
-    aBackgroundStrokes.addAll(newAbstractStrokes);
-
   }
 
 

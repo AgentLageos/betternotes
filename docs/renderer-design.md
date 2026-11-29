@@ -1,10 +1,46 @@
 # Renderer: findings, failed attempts, open points
 
-**Status (2026-11-26): all points in section 4 are decided** (sections 4.1–4.13). Next come the
-measurements those decisions require (outside the app), then the roadmap's Phase 5 is rewritten
-to match. *(Before 2026-11-26: every point in section 4 had to be discussed in detail and decided
-with the project owner before any renderer code was written, changed or committed.)* Sections 1–3 are findings, not decisions. The proposals that were tried (texture
-mode, native canvas) are *not* the agreed design.
+**Status (2026-11-29): the mesh renderer is built and is the default on every platform**
+(section 0 describes it as it is now). The classic Dart renderer stays as a fallback the user can
+select (D21). Sections 1–5 are history: the 2026-11-24 spikes that failed (texture mode, native
+canvas; *not* the agreed design), findings, the decisions of 2026-11-26 (section 4) and the M1
+measurements (section 5). Where they differ from section 0, section 0 is current; open work is in
+`ROADMAP.md` (R8–R11).
+
+## 0. The mesh renderer as it is now (2026-11-29)
+
+- **Choice:** **Settings → Editor → Renderer**, "Mesh" (default) / "Classic (fallback)", stored
+  as `renderer` in the settings file (R11-02). Each document picks its renderer when it is opened
+  (`DocumentNotifier.renderer`, from `meshRendererEnabledProvider`); switching applies to
+  documents opened afterwards. Both renderers sit behind the `PageRenderer` interface; the
+  document data doesn't depend on the renderer.
+- **Rust side** (`rust/src/engine/`): `mesh.rs` builds the triangle strip for one stroke
+  (smoothing for freehand strokes only, `Stroke.kind`; round joins and caps; per-point width);
+  `mesh_page.rs` mirrors each open page (strokes in order, hidden strokes, background), builds
+  every stroke at the document's detail level and packs the page into chunks of one colour,
+  ≤ 8k vertices each, merging across colours where no later stroke overlaps (R8-02).
+  `rust/src/api/mesh.rs` is the bridge (`flutter_rust_bridge`): open / close page, add / remove /
+  hide strokes, set background, fetch page meshes (built on a Rust worker thread), mesh for one
+  stroke, detail level.
+- **Dart side:** `MeshPageRenderer` (`lib/features/editor/rendering/mesh_page_renderer.dart`)
+  sends page changes to Rust as deltas and holds the fetched chunks per page (`PageMeshes`).
+  `ActivePainter` (`components/drawer_widget.dart`) paints, in this order: background meshes
+  (line pattern), background image and images, ink meshes, then the strokes being drawn
+  (`meshStroke`, same geometry as the page, so pen-up shows no change), then the laser.
+- **Detail levels** (R8-03): five levels by device pixels per mm (zoom × device pixel ratio),
+  with hysteresis; a page shows its previous level until the new one arrives. An optional
+  coarser overview setting exists for L3/L4 (**Settings → Advanced**).
+- **Tools:** strokes being erased or moved by a selection are hidden in Rust (`meshSetHidden`)
+  and drawn as active strokes (selection) or not at all (eraser). Hit tests for eraser and
+  selection are still in Dart (R10-02, R10-03); the laser is still drawn by the Dart path
+  (R10-04).
+- **Known limits:** every change re-sends all chunks of the page (R8-02); zooming far out over
+  several dense pages can still stutter (R8-03, only really fixable with GPU-side geometry);
+  pages leaving the loaded window drop their meshes (R9-06).
+- **Classic Dart renderer** (fallback, D21): 20 mm raster tiles rendered in an isolate pool
+  (`DartPageRenderer`, `TileRenderer`, `Tile`, `pageTilesProvider`), painted by the same
+  `ActivePainter`; while erasing it skips the touched tiles and redraws their other strokes
+  directly. Frozen at the current tools; new visual features may be mesh-only.
 
 ## 1. Session log 2026-11-24 (R1-06): what was done
 
@@ -347,6 +383,8 @@ mesh build in Dart 90 ms on the tablet. Auto-zoom 1×↔8×, 12 s, 4 s period.
 - **Windows, macOS, iOS:** expected to work (`drawVertices` and the bridge exist there); whether
   mesh edges are smoothed is checked in R5-01. The old Dart renderer stays the default there
   until then.
+  *(Changed 2026-11-29 with the project owner: the mesh renderer is the default on all platforms;
+  R5-01 still checks the edges there, and the Dart renderer can be selected as fallback.)*
 - **Web:** needs the Rust code as WebAssembly with threads and cross-origin isolation (R5-02); low
   priority.
 - **The old Dart renderer is not deleted** (changed 2026-11-27, D21): it is cleaned up and stays

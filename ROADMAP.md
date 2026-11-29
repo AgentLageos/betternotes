@@ -60,6 +60,7 @@ status when work is done, and record new decisions in the "Decisions" section.
 | D19 | `master` is protected by a ruleset: PR required, `checks` must pass, no bypass. No review approval required (single developer). Builds only run on `master`, `v*` tags and manually. | Nothing reaches `master` without passing tests; feature branches get checks on every push. Decided with the project owner 2026-11-27. |
 | D20 | Document integrity is protected by tests that are independent of the file format (round trips, operation sequences with reload) and target behavior, not internals. | The format may still change (alpha); the content must never get lost. |
 | D21 | The mesh renderer becomes the default. The old Dart renderer is cleaned up and kept permanently as a fallback, selectable by hand in the settings (no automatic switching). It is frozen at the current tools: documents must open, display and edit correctly and lose no data; new visual features (highlighter, PDF backgrounds, partial eraser, …) may be mesh-only and degrade gracefully there. Replaces "delete the old renderer" (R5-03, design doc §4.13). | A known-good renderer to switch to if the mesh renderer misbehaves on a device, without doubling the work for new features. Decided with the project owner 2026-11-27. |
+| D22 | The mesh renderer is the default on all platforms now, before the R11-01 tablet check and R5-01, with the renderer choice as a normal setting (R11-02). Settings from before (`meshRenderer`) are ignored, so every device starts on mesh once. | The project owner uses it in normal use and finds it "working pretty nicely"; the classic renderer stays selectable if a device misbehaves. Decided with the project owner 2026-11-29 (changes §4.13 and the order in M4/M5). |
 
 ---
 
@@ -366,7 +367,7 @@ Mechanical work that makes the rest easier. **Prints stay** (see Ground rules).
 
 ---
 
-## CI and integrity tests (next, before continuing with R12-02)
+## CI and integrity tests (done 2026-11-29 except CI-04 secrets and CI-08)
 
 Planned with the project owner 2026-11-27 (D17–D20). Replaces P6-05. Workflows live in
 `.github/workflows/`: `checks.yml` (every branch and PR) and `build.yml` (`master`, `v*` tags,
@@ -578,19 +579,25 @@ thread; R7-05 passes with **~8k-vertex chunks**.
 > (5 pages × 3000 strokes; `BN_PAGES`, `BN_STROKES`, `BN_OUT` change it); import it in the app's file
 > manager (e.g. after `adb push build/perf_test.bnf /sdcard/Download/`).
 
-- [ ] **R12-02** **Next: clean up, document, remove leftovers from the testing phase** before new
-  features. Candidates (check each before deleting):
+- [x] **R12-02** Clean up, document, remove leftovers from the testing phase before new
+  features. Done 2026-11-29. Candidates (check each before deleting):
   - [x] Rust tile renderer removed (2026-11-26, decided by the project owner): `engine/{page,tiles,
     raster,cache,renderer}.rs`, `api/renderer.rs`, its tests and reference images,
     `examples/bench.rs`, and the Dart side (`rust_page_renderer.dart`, `rust_tile_store.dart`,
     `viewport_tracker.dart`, the "Rust renderer" switch). §4.13 still holds for the **Dart**
     renderer (fallback on the other platforms). `tiny-skia` is only a dev dependency now (for
     `examples/mesh_preview.rs`). The R0/R1 notes below describe the removed code (history).
-  - `DrawerWidget`/`ActivePainter`: tile and erase-preview code paths that only the old renderers
-    use; comments that still describe tiles.
+  - [x] `DrawerWidget`/`ActivePainter` (2026-11-29): the tile and erase-preview paths are the
+    classic Dart renderer's (the fallback, D21), so they stay; `ActivePainter.paint` is split into
+    named steps (tile backgrounds, images, ink, tile ink with erase redraw, active strokes, laser)
+    with the drawing order unchanged, and documents which renderer uses what. Removed from `Tile`:
+    `addStrokeAsAbstractStroke`, `addBackgroundStrokeAsAbstractStroke`, `checkIfPointsInRect`
+    (uncalled) and `extends ChangeNotifier` (unused). Comments that still said "replaced by the
+    Rust renderer in Phase 5" fixed.
   - Design doc and roadmap: mark what is history, describe the mesh renderer as it is now.
     - [x] Roadmap: M2–M4 items updated to the current state (2026-11-28).
-    - Design doc still to do.
+    - [x] Design doc (2026-11-29): status header, new §0 "The mesh renderer as it is now";
+      sections 1–5 marked as history; §4.13 note on D22.
 
 ### M2: Rust geometry
 
@@ -687,7 +694,8 @@ thread; R7-05 passes with **~8k-vertex chunks**.
 
 - [~] **R9-01** Mesh renderer behind a developer switch: pages draw page colour, background
   meshes, images and ink meshes under `CustomInteractiveViewer`. **Done** (R12-01; switch in
-  **Settings → Advanced → Mesh renderer (experimental)**, applies to documents opened afterwards).
+  **Settings → Advanced → Mesh renderer (experimental)**, applies to documents opened afterwards;
+  replaced by **Settings → Editor → Renderer** in R11-02).
   **Missing:** pages outside the screen still paint: `DocumentWidget` is a `Column` that paints
   every loaded page. Rust only holds the loaded window (current page ± `lazyLoadRange` = 1), so
   this is cheap today, but matters once more pages stay loaded (R9-06) (R7-01).
@@ -744,7 +752,7 @@ thread; R7-05 passes with **~8k-vertex chunks**.
   leave the loaded window (memory limit); today a page's meshes are dropped when it is hidden and
   rebuilt when it comes back.
 
-### M4: Tools on the mesh renderer (one item each; the switch can't become default before all are done)
+### M4: Tools on the mesh renderer (one item each; the mesh renderer became the default before all are done, D22)
 
 - [x] **R10-01** Shapes and lines: live mesh while dragging, moved into the page at release
   (R12-01).
@@ -762,14 +770,20 @@ thread; R7-05 passes with **~8k-vertex chunks**.
   the intended order (project owner, 2026-11-28) and the same as in the Dart renderer; no
   per-element layer order. Eraser cursor and lasso outline stay Flutter UI (already the case).
 
-### M5: Default on Android and Linux
+### M5: Default (mesh is the default on all platforms since 2026-11-29, D22)
 
 - [ ] **R11-01** Full check on the tablet and on Linux (all tools, no-go list from the design doc
-  §4.1), then the mesh renderer becomes the default there. Other platforms keep the old renderer
-  as default until R5-01.
-- [ ] **R11-02** Renderer choice becomes a normal setting (**Settings → Renderer**: "Mesh"
+  §4.1). *(Changed 2026-11-29, D22: the mesh renderer is already the default on all platforms;
+  this check now finds what has to be fixed rather than gating the default.)*
+- [x] **R11-02** Renderer choice becomes a normal setting (**Settings → Renderer**: "Mesh"
   (default) / "Classic (fallback)") instead of the developer switch. Manual only, no automatic
   switching (D21). Changing it doesn't touch the document data.
+  Done 2026-11-29 (D22): **Settings → Editor → Renderer** (segmented button, hint "applies to
+  documents opened afterwards"); `Settings.renderer` (`RendererChoice.mesh` / `classic`), stored
+  as `renderer` in the settings file; a missing or unknown value means mesh, the old
+  `meshRenderer` key is ignored and removed on the next change. `meshRendererEnabledProvider`
+  defaults to `true`; `random_operations_test` and `undo_redo_test` set it to `false` (document
+  data only, no Rust library needed). Developer switch removed.
 - [ ] **R11-03** Clean up the old Dart renderer as a maintained fallback (D21): remove testing
   leftovers and dead paths, keep it fully behind the `PageRenderer` interface, document what it
   supports (current tools) and what it doesn't (mesh-only features), and make mesh-only features
@@ -795,8 +809,9 @@ thread; R7-05 passes with **~8k-vertex chunks**.
 
 ### M7: Other platforms
 
-- [ ] **R5-01** Build and test on Windows, macOS, iOS, incl. whether mesh edges are smoothed; where
-  it passes, the mesh renderer becomes the default there too. **(low)**
+- [ ] **R5-01** Build and test on Windows, macOS, iOS, incl. whether mesh edges are smoothed.
+  *(Mesh is already the default there since 2026-11-29, D22; Windows needs a check with a CI zip
+  from after that change.)* **(low)**
 - [ ] **R5-02** Web via WASM (threads need cross-origin isolation headers). **(low)**
 - [-] **R5-03** Delete the old Dart renderer (dropped 2026-11-27: it stays as a fallback, D21;
   cleanup in R11-03).

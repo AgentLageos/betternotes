@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:betternotes/core/bnf/bnf_repository.dart';
 import 'package:betternotes/core/providers/global_providers.dart';
 import 'package:betternotes/features/editor/rendering/page_tiles.dart';
+import 'package:betternotes/features/editor/rendering/mesh_page_renderer.dart' show meshRendererEnabledProvider;
 import 'package:betternotes/features/editor/rendering/tile_renderer.dart';
 import 'package:betternotes/features/editor/data/document_file.dart';
 import 'package:betternotes/features/editor/models/page/document_model.dart';
@@ -57,6 +58,8 @@ void main() {
     );
     await (await createDocumentFile(path, model)).close();
     container = ProviderContainer();
+    // Document data only: the classic Dart renderer, which needs no Rust library (the app default is mesh).
+    container.read(meshRendererEnabledProvider.notifier).set(false);
   });
 
   tearDown(() async {
