@@ -1216,7 +1216,7 @@ thread; R7-05 passes with **~8k-vertex chunks**.
   - Tests: `backup_test.dart` (subfolder and marker, mirror incl. rename / move / delete / file
     ↔ folder, temp leftovers, refusal without marker, restore never overwrites, reinstall
     scenario), `document_store_test.dart` (exclusive runs between saves).
-  **Missing:** check on the tablet: uninstall dialog offers to keep the data (HyperOS?), the
+  **Missing:** check on the tablet: uninstall dialog offers to keep the data (crDroid, Android 16), the
   folder permission lasts over restarts, backup to a local folder and to a cloud app (renaming,
   modification times), restore after a reinstall.
 - [x] **P6-08** PDF import (current pdfx path, until M6): progress and resolution (project owner,
