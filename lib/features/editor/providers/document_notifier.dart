@@ -257,8 +257,12 @@ class DocumentNotifier extends Notifier<DocumentModel> {
     }
 
     final removePages = doc.pages.where((page) => !newPages.contains(page)).toList();
+    final saveStart = PerfLog.now();
     unawaited(saveDoc(removePages));         //pages leaving the loaded window
+    final hideStart = PerfLog.now();
     _renderer.hidePages(removePages.map((p) => _key(p.pageID)));
+    PerfLog.log('setCurrentPageIndex: window ${(saveStart - start).toStringAsFixed(1)} ms, save call '
+        '${(hideStart - saveStart).toStringAsFixed(1)} ms, hidePages ${(PerfLog.now() - hideStart).toStringAsFixed(1)} ms');
 
     double placeholderHeight = 0;
     for (int i = 0; i < currentPage - lazyLoadRange && i < doc.pageHeights.length; i++) {
@@ -306,6 +310,7 @@ class DocumentNotifier extends Notifier<DocumentModel> {
       ]);
       toShow.addAll(loadedByID.values.where((p) => state.loadedPage(p.pageID) == p));
     }
+    PerfLog.log('loadWindowPages: state update ${(PerfLog.now() - applyStart).toStringAsFixed(1)} ms');
 
     for (final page in toShow) {
       // A page shown earlier may have changed while the pages were loading.

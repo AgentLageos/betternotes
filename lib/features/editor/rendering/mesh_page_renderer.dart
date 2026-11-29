@@ -93,12 +93,18 @@ class MeshPageRenderer implements PageRenderer {
       return;
     }
     _open[key] = page;
+    final start = PerfLog.now();
+    final background = _strokeData(page.backgroundStrokes);
+    final strokes = _strokeData(page.strokes);
+    final converted = PerfLog.now();
     meshOpenPage(
       doc: key.docID,
       page: key.pageID,
-      background: _strokeData(page.backgroundStrokes),
-      strokes: _strokeData(page.strokes),
+      background: background,
+      strokes: strokes,
     );
+    PerfLog.log('showPage ${key.pageID}: convert ${(converted - start).toStringAsFixed(1)} ms, '
+        'meshOpenPage ${(PerfLog.now() - converted).toStringAsFixed(1)} ms (${strokes.length} strokes)');
     _fetch(key);
   }
 
@@ -106,8 +112,12 @@ class MeshPageRenderer implements PageRenderer {
   void hidePages(Iterable<PageKey> keys) {
     for (final key in keys) {
       if (_open.remove(key) == null) continue;
+      final start = PerfLog.now();
       meshClosePage(doc: key.docID, page: key.pageID);
+      final closed = PerfLog.now();
       _drop(key);
+      PerfLog.log('hidePage ${key.pageID}: meshClosePage ${(closed - start).toStringAsFixed(1)} ms, '
+          'drop meshes ${(PerfLog.now() - closed).toStringAsFixed(1)} ms');
     }
   }
 
