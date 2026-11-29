@@ -1320,7 +1320,7 @@ branch (`editor-tools/tap-to-edit`, project owner's choice).
     merged, hidden, moved, removed), `document_file_test.dart` (round trip, old strokes read as
     pen), `random_operations_test.dart` (ink kept), `mesh_pen_up_test.dart` (marker drawn, stored,
     reopened).
-- [~] **ET-03** Line tool curves. Built 2026-11-29, tablet check open. Decided with the project
+- [x] **ET-03** Line tool curves. Done 2026-11-29, checked on the tablet by the project owner. Decided with the project
   owner:
   - Types line, arrow, **sine**, **zigzag**; **style** solid / dashed / dotted combines with every
     type (line menu). Arrow heads stay solid on dashed arrows (`StrokeDash.solidFrom`).
