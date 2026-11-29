@@ -98,6 +98,14 @@ class DocumentStore {
     return save;
   }
 
+  /// Runs [action] once the saves requested before are done; saves requested meanwhile wait for
+  /// it. The backup (P6-07) copies the file in here, so it never copies a half-written file.
+  Future<T> exclusive<T>(Future<T> Function() action) {
+    final run = _saveChain.then((_) => action());
+    _saveChain = run.then((_) {}, onError: (_) {});
+    return run;
+  }
+
   /// Waits for running saves, compacts the file if that frees enough space and closes it.
   /// Pages not in [keepPages] are dropped from the file (the undo history that could bring them
   /// back ends with the document).

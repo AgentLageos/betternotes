@@ -4,6 +4,7 @@ import 'package:betternotes/features/settings/components/developer_settings.dart
 import 'package:betternotes/features/settings/components/document_settings.dart';
 import 'package:betternotes/features/settings/components/editor_settings.dart';
 import 'package:betternotes/features/settings/components/general_settings.dart';
+import 'package:betternotes/features/settings/components/storage_settings.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -15,6 +16,7 @@ final List<Widget> settingsContents = [
   DesignSettings(),
   EditorSettings(),
   DocumentSettings(),
+  const StorageSettings(),
   const DeveloperSettings(),
   const AboutSettings(),
 ];
@@ -52,6 +54,7 @@ class _SettingsPageState extends State<SettingsPage> {
       language.design,
       language.editor,
       language.document,
+      language.storage,
       language.danger_zone,
       language.about
     ];

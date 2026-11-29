@@ -1210,13 +1210,52 @@ thread; R7-05 passes with **~8k-vertex chunks**.
 - [~] **P6-04** Android release signing: built with CI-04 (`android/key.properties`, see there).
 - [-] **P6-05** CI (GitHub Actions): moved to the CI section (CI-01..CI-08).
 - [ ] **P6-06** README: project status (early), tested platforms, build instructions incl. Rust.
-- [ ] **P6-07** **(high)** Notes are lost on uninstall (data safety). On Android the notes folder
+- [x] **P6-07** **(high)** Notes are lost on uninstall (data safety). On Android the notes folder
   is the app documents directory (private app storage), so uninstalling the app or clearing its data
-  deletes every note; export (P6-03) is the only backup today, and the folder can't be changed in
-  the app (`changeHomeDir` is never called). Options to discuss: a notes folder the user picks
-  (SAF tree URI; needs file access through the URI instead of `dart:io` paths, affects lazy
-  loading and saving), automatic export / backup to a picked folder, Android Auto Backup
-  (size limits). Found 2026-11-29 during P6-03.
+  deletes every note; export (P6-03) was the only backup, and the folder can't be changed in
+  the app (`changeHomeDir` is never called). Found 2026-11-29 during P6-03.
+  **Decided with the project owner 2026-11-29:** A + B of these options: (A) `hasFragileUserData`,
+  (B) automatic backup to a picked folder; not (C) a notes folder picked by the user (SAF tree:
+  the `.bnf` code writes at offsets and appends, would mean rewriting the file I/O for content
+  URIs, uncertain for cloud folders) and not (D) Android Auto Backup (25 MB per app, PDF imports
+  exceed it). Backup only when the user saves (unlikely to uninstall in the middle of work), the
+  backup mirrors the notes folder, a setting, and restore.
+  **Done 2026-11-29 (branch `p6-07/backup`):**
+  - **A:** `android:hasFragileUserData="true"`: Android 10+ offers to keep the app data on uninstall.
+  - **B:** **Settings → Storage → Backup:** choose / change folder, back up now, restore, stop
+    backing up; status "Last backup: …" or the last error. Stored in SharedPreferences
+    (`backupProvider`, `lib/core/backup/backup_notifier.dart`), independent of the notes folder.
+  - Runs after the save button and after closing a document (closing saves), in the background; a
+    failure shows a snackbar (global `scaffoldMessengerKey`) and never blocks saving. Each run
+    mirrors the whole notes folder (`<home>/betternotes`; not `config/`, see P6-01), so renames,
+    deletes, moves and imports from the file manager reach the backup with the next save. Copies a
+    file when its size differs or it is newer than its backup copy; deletes what is gone locally.
+  - Runs while no open document is written (`OpenDocumentsNotifier.whileFilesIdle`, through
+    `DocumentStore.exclusive` in the save chain), so it never copies a half-written `.bnf`.
+  - Files are written under a temporary name (`.bnbackup-tmp`) and replace the old copy only when
+    complete (providers that can't rename: overwritten in place); leftovers are deleted by the
+    next backup and skipped by restore.
+  - **Safety:** the backup goes into its own subfolder `BetterNotes backup` with a marker file
+    (`.betternotes-backup`); a picked folder that has the marker is used directly. The mirror
+    refuses to run without the marker. Picking a folder that already holds a backup asks
+    **Restore** / **Replace backup** / Cancel, so a fresh install can't wipe the backup with its
+    empty notes folder (after an uninstall Android drops the folder permission, so the folder is
+    always picked again).
+  - **Restore** never overwrites: missing notes are copied, identical ones skipped, different
+    ones come back as `name (1).ext` (the import rule).
+  - The sync logic is Dart (`lib/core/backup/backup_sync.dart`) over a small `BackupTarget`
+    interface: `dart:io` on desktop, the Storage Access Framework on Android (`MainActivity`,
+    channel `betternotes/backup`; persistable permission for the picked tree; file contents
+    never cross the channel).
+  - Tests: `backup_test.dart` (subfolder and marker, mirror incl. rename / move / delete / file
+    ↔ folder, temp leftovers, refusal without marker, restore never overwrites, reinstall
+    scenario), `document_store_test.dart` (exclusive runs between saves).
+  - The file manager reloads the current folder when the settings close (restored notes showed
+    up only after navigating; found on the tablet).
+  Checked on the tablet by the project owner 2026-11-29 (crDroid, Android 16): uninstall dialog
+  offers to keep the data, the folder permission lasts over restarts, backup to a local and a
+  cloud folder, restore.
+
 - [x] **P6-08** PDF import (current pdfx path, until M6): progress and resolution (project owner,
   2026-11-29, after a 300+ page PDF). Decided with the project owner: a small banner below the file
   manager's top bar instead of the full-screen loading page; browsing folders and the settings

@@ -33,6 +33,9 @@ class DocumentNotifier extends Notifier<DocumentModel> {
   final int docID;
   late DocumentStore _store;
 
+  /// The document's file.
+  DocumentStore get store => _store;
+
   /// Pages within this distance of the current page are loaded.
   static const int lazyLoadRange = 1;
 

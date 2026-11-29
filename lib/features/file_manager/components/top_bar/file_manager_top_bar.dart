@@ -127,8 +127,9 @@ class FileManagerTopBar extends ConsumerWidget implements PreferredSizeWidget {
                     IconButton(
                       icon: const Icon(Icons.settings),
                       color: Theme.of(context).colorScheme.onPrimary,
-                      onPressed: () {
-                        Navigator.push(context, MaterialPageRoute(builder: (_) => const SettingsPage()));
+                      onPressed: () async {
+                        await Navigator.push(context, MaterialPageRoute(builder: (_) => const SettingsPage()));
+                        onLoadDir(currentDir);      //a restore from the backup (P6-07) may have added notes
                       },
                     ),
                   ],
