@@ -61,6 +61,24 @@ class Stroke {
   /// Whether [points] is known to be unmodifiable (set by [frozen]).
   final bool _isFrozen;
 
+  /// The points as one flat list (x, y, width per point), the form the mesh renderer sends to
+  /// Rust. Built once for [frozen] strokes (their points can't change), so it can be prepared
+  /// when a page is decoded in the background (R9-07) instead of on the UI thread; built fresh
+  /// on every call for a stroke still being drawn.
+  Float32List get meshPoints => _isFrozen ? _meshPoints : _packPoints(points);
+  late final Float32List _meshPoints = _packPoints(points);
+
+  static Float32List _packPoints(List<PointModel> points) {
+    final result = Float32List(points.length * 3);
+    var i = 0;
+    for (final p in points) {
+      result[i++] = p.pos.dx;
+      result[i++] = p.pos.dy;
+      result[i++] = p.width;
+    }
+    return result;
+  }
+
   Stroke copyWith({
     Color? color,
     double? width,
