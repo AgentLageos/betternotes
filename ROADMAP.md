@@ -1345,7 +1345,7 @@ branch (`editor-tools/tap-to-edit`, project owner's choice).
     solid). Classic renderer (D21): drawn solid.
   - Tests: `dash.rs`, `line_curve_test.dart`, `document_file_test.dart` / `random_operations_test.dart`
     (dash round trip), `mesh_pen_up_test.dart` (draw a sine, drag the amplitude, commit, remembered).
-- [~] **ET-04** Pencil pen type. Built 2026-11-29, tablet check open. Decided with the project
+- [x] **ET-04** Pencil pen type. Done 2026-11-29, checked on the tablet by the project owner ("its good"). Decided with the project
   owner:
   - **Grain texture** fixed to the page (`rendering/pencil_grain.dart`: smoothed value noise,
     256 px over 6 mm, one texture **per colour**, made on first use; plain colour at the grain's
