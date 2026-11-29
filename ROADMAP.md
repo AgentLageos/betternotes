@@ -426,8 +426,14 @@ manual).
   app is more finished. Test device for iOS later: iPad 6th gen, iPadOS 17 (its last version; Flutter
   3.47 needs iOS 15, `ios/` still says 12.0 and needs raising). Without a Mac: unsigned `.ipa` from
   CI + SideStore with a free Apple ID (7-day signatures), or TestFlight with the paid account.
-- [ ] **CI-07** Windows build (`flutter build windows`, zip of the release folder). Installer
+- [x] **CI-07** Windows build (`flutter build windows`, zip of the release folder). Installer
   (MSIX / Inno Setup) later. **(low)**
+  Built 2026-11-29 (`windows` job in `build.yml`, `windows-latest`, bash steps, archive with
+  `Compress-Archive`): `betternotes-<ref>-windows-x64.zip` with a `betternotes/` folder (run
+  `betternotes\betternotes.exe`), attached to releases. Unsigned: SmartScreen warns on the first
+  start. First Windows build of the project; can't be built locally (no Windows machine).
+  Done 2026-11-29: green in the PR; tested by the project owner on a ThinkPad E14 Gen 5 (AMD):
+  runs, performance good.
 - [ ] **CI-08** macOS / iOS. Unsigned macOS builds work on GitHub's macOS runners; iOS needs a paid
   Apple Developer account for signing. **(low, future)**
 
@@ -910,7 +916,7 @@ thread; R7-05 passes with **~8k-vertex chunks**.
 
 ## Flutter update
 
-- [~] **FU-01** Update Flutter 3.47.6 → 3.50.1 (for R9-08; planned and decided with the project
+- [x] **FU-01** Update Flutter 3.47.6 → 3.50.1 (for R9-08; planned and decided with the project
   owner 2026-11-29). The local SDK (`~/files/flutter`, git checkout) is switched to the tag
   (no other projects use it; back: `git checkout 3.47.6`). 3.50.1 aborts Android builds with AGP
   < 9.1.1 and Kotlin < 2.4.10 (`DependencyVersionChecker.kt`): AGP 9.0.1 → 9.3.1, Kotlin
@@ -928,7 +934,8 @@ thread; R7-05 passes with **~8k-vertex chunks**.
   locally Gradle runs on Android Studio's JBR 25, CI now uses Temurin 25. Flutter warns that
   applying the Kotlin Gradle plugin will break in a future version (migrate to built-in Kotlin,
   FU-03). **Missing:** green CI, frame rates of BetterNotes
-  on Linux, check on the tablet.
+  on Linux, check on the tablet. Done 2026-11-29: PR #4 green (checks, APK, Linux); checked by the
+  project owner on the tablet and on Linux ("everything works"), merged.
 - [ ] **FU-02** Material/Cupertino out of the Flutter core (deprecated since 3.47, warned from
   3.50): `package:flutter/material.dart` → `package:material_ui/material_ui.dart` (57 imports),
   `cupertino.dart` → `cupertino_ui`, `GlobalMaterialLocalizations` / `GlobalCupertinoLocalizations`
