@@ -1156,6 +1156,144 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The note could not be opened. It may be damaged or saved by an older version of BetterNotes.\n\n{error}'**
   String open_failed_message(String error);
+
+  /// No description provided for @storage.
+  ///
+  /// In en, this message translates to:
+  /// **'Storage'**
+  String get storage;
+
+  /// No description provided for @backup.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup'**
+  String get backup;
+
+  /// No description provided for @backup_explanation.
+  ///
+  /// In en, this message translates to:
+  /// **'Notes are stored inside the app. Uninstalling the app or clearing its data deletes them. A backup folder keeps a copy that is updated every time you save. Pick a folder on the device or in a cloud app; BetterNotes creates a \"BetterNotes backup\" folder in it.'**
+  String get backup_explanation;
+
+  /// No description provided for @backup_folder.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup folder'**
+  String get backup_folder;
+
+  /// No description provided for @backup_no_folder.
+  ///
+  /// In en, this message translates to:
+  /// **'No backup folder. Your notes are not backed up.'**
+  String get backup_no_folder;
+
+  /// No description provided for @backup_pick_folder.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose folder'**
+  String get backup_pick_folder;
+
+  /// No description provided for @backup_change_folder.
+  ///
+  /// In en, this message translates to:
+  /// **'Change folder'**
+  String get backup_change_folder;
+
+  /// No description provided for @backup_remove_folder.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop backing up'**
+  String get backup_remove_folder;
+
+  /// No description provided for @backup_remove_confirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop backing up? The backup folder and its files are kept.'**
+  String get backup_remove_confirm;
+
+  /// No description provided for @backup_now.
+  ///
+  /// In en, this message translates to:
+  /// **'Back up now'**
+  String get backup_now;
+
+  /// No description provided for @backup_running.
+  ///
+  /// In en, this message translates to:
+  /// **'Backing up…'**
+  String get backup_running;
+
+  /// No description provided for @backup_last.
+  ///
+  /// In en, this message translates to:
+  /// **'Last backup: {time}'**
+  String backup_last(String time);
+
+  /// No description provided for @backup_never.
+  ///
+  /// In en, this message translates to:
+  /// **'Not backed up yet'**
+  String get backup_never;
+
+  /// No description provided for @backup_failed.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup failed: {error}'**
+  String backup_failed(String error);
+
+  /// No description provided for @backup_done.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup finished'**
+  String get backup_done;
+
+  /// No description provided for @backup_restore.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore from backup'**
+  String get backup_restore;
+
+  /// No description provided for @backup_restore_confirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy the notes from the backup folder into the app? Notes in the app are never overwritten: if a note differs from its backup, the backup comes back as \"name (1)\".'**
+  String get backup_restore_confirm;
+
+  /// No description provided for @backup_restore_done.
+  ///
+  /// In en, this message translates to:
+  /// **'Notes restored from the backup'**
+  String get backup_restore_done;
+
+  /// No description provided for @backup_restore_failed.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore failed: {error}'**
+  String backup_restore_failed(String error);
+
+  /// No description provided for @backup_existing_title.
+  ///
+  /// In en, this message translates to:
+  /// **'This folder already contains a backup'**
+  String get backup_existing_title;
+
+  /// No description provided for @backup_existing_message.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore it first (notes in the app are kept, nothing is overwritten), or replace the backup with the notes on this device? Replacing deletes notes in the backup that are not in the app.'**
+  String get backup_existing_message;
+
+  /// No description provided for @backup_existing_restore.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore'**
+  String get backup_existing_restore;
+
+  /// No description provided for @backup_existing_replace.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace backup'**
+  String get backup_existing_replace;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

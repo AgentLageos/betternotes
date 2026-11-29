@@ -74,4 +74,36 @@ void main() {
       await store.close({page.pageID});
     });
   });
+
+  // The backup (P6-07) copies the file inside exclusive(): it must start after the saves requested
+  // before it, and saves requested meanwhile must wait, so it never copies a half-written file.
+  testWidgets('exclusive runs between saves', (tester) async {
+    await tester.runAsync(() async {
+      final path = p.join(dir.path, 'doc.bnf');
+      final page = PageModel(pageWidth: 210, pageHeight: 100);
+      final doc = DocumentModel(pages: [page], created: DateTime(2026), author: 'a', title: 't',
+          pageList: [page.pageID], pageHeights: [100]);
+      await (await createDocumentFile(path, doc)).close();
+      final store = await DocumentStore.open(path);
+      final stroke = Stroke(color: Colors.black, width: 1,
+          points: [PointModel(pos: const Offset(1, 1), width: 1), PointModel(pos: const Offset(2, 2), width: 1)]).frozen();
+      final first = page.copyWith(strokes: [stroke]);
+      final second = page.copyWith(strokes: [stroke, stroke.copy()]);
+
+      final initial = await File(path).length();
+      unawaited(store.save([first], () => doc.copyWith(pages: [first]).toMetadata()));
+      late int duringCopy;
+      final copied = store.exclusive(() async {
+        duringCopy = await File(path).length();
+        expect(duringCopy, greaterThan(initial), reason: 'the save requested before is written');
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+        expect(await File(path).length(), duringCopy, reason: 'no write while the copy runs');
+      });
+      final saved = store.save([second], () => doc.copyWith(pages: [second]).toMetadata());
+      await copied;
+      await saved;
+      expect(await File(path).length(), greaterThan(duringCopy), reason: 'the save requested meanwhile ran afterwards');
+      await store.close({page.pageID});
+    });
+  });
 }
