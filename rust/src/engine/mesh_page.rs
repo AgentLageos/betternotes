@@ -27,7 +27,7 @@ use std::sync::{Arc, Mutex};
 use super::geometry::Point;
 use super::marker;
 use super::dash::Dash;
-use super::mesh::{stroke_mesh_dashed, stroke_mesh_rough, MeshParams, StrokeMesh, NO_ROUND_JOINS};
+use super::mesh::{stroke_mesh_dashed, MeshParams, StrokeMesh, NO_ROUND_JOINS};
 
 /// Soft size limit of a chunk (R7-05: ~8k vertices keeps re-sending a chunk under 1 ms).
 pub const CHUNK_VERTICES: usize = 8000;
@@ -127,10 +127,10 @@ pub struct StrokeInput {
 impl StrokeInput {
     /// The stroke's mesh with the given parameters (dashed if it has a pattern, merged if pencil).
     pub fn mesh(&self, params: &MeshParams) -> StrokeMesh {
+        let mesh = stroke_mesh_dashed(&self.points, self.smooth, self.dash.as_ref(), params);
         if !self.pencil {
-            return stroke_mesh_dashed(&self.points, self.smooth, self.dash.as_ref(), params);
+            return mesh;
         }
-        let mesh = stroke_mesh_rough(&self.points, self.smooth, params);
         let mut merged = marker::merge(&[&mesh]);
         merged.outline = mesh.outline;
         merged
@@ -1061,23 +1061,7 @@ mod tests {
         let pen_area = area(&m.ink.iter().filter(|c| !c.pencil).cloned().collect::<Vec<_>>());
         // Same shape: the pen mesh counts the overlaps, the pencil mesh doesn't.
         assert!(pencil_area < pen_area - 1.0, "pencil {pencil_area} pen {pen_area}");
-        let single = marker::merge(&[&crate::engine::mesh::stroke_mesh_rough(&pencil.points, false, &pages.params(0))]);
+        let single = marker::merge(&[&pen.mesh(&pages.params(0))]);
         assert!((pencil_area - chunk_area(&{ let mut c = Vec::new(); append(&mut c, 0, &single); c })).abs() < 0.01);
-    }
-
-    // ET-04: the rough pencil edge is the same every time (stroke being drawn and stored stroke
-    // match) and only moves the edge a little (area within 10 % of the plain stroke).
-    #[test]
-    fn rough_pencil_edge_is_deterministic_and_small() {
-        use crate::engine::mesh::stroke_mesh_rough;
-        let pts: Vec<Point> = (0..60).map(|i| Point::new(i as f32 * 0.3, (i as f32 * 0.2).sin() * 2.0, 0.6)).collect();
-        let p = params(0, false);
-        let a = stroke_mesh_rough(&pts, true, &p);
-        assert_eq!(a, stroke_mesh_rough(&pts, true, &p));
-        let mesh_area = |m: &StrokeMesh| { let mut c = Vec::new(); append(&mut c, 0, &marker::merge(&[m])); chunk_area(&c) };
-        let plain = mesh_area(&stroke_mesh(&pts, true, &p));
-        let rough = mesh_area(&a);
-        assert!((rough - plain).abs() < plain * 0.1, "plain {plain} rough {rough}");
-        assert_ne!(a.positions, stroke_mesh(&pts, true, &p).positions);
     }
 }

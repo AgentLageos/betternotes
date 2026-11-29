@@ -114,105 +114,19 @@ impl StrokeMesh {
 /// without it the input points are connected by straight segments (shapes, lines).
 pub fn stroke_mesh(points: &[Point], smooth: bool, params: &MeshParams) -> StrokeMesh {
     let mut mesh = StrokeMesh::default();
-    let line = center_line(points, smooth, params);
-    if line.is_empty() {
-        return mesh;
-    }
-    build_outline(&mut mesh, &line, params);
-    mesh.outline = line;
-    mesh
-}
-
-/// The line a stroke is built around: input points reduced (coarse levels) and smoothed.
-fn center_line(points: &[Point], smooth: bool, params: &MeshParams) -> Vec<Point> {
     let mut input = without_duplicates(points);
     if input.is_empty() {
-        return input;
+        return mesh;
     }
     if params.point_tolerance > 0.0 && input.len() > 2 {
         let keep = douglas_peucker(&input, params.point_tolerance);
         input = input.into_iter().zip(keep).filter(|(_, k)| *k).map(|(p, _)| p).collect();
     }
     let line = if smooth { catmull_rom(&input, params.tolerance) } else { input };
-    without_duplicates(&line)
-}
-
-/// Pencil (ET-04): a stroke with a rough, graphite-like edge. The center line is resampled finely
-/// and each point's width and sideways position get a little smooth noise along the stroke, so
-/// both edges become irregular. The noise depends only on the stroke itself (distance along it,
-/// seeded by its first point), so the stroke being drawn, the stored stroke and every detail level
-/// get the same edge. The outline (hit tests) is the plain center line.
-pub fn stroke_mesh_rough(points: &[Point], smooth: bool, params: &MeshParams) -> StrokeMesh {
-    let mut mesh = StrokeMesh::default();
-    let line = center_line(points, smooth, params);
-    if line.is_empty() {
-        return mesh;
-    }
-    let rough = if line.len() >= 2 { roughen(&line, params.tolerance) } else { line.clone() };
-    build_outline(&mut mesh, &rough, params);
+    let line = without_duplicates(&line);
+    build_outline(&mut mesh, &line, params);
     mesh.outline = line;
     mesh
-}
-
-/// Distance between resampled points (mm) at fine levels; coarser levels use a few tolerances.
-const ROUGH_STEP: f32 = 0.12;
-/// Wavelength of the edge noise (mm).
-const ROUGH_WAVE: f32 = 0.45;
-/// Width varies by up to this fraction, the center moves sideways by up to this fraction of the width.
-const ROUGH_WIDTH: f32 = 0.18;
-const ROUGH_SHIFT: f32 = 0.08;
-
-fn roughen(line: &[Point], tolerance: f32) -> Vec<Point> {
-    let step = ROUGH_STEP.max(tolerance * 3.0);
-    let seed = hash2((line[0].x * 1000.0) as i64 as u64, (line[0].y * 1000.0) as i64 as u64);
-    // Resample by distance along the line (endpoints kept).
-    let mut samples: Vec<(f32, Point)> = vec![(0.0, line[0])];
-    let mut along = 0.0f32;
-    let mut next = step;
-    for w in line.windows(2) {
-        let (a, b) = (w[0], w[1]);
-        let len = dist(a, b);
-        while next < along + len {
-            let t = (next - along) / len;
-            samples.push((next, Point::new(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.width + (b.width - a.width) * t)));
-            next += step;
-        }
-        along += len;
-    }
-    let last = *line.last().unwrap();
-    if dist(samples.last().unwrap().1, last) > 1e-4 {
-        samples.push((along, last));
-    }
-    let n = samples.len();
-    (0..n)
-        .map(|i| {
-            let (s, p) = samples[i];
-            let (prev, next) = (samples[i.saturating_sub(1)].1, samples[(i + 1).min(n - 1)].1);
-            let (dx, dy) = (next.x - prev.x, next.y - prev.y);
-            let len = (dx * dx + dy * dy).sqrt().max(1e-6);
-            let (nx, ny) = (-dy / len, dx / len);
-            let width = p.width * (1.0 + ROUGH_WIDTH * noise(seed, s / ROUGH_WAVE));
-            let shift = p.width * ROUGH_SHIFT * noise(seed ^ 0x9e37_79b9_7f4a_7c15, s / ROUGH_WAVE);
-            Point::new(p.x + nx * shift, p.y + ny * shift, width)
-        })
-        .collect()
-}
-
-fn hash2(a: u64, b: u64) -> u64 {
-    let mut h = a.wrapping_mul(0x9e37_79b9_7f4a_7c15) ^ b.wrapping_mul(0xc2b2_ae3d_27d4_eb4f);
-    h ^= h >> 31;
-    h = h.wrapping_mul(0xbf58_476d_1ce4_e5b9);
-    h ^ (h >> 29)
-}
-
-/// Smooth value noise in [-1, 1] at position `x` (lattice spacing 1).
-fn noise(seed: u64, x: f32) -> f32 {
-    let i = x.floor();
-    let f = x - i;
-    let v = |k: i64| (hash2(seed, k as u64) >> 40) as f32 / (1u64 << 24) as f32 * 2.0 - 1.0;
-    let (a, b) = (v(i as i64), v(i as i64 + 1));
-    let t = f * f * (3.0 - 2.0 * f);
-    a + (b - a) * t
 }
 
 /// Mesh of a stroke with a dash pattern (ET-03): each piece of [`dash::pieces`] meshed like a
