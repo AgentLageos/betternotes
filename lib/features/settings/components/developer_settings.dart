@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 import '../../../l10n/app_localizations.dart';
+import '../models/settings.dart';
 
 class DeveloperSettings extends ConsumerStatefulWidget {
   const DeveloperSettings({super.key});
@@ -54,6 +55,23 @@ class _DeveloperSettingsState extends ConsumerState<DeveloperSettings> {
         ),
 
 
+        ListTile(
+          title: Text(language.pdf_resolution),
+          subtitle: Text(language.pdf_resolution_hint),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: SegmentedButton<int>(
+            segments: [
+              for (final r in Settings.pdfResolutions)
+                ButtonSegment(value: r, label: Text('$r× (${r * 72} dpi)')),
+            ],
+            selected: {settings.pdfPixelsPerPoint},
+            onSelectionChanged: (value) async {
+              await ref.read(settingsProvider.notifier).setPdfPixelsPerPoint(value.first);
+            },
+          ),
+        ),
 
         const SizedBox(height: 20),
 

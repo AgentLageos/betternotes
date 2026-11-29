@@ -437,6 +437,18 @@ abstract class AppLocalizations {
   /// **'Mesh renderer: fewer vertices when zoomed far out; small loops look angular'**
   String get coarse_overview_hint;
 
+  /// No description provided for @pdf_resolution.
+  ///
+  /// In en, this message translates to:
+  /// **'PDF import resolution'**
+  String get pdf_resolution;
+
+  /// No description provided for @pdf_resolution_hint.
+  ///
+  /// In en, this message translates to:
+  /// **'Pixels per PDF point for newly imported pages. Higher is sharper but uses more memory and storage and imports slower.'**
+  String get pdf_resolution_hint;
+
   /// No description provided for @manage_app_permissions.
   ///
   /// In en, this message translates to:
@@ -976,6 +988,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The PDF could not be imported.\n\n{error}'**
   String import_pdf_failed(String error);
+
+  /// No description provided for @pdf_import_progress.
+  ///
+  /// In en, this message translates to:
+  /// **'Importing {name}: {done} / {total} pages. Keep the app open.'**
+  String pdf_import_progress(String name, int done, int total);
+
+  /// No description provided for @pdf_import_opening.
+  ///
+  /// In en, this message translates to:
+  /// **'Opening {name}…'**
+  String pdf_import_opening(String name);
+
+  /// No description provided for @pdf_import_done.
+  ///
+  /// In en, this message translates to:
+  /// **'Imported {name}'**
+  String pdf_import_done(String name);
+
+  /// No description provided for @pdf_import_wait.
+  ///
+  /// In en, this message translates to:
+  /// **'Please wait until the PDF import is finished.'**
+  String get pdf_import_wait;
 
   /// No description provided for @invalid_input.
   ///

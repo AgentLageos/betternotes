@@ -180,6 +180,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get coarse_overview_hint => 'Mesh renderer: fewer vertices when zoomed far out; small loops look angular';
 
   @override
+  String get pdf_resolution => 'PDF import resolution';
+
+  @override
+  String get pdf_resolution_hint => 'Pixels per PDF point for newly imported pages. Higher is sharper but uses more memory and storage and imports slower.';
+
+  @override
   String get manage_app_permissions => 'Manage App Permissions';
 
   @override
@@ -450,6 +456,24 @@ class AppLocalizationsEn extends AppLocalizations {
   String import_pdf_failed(String error) {
     return 'The PDF could not be imported.\n\n$error';
   }
+
+  @override
+  String pdf_import_progress(String name, int done, int total) {
+    return 'Importing $name: $done / $total pages. Keep the app open.';
+  }
+
+  @override
+  String pdf_import_opening(String name) {
+    return 'Opening $name…';
+  }
+
+  @override
+  String pdf_import_done(String name) {
+    return 'Imported $name';
+  }
+
+  @override
+  String get pdf_import_wait => 'Please wait until the PDF import is finished.';
 
   @override
   String get invalid_input => 'Invalid input';
