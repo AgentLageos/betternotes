@@ -775,9 +775,16 @@ thread; R7-05 passes with **~8k-vertex chunks**.
   Result: page changes miss 1–2 frames (16–25 ms) instead of 5–12; project owner: "the lag spike
   is pretty much gone", good enough. **Still open, not needed now:** the frame build at a page
   switch (11–16 ms, probably building the new page widgets; needs a timeline first);
-  `meshOpenPage` (4–8 ms, the bridge copies 3000 stroke objects; flat arrays would need an API
-  change); flings are short (5000 px/s travels ~450 px in ~0.4 s; friction and curve from
+  `meshOpenPage` (4–8 ms); flings are short (5000 px/s travels ~450 px in ~0.4 s; friction and curve from
   Flutter's `InteractiveViewer`), and the fling after a pinch and the skipped last step above.
+  **Tried and dropped (2026-11-29): strokes as flat lists over the bridge** (one `MeshStrokes`
+  with ids, colours, smooth flags, point counts and all points instead of one `MeshStroke` per
+  stroke). Measured on the tablet per page open: building the lists in Dart 0.9 → 3.8 ms,
+  `meshOpenPage` 5.7 → 2.6 ms, total 6.6 → 6.4 ms, no gain; the project owner found it felt worse.
+  Building the flat lists (one more copy of all points) costs what the transfer saves, and part of
+  `meshOpenPage` is Rust converting the points into its own structs (a desktop benchmark of
+  `open_page` alone, 0.02 ms, had left that out). Don't propose it again (e.g. for R10-02) without
+  first benchmarking the whole call including the Dart side.
 - [ ] **R9-08** **(high)** Linux: the editor is slow in large windows (project owner, 2026-11-28:
   "everything in the editor", drawing most; mouse input). **Measured, not caused by BetterNotes:**
   temporary measurement build (input events, widget builds, paint time, frame timings; removed
