@@ -363,6 +363,24 @@ class AppLocalizationsDe extends AppLocalizations {
   String get fade_out => 'Nachbrennen';
 
   @override
+  String get laser_color => 'Farbe';
+
+  @override
+  String get laser_end => 'Nach dem Zeichnen';
+
+  @override
+  String get laser_end_fade => 'Ausblenden';
+
+  @override
+  String get laser_end_trail => 'Spur';
+
+  @override
+  String get laser_end_instant => 'Verschwinden';
+
+  @override
+  String get laser_trail_duration => 'Spurdauer';
+
+  @override
   String get adjust_stroke_width => 'Linienbreite anpassen';
 
   @override

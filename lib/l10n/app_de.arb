@@ -143,6 +143,12 @@
     "leave_trail": "Pfad hinterlassen",
     "fade_out_duration": "Nachbrenndauer",
     "fade_out": "Nachbrennen",
+    "laser_color": "Farbe",
+    "laser_end": "Nach dem Zeichnen",
+    "laser_end_fade": "Ausblenden",
+    "laser_end_trail": "Spur",
+    "laser_end_instant": "Verschwinden",
+    "laser_trail_duration": "Spurdauer",
 
     "adjust_stroke_width": "Linienbreite anpassen",
     "select_color": "Farbe auswählen",

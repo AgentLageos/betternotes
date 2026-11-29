@@ -181,7 +181,7 @@ class ToolButton extends ConsumerWidget {   //widget for displaying tools
         ),
         child: Icon(
           Icons.light_mode_outlined,
-          color: iconColor,
+          color: tool.color,          //each laser tool shows its own colour
         ),
       );
     }
