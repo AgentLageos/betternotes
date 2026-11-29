@@ -117,17 +117,22 @@ List<MeshChunk> meshStroke({required MeshStroke stroke, required int level}) =>
 /// Triangles of one colour; `indices` refer to x, y pairs in `positions`.
 class MeshChunk {
   final int color;
+
+  /// Pencil strokes: drawn see-through with the grain texture of their colour.
+  final bool pencil;
   final Float32List positions;
   final Uint16List indices;
 
   const MeshChunk({
     required this.color,
+    required this.pencil,
     required this.positions,
     required this.indices,
   });
 
   @override
-  int get hashCode => color.hashCode ^ positions.hashCode ^ indices.hashCode;
+  int get hashCode =>
+      color.hashCode ^ pencil.hashCode ^ positions.hashCode ^ indices.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -135,6 +140,7 @@ class MeshChunk {
       other is MeshChunk &&
           runtimeType == other.runtimeType &&
           color == other.color &&
+          pencil == other.pencil &&
           positions == other.positions &&
           indices == other.indices;
 }
@@ -210,6 +216,9 @@ class MeshStroke {
   final double dashOn;
   final double dashOff;
   final int solidFrom;
+
+  /// Pencil (ET-04): merged overlap-free per stroke, chunks marked [`MeshChunk::pencil`].
+  final bool pencil;
   final Float32List points;
 
   const MeshStroke({
@@ -220,6 +229,7 @@ class MeshStroke {
     required this.dashOn,
     required this.dashOff,
     required this.solidFrom,
+    required this.pencil,
     required this.points,
   });
 
@@ -232,6 +242,7 @@ class MeshStroke {
       dashOn.hashCode ^
       dashOff.hashCode ^
       solidFrom.hashCode ^
+      pencil.hashCode ^
       points.hashCode;
 
   @override
@@ -246,5 +257,6 @@ class MeshStroke {
           dashOn == other.dashOn &&
           dashOff == other.dashOff &&
           solidFrom == other.solidFrom &&
+          pencil == other.pencil &&
           points == other.points;
 }

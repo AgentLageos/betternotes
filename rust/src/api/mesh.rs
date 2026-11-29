@@ -12,6 +12,7 @@ use flutter_rust_bridge::frb;
 
 use crate::engine::geometry::Point;
 use crate::engine::dash::Dash;
+use crate::engine::mesh::stroke_mesh_dashed;
 use crate::engine::mesh_page::{self, ColorChunk, MeshPages, StrokeInput};
 
 static PAGES: LazyLock<MeshPages> = LazyLock::new(MeshPages::default);
@@ -30,12 +31,16 @@ pub struct MeshStroke {
     pub dash_on: f32,
     pub dash_off: f32,
     pub solid_from: u32,
+    /// Pencil (ET-04): merged overlap-free per stroke, chunks marked [`MeshChunk::pencil`].
+    pub pencil: bool,
     pub points: Vec<f32>,
 }
 
 /// Triangles of one colour; `indices` refer to x, y pairs in `positions`.
 pub struct MeshChunk {
     pub color: u32,
+    /// Pencil strokes: drawn see-through with the grain texture of their colour.
+    pub pencil: bool,
     pub positions: Vec<f32>,
     pub indices: Vec<u16>,
 }
@@ -60,6 +65,7 @@ fn input(s: MeshStroke) -> StrokeInput {
         color: s.color,
         smooth: s.smooth,
         marker: s.marker,
+        pencil: s.pencil,
         dash: (s.dash_off > 0.0).then_some(Dash { on: s.dash_on, off: s.dash_off, solid_from: s.solid_from as usize }),
         points: s.points.chunks_exact(3).map(|p| Point::new(p[0], p[1], p[2])).collect(),
     }
@@ -70,7 +76,7 @@ fn inputs(strokes: Vec<MeshStroke>) -> Vec<StrokeInput> {
 }
 
 fn chunk(c: ColorChunk) -> MeshChunk {
-    MeshChunk { color: c.color, positions: c.positions, indices: c.indices }
+    MeshChunk { color: c.color, pencil: c.pencil, positions: c.positions, indices: c.indices }
 }
 
 /// Drops all pages (after a hot restart Rust may still hold pages of the previous run).
@@ -156,10 +162,13 @@ pub fn mesh_level_for(px_per_mm: f32, current: u32) -> u32 {
 #[frb(sync)]
 pub fn mesh_stroke(stroke: MeshStroke, level: u32) -> Vec<MeshChunk> {
     let s = input(stroke);
-    let mesh = s.mesh(&PAGES.params(level as usize));
+    // Pencil strokes are not merged here (this runs on the UI thread at every pen move and the
+    // merge grows with the stroke): Dart draws them in a layer with replacing blend, which covers
+    // each pixel once like the merged page mesh (ET-04).
+    let mesh = stroke_mesh_dashed(&s.points, s.smooth, s.dash.as_ref(), &PAGES.params(level as usize));
     let mut chunks = Vec::new();
     if !mesh.indices.is_empty() {
-        mesh_page::append(&mut chunks, s.color, &mesh);
+        mesh_page::append_stroke(&mut chunks, s.color, s.pencil, &mesh);
     }
     chunks.into_iter().map(chunk).collect()
 }

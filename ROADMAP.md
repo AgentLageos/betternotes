@@ -1345,5 +1345,25 @@ branch (`editor-tools/tap-to-edit`, project owner's choice).
     solid). Classic renderer (D21): drawn solid.
   - Tests: `dash.rs`, `line_curve_test.dart`, `document_file_test.dart` / `random_operations_test.dart`
     (dash round trip), `mesh_pen_up_test.dart` (draw a sine, drag the amplitude, commit, remembered).
-- [ ] **ET-04** Pencil pen type, last (likely the hardest; a textured look failed the frame-rate
-  gate on the tablet, design doc run 2). Discuss the look before building.
+- [~] **ET-04** Pencil pen type. Built 2026-11-29, tablet check open. Decided with the project
+  owner:
+  - **Grain texture** fixed to the page (`rendering/pencil_grain.dart`: smoothed value noise,
+    256 px over 6 mm, one texture **per colour**, made on first use; plain colour at the grain's
+    average until it is ready). Pressure changes the **width** (fountain pen rule). Opacity
+    `Stroke.pencilOpacity` (0.8) on top of the grain.
+  - **Overlaps of different strokes get darker** (graphite), a stroke **never darkens where it
+    overlaps itself**: Rust merges each pencil stroke on its own (`StrokeInput::mesh`, the marker's
+    union), cached per level like every mesh. Pencil chunks are kept apart from pen chunks of the
+    same colour (`ColorChunk.pencil`) but stay in drawing order. The stroke being drawn is not
+    merged (UI thread, grows with the stroke): it goes into a layer with replacing blend
+    (overlapping triangles write the same grain pixel), shown at the pencil opacity — the same
+    picture as the merged mesh after pen-up.
+  - Measured 2026-11-29 on the tablet (throwaway benchmark, OpenGLES, pages fully in pencil):
+    1 page zoom 1×↔8× no cost (962/960). 6 pages: white grain + `ColorFilter` 449 frames over
+    budget vs plain pencil 268–278 — the colour filter costs per draw call (same pattern as the
+    R8-03 finding: zoomed out it's draw calls, not pixels); a **pre-coloured texture without filter
+    272** (as fast as plain). Merge per stroke (3000 strokes, arm64): L0 +347 ms, L1 +134 ms, L2
+    +89 ms, L4 +44 ms on the worker thread, once per stroke and level.
+  - Classic renderer (D21): see-through colour, no grain.
+  - Tests: `pencil_strokes_are_overlap_free_and_kept_apart` (Rust), round trips with pencil ink,
+    `mesh_pen_up_test.dart` (pencil drawn and stored).

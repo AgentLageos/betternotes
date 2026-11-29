@@ -16,6 +16,7 @@ import '../models/page/image_model.dart';
 import '../models/page/tile.dart';
 import '../rendering/page_tiles.dart';
 import '../rendering/mesh_page_renderer.dart';
+import '../rendering/pencil_grain.dart';
 import 'laser_trail.dart';
 import '../editing/line_curve.dart';
 
@@ -242,7 +243,8 @@ class PagePainter extends CustomPainter {
     required this.page,
     required this.debugMode,
   }) : _liveMarkers = live?.markers() ?? const [],
-       super(repaint: Listenable.merge([meshes, live?.markerChanges]));
+       // the grain: pencil chunks drawn plain until their texture is ready (ET-04)
+       super(repaint: Listenable.merge([meshes, live?.markerChanges, if (meshes != null) PencilGrain.instance]));
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -386,7 +388,8 @@ class LivePainter extends CustomPainter {
   /// Document of the page (the mesh renderer's detail level is per document).
   final int docID;
 
-  LivePainter({required this.live, this.meshRenderer, required this.docID}) : super(repaint: live);
+  LivePainter({required this.live, this.meshRenderer, required this.docID})
+      : super(repaint: Listenable.merge([live, if (meshRenderer != null) PencilGrain.instance]));
 
   @override
   void paint(Canvas canvas, Size size) {
