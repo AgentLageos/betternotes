@@ -13,6 +13,7 @@ import 'package:betternotes/core/utils/pref_keys.dart';
 import 'package:betternotes/src/rust/api/info.dart';
 import 'package:betternotes/src/rust/frb_generated.dart';
 
+import 'core/backup/backup_notifier.dart' show scaffoldMessengerKey;
 import 'core/providers/global_providers.dart';
 
 
@@ -73,6 +74,7 @@ class MyApp extends ConsumerWidget {
 
     ref.read(editorSetupProvider);
     return MaterialApp(
+      scaffoldMessengerKey: scaffoldMessengerKey,
       home: const FileManager(),
       locale: settings.language,
       theme: settings.theme,

@@ -570,4 +570,79 @@ class AppLocalizationsEn extends AppLocalizations {
   String open_failed_message(String error) {
     return 'The note could not be opened. It may be damaged or saved by an older version of BetterNotes.\n\n$error';
   }
+
+  @override
+  String get storage => 'Storage';
+
+  @override
+  String get backup => 'Backup';
+
+  @override
+  String get backup_explanation => 'Notes are stored inside the app. Uninstalling the app or clearing its data deletes them. A backup folder keeps a copy that is updated every time you save. Pick a folder on the device or in a cloud app; BetterNotes creates a \"BetterNotes backup\" folder in it.';
+
+  @override
+  String get backup_folder => 'Backup folder';
+
+  @override
+  String get backup_no_folder => 'No backup folder. Your notes are not backed up.';
+
+  @override
+  String get backup_pick_folder => 'Choose folder';
+
+  @override
+  String get backup_change_folder => 'Change folder';
+
+  @override
+  String get backup_remove_folder => 'Stop backing up';
+
+  @override
+  String get backup_remove_confirm => 'Stop backing up? The backup folder and its files are kept.';
+
+  @override
+  String get backup_now => 'Back up now';
+
+  @override
+  String get backup_running => 'Backing up…';
+
+  @override
+  String backup_last(String time) {
+    return 'Last backup: $time';
+  }
+
+  @override
+  String get backup_never => 'Not backed up yet';
+
+  @override
+  String backup_failed(String error) {
+    return 'Backup failed: $error';
+  }
+
+  @override
+  String get backup_done => 'Backup finished';
+
+  @override
+  String get backup_restore => 'Restore from backup';
+
+  @override
+  String get backup_restore_confirm => 'Copy the notes from the backup folder into the app? Notes in the app are never overwritten: if a note differs from its backup, the backup comes back as \"name (1)\".';
+
+  @override
+  String get backup_restore_done => 'Notes restored from the backup';
+
+  @override
+  String backup_restore_failed(String error) {
+    return 'Restore failed: $error';
+  }
+
+  @override
+  String get backup_existing_title => 'This folder already contains a backup';
+
+  @override
+  String get backup_existing_message => 'Restore it first (notes in the app are kept, nothing is overwritten), or replace the backup with the notes on this device? Replacing deletes notes in the backup that are not in the app.';
+
+  @override
+  String get backup_existing_restore => 'Restore';
+
+  @override
+  String get backup_existing_replace => 'Replace backup';
 }

@@ -98,6 +98,18 @@ class OpenDocumentsNotifier extends Notifier<List<int>> {
     return opened;
   }
 
+  /// Runs [action] while no open document's file is written: saves requested meanwhile wait.
+  /// Used by the backup (P6-07) so it never copies a half-written file.
+  Future<T> whileFilesIdle<T>(Future<T> Function() action) {
+    Future<T> run(Iterable<DocumentStore> stores) => stores.isEmpty
+        ? action()
+        : stores.first.exclusive(() => run(stores.skip(1)));
+    return run([
+      for (final docID in state)
+        if (_opened[docID] != null) _opened[docID]!.store else ref.read(documentProvider(docID).notifier).store,
+    ]);
+  }
+
   /// Saves and closes document [docID]. Its provider is disposed once no widget watches it.
   Future<void> close(int docID) async {
     if (!state.contains(docID)) return;
