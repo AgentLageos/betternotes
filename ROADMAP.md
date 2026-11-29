@@ -1125,16 +1125,32 @@ thread; R7-05 passes with **~8k-vertex chunks**.
   `custom_interactive_viewer.dart`) against upstream; document what was changed and reduce to a
   small subclass/wrapper where possible. The gesture detector redefines `RawGestureDetector` and
   `GestureRecognizerFactory` with the same names as Flutter's.
-- [ ] **P6-03** Android: `MANAGE_EXTERNAL_STORAGE` will likely be rejected by the Play Store;
+- [~] **P6-03** Android: `MANAGE_EXTERNAL_STORAGE` will likely be rejected by the Play Store;
   switch to scoped storage / SAF where possible. **(high)**
-  - Export (`exportFilesWithPicker` in `file_manager_screen.dart`) copies with `dart:io` to the
-    path from `FilePicker.getDirectoryPath` and fails with `PathAccessException: Operation not
-    permitted` unless "All files access" is granted (found on Android 16). Write through the picked
-    folder's `content://` tree URI (`FilePicker.pickDirectory`) instead; needs a SAF plugin to
-    create files/folders in a tree URI. Removes the deprecated `getDirectoryPath` (see P2-01 notes).
-  - Check file import and the notes folder (`homeDirectory`) for the same problem.
-  - Until then: when export fails for lack of permission, explain it and offer to open the
-    "All files access" settings page instead of showing the raw error.
+  - Found: export (`exportFilesWithPicker` in `file_manager_screen.dart`) turned the picked folder
+    into a path (`FilePicker.getDirectoryPath`, deprecated) and copied with `dart:io`, which fails
+    with `PathAccessException: Operation not permitted` without "All files access" (Android 16) and
+    can't reach SD cards or cloud providers. The notes folder (app documents directory), import
+    (`pickFiles`, streamed from `content://`) and images (system picker) need no permission.
+  - Decided with the project owner 2026-11-29: option A, own method channel instead of a SAF
+    plugin or one `saveFile` dialog per file.
+  - Done 2026-11-29 (branch `p6-03/saf-export`): `FilePicker.pickDirectory` returns a tree URI;
+    `exportEntities` (`lib/core/utils/file_export.dart`) sends it with the source paths to
+    `MainActivity` (channel `betternotes/export`, `exportToTree`), which creates files and folders
+    through `DocumentsContract` on a background thread and copies from the paths (no file content
+    over the channel). Desktop keeps the `dart:io` copy (file URI). Exports never overwrite: on
+    Android the provider renames (`name (1).ext`), on desktop `name_1.ext` like import (test
+    `file_export_test.dart`). Removed `MANAGE_EXTERNAL_STORAGE`, `READ/WRITE_EXTERNAL_STORAGE`,
+    `READ_MEDIA_IMAGES`, `READ_MEDIA_DOWNLOADS` (merged manifest checked: none left).
+    **Missing:** check on the tablet (one file, several files, folder with subfolders, name clash,
+    Drive / SD card if available, import and image insert still work).
 - [~] **P6-04** Android release signing: built with CI-04 (`android/key.properties`, see there).
 - [-] **P6-05** CI (GitHub Actions): moved to the CI section (CI-01..CI-08).
 - [ ] **P6-06** README: project status (early), tested platforms, build instructions incl. Rust.
+- [ ] **P6-07** **(high)** Notes are lost on uninstall (data safety). On Android the notes folder
+  is the app documents directory (private app storage), so uninstalling the app or clearing its data
+  deletes every note; export (P6-03) is the only backup today, and the folder can't be changed in
+  the app (`changeHomeDir` is never called). Options to discuss: a notes folder the user picks
+  (SAF tree URI; needs file access through the URI instead of `dart:io` paths, affects lazy
+  loading and saving), automatic export / backup to a picked folder, Android Auto Backup
+  (size limits). Found 2026-11-29 during P6-03.

@@ -14,6 +14,7 @@ import 'package:betternotes/features/file_manager/components/top_bar/file_manage
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:betternotes/l10n/app_localizations.dart';
 import 'package:betternotes/core/utils/pref_keys.dart';
+import 'package:betternotes/core/utils/file_export.dart';
 
 
 class FileManager extends ConsumerStatefulWidget {
@@ -171,38 +172,17 @@ class _FileManagerState extends ConsumerState<FileManager> {
         return;
       }
 
-      String? selectedDirectory = await FilePicker.getDirectoryPath(
+      // On Android a content:// tree URI (Storage Access Framework), elsewhere a file URI.
+      final target = await FilePicker.pickDirectory(
         dialogTitle: text.choose_destination,
       );
 
-      if (selectedDirectory == null) {
+      if (target == null) {
         debugPrint('Export canceled');
         return;
       }
 
-      // internal helper for the recursion
-      Future<void> copyRecursive(FileSystemEntity entity, String destinationPath) async {
-        if (entity is File) {
-          // copy the file
-          await entity.copy(destinationPath);
-        } else if (entity is Directory) {
-          // create the target folder if it doesn't exist
-          final newDir = Directory(destinationPath);
-          if (!await newDir.exists()) {
-            await newDir.create(recursive: true);
-          }
-
-          // list everything in the folder and copy it recursively
-          await for (final item in entity.list(recursive: false)) {
-            await copyRecursive(item, path.join(destinationPath, path.basename(item.path)));
-          }
-        }
-      }
-
-      for (var entity in files) {
-        final targetPath = path.join(selectedDirectory, path.basename(entity.path));
-        await copyRecursive(entity, targetPath);
-      }
+      final selectedDirectory = await exportEntities(files.toList(), target);
 
       debugPrint('All files and folders exported to: $selectedDirectory');
       if (mounted) {
