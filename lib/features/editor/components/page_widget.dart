@@ -319,7 +319,10 @@ class PageWidgetState extends ConsumerState<PageWidget> {
         eraseRadius = selectedTool.width;
         _eraserPosition = localPosition; //update eraser circle  position
 
-        erasedStrokes.insertAll(0, page.strokes.where((stroke) {return !erasedStrokes.contains(stroke) && strokeHitByEraser(stroke, localPosition, eraseRadius);}).toList(),);
+        // A set, not erasedStrokes.contains: that scan made every event cost (page strokes ×
+        // erased strokes) and froze long erase drags (FX-01).
+        final alreadyErased = {for (final s in erasedStrokes) s.strokeID};
+        erasedStrokes.insertAll(0, page.strokes.where((stroke) => !alreadyErased.contains(stroke.strokeID) && strokeHitByEraser(stroke, localPosition, eraseRadius)).toList());
 
 
         for (final img in page.images) {
@@ -1275,26 +1278,34 @@ class PageWidgetState extends ConsumerState<PageWidget> {
   }
 
 
-  bool strokeHitByEraser(Stroke stroke, Offset eraserPos, double eraseRadius) {
-    if (stroke.points.isEmpty) return false;
+  /// Bounding boxes for the eraser's early rejection, per stroke object (FX-01: computing them
+  /// walked every point of every page stroke on each eraser event). Page strokes don't change
+  /// their points; a changed stroke is a new object. Empty strokes are never asked for.
+  static final Expando<Rect> _eraserBoundsCache = Expando();
 
-    //bounding box check for early abort check
+  static Rect _eraserBounds(Stroke stroke) => _eraserBoundsCache[stroke] ??= () {
     double minX = stroke.points.first.pos.dx;
     double maxX = stroke.points.first.pos.dx;
     double minY = stroke.points.first.pos.dy;
     double maxY = stroke.points.first.pos.dy;
-
     for (final pt in stroke.points) {
       minX = min(minX, pt.pos.dx - pt.width / 2);
       maxX = max(maxX, pt.pos.dx + pt.width / 2);
       minY = min(minY, pt.pos.dy - pt.width / 2);
       maxY = max(maxY, pt.pos.dy + pt.width / 2);
     }
+    return Rect.fromLTRB(minX, minY, maxX, maxY);
+  }();
 
-    if (eraserPos.dx < minX - eraseRadius ||
-        eraserPos.dx > maxX + eraseRadius ||
-        eraserPos.dy < minY - eraseRadius ||
-        eraserPos.dy > maxY + eraseRadius) {
+  bool strokeHitByEraser(Stroke stroke, Offset eraserPos, double eraseRadius) {
+    if (stroke.points.isEmpty) return false;
+
+    //bounding box check for early abort check
+    final bounds = _eraserBounds(stroke);
+    if (eraserPos.dx < bounds.left - eraseRadius ||
+        eraserPos.dx > bounds.right + eraseRadius ||
+        eraserPos.dy < bounds.top - eraseRadius ||
+        eraserPos.dy > bounds.bottom + eraseRadius) {
       return false; // eraser far away --> abort immediately
     }
 
