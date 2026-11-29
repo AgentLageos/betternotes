@@ -12,6 +12,7 @@ import 'package:betternotes/features/editor/models/tools/shape_tool.dart';
 import 'package:betternotes/features/editor/models/tools/tool.dart';
 import '../../../../../l10n/app_localizations.dart';
 import 'package:betternotes/core/providers/global_providers.dart';
+import 'package:betternotes/core/components/color_picker.dart';
 
 
 
@@ -706,7 +707,8 @@ class _ToolSelectorBarState extends ConsumerState<ToolSelectorBar> {
       bool finger = tool.finger;
 
       bool leavaTrail = tool.leaveTrail;
-      bool fadeOut = tool.fadeOut;
+      LaserEnd end = tool.end;
+      Color color = tool.color;
 
       double fadeOutDuration = tool.fadeOutDuration;
       if (fadeOutDuration > 20) fadeOutDuration = 20;
@@ -727,6 +729,26 @@ class _ToolSelectorBarState extends ConsumerState<ToolSelectorBar> {
                 return Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
+                    ListTile(
+                      dense: true,
+                      title: Text(language.laser_color),
+                      trailing: Container(
+                        width: 28,
+                        height: 28,
+                        decoration: BoxDecoration(
+                          color: color,
+                          shape: BoxShape.circle,
+                          border: Border.all(color: Theme.of(context).colorScheme.onSurface),
+                        ),
+                      ),
+                      onTap: () async {
+                        final picked = await pickColor(context, color);
+                        if (picked != null) setState(() => color = picked);
+                      },
+                    ),
+
+                    const Divider(),
+
                     Text(language.laser_width),
                     Slider(
                       min: 0.1,
@@ -745,7 +767,22 @@ class _ToolSelectorBarState extends ConsumerState<ToolSelectorBar> {
 
                     const Divider(),
 
-                    Text(language.fade_out_duration),
+                    Text(language.laser_end, style: TextStyle(fontWeight: FontWeight.bold),),
+                    SizedBox(height: 4),
+                    SegmentedButton<LaserEnd>(
+                      showSelectedIcon: false,
+                      segments: [
+                        ButtonSegment(value: LaserEnd.fade, label: Text(language.laser_end_fade)),
+                        ButtonSegment(value: LaserEnd.trail, label: Text(language.laser_end_trail)),
+                        ButtonSegment(value: LaserEnd.instant, label: Text(language.laser_end_instant)),
+                      ],
+                      selected: {end},
+                      onSelectionChanged: (v) => setState(() => end = v.first),
+                    ),
+                    SizedBox(height: 8),
+
+                    if (end != LaserEnd.instant) Text(end == LaserEnd.trail ? language.laser_trail_duration : language.fade_out_duration),
+                    if (end != LaserEnd.instant)
                     Slider(
                       min: 0.1,
                       max: 20,
@@ -759,10 +796,9 @@ class _ToolSelectorBarState extends ConsumerState<ToolSelectorBar> {
                       },
                     ),
                     SizedBox(height: 4),
-                    Text("${language.current} ${fadeOutDuration.toStringAsFixed(1)}s"),
+                    if (end != LaserEnd.instant) Text("${language.current} ${fadeOutDuration.toStringAsFixed(1)}s"),
 
                     SwitchListTile(dense: true, title: Text(language.leave_trail), value: leavaTrail, onChanged: (v) {setState(() {leavaTrail = v;});},),
-                    SwitchListTile(dense: true, title: Text(language.fade_out), value: fadeOut, onChanged: (v) {setState(() {fadeOut = v;});},),
 
                     const Divider(),
 
@@ -781,7 +817,8 @@ class _ToolSelectorBarState extends ConsumerState<ToolSelectorBar> {
                         ),
                         TextButton(
                           onPressed: () {
-                            ref.read(editorSetupProvider.notifier).setTool(editorIndex, toolIndex, LaserTool(width: tempWidth, finger: finger, leaveTrail: leavaTrail, fadeOut: fadeOut, fadeOutDuration: fadeOutDuration));
+                            // copyWith keeps the tool's ID and icon colour (each laser tool has its own settings)
+                            ref.read(editorSetupProvider.notifier).setTool(editorIndex, toolIndex, tool.copyWith(width: tempWidth, finger: finger, leaveTrail: leavaTrail, end: end, fadeOutDuration: fadeOutDuration, color: color));
                             Navigator.of(context).pop();
                           },
                           child: Text(language.ok),
