@@ -130,6 +130,7 @@
     "arrow": "Pfeil",
     "sine": "Sinuswelle",
     "zigzag": "Zickzack",
+    "grid_size": "Rastergröße",
     "line_style": "Stil",
     "solid": "Durchgezogen",
     "dashed": "Gestrichelt",

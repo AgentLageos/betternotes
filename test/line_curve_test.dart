@@ -106,4 +106,16 @@ void main() {
     expect(LineCurve.editable(LineTool(line: LineType.line)), isFalse);
     expect(LineCurve.editable(LineTool(line: LineType.arrow, style: LineStyle.dotted)), isTrue);
   });
+
+  test('with a grid the ends snap and moving goes in grid steps; the wave handles stay free', () {
+    final c = curve(LineType.sine).copyWith(start: const Offset(10, 10), end: const Offset(50, 10));
+    expect(c.drag(CurveHandle.end, const Offset(3.4, 1.2), grid: 5).end, const Offset(55, 10));
+    expect(c.drag(CurveHandle.end, const Offset(1.2, 1.2), grid: 5).end, const Offset(50, 10)); // small move: stays
+    expect(c.drag(CurveHandle.start, const Offset(-2.6, 0), grid: 2).start, const Offset(8, 10));
+    final moved = c.drag(CurveHandle.body, const Offset(7, 2), grid: 5);
+    expect([moved.start, moved.end], [const Offset(15, 10), const Offset(55, 10)]);
+    expect(c.drag(CurveHandle.amplitude, const Offset(0, 1.3), grid: 5).amplitude, closeTo(4.3, 1e-9));
+    expect(LineTool.fromJson(LineTool(gridSize: 4).toJson()).gridSize, 4);
+    expect(LineTool().gridSize, 5);
+  });
 }

@@ -645,6 +645,7 @@ class _ToolSelectorBarState extends ConsumerState<ToolSelectorBar> {
 
       LineType line = tool.line;
       LineStyle style = tool.style;
+      double gridSize = tool.gridSize;
       LineOrigin lineOrigin = tool.lineOrigin;
       bool snapToGrid = tool.snapToGrid;
       bool finger = tool.finger;
@@ -707,6 +708,11 @@ class _ToolSelectorBarState extends ConsumerState<ToolSelectorBar> {
 
 
                     SwitchListTile(dense: true, title: Text(language.snap_to_grid), value: snapToGrid, onChanged: (v) {setState(() {snapToGrid = v;});},),
+                    if (snapToGrid) Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      child: Text('${language.grid_size}: ${gridSize.toStringAsFixed(1)} mm'),
+                    ),
+                    if (snapToGrid) Slider(value: gridSize, min: 1, max: 20, divisions: 38, onChanged: (v) {setState(() {gridSize = v;});},),
 
                     const Divider(),
 
@@ -727,7 +733,7 @@ class _ToolSelectorBarState extends ConsumerState<ToolSelectorBar> {
                           onPressed: () {
 
                             // copyWith keeps the remembered curve values (amplitude, period, spacing)
-                            ref.read(editorSetupProvider.notifier).setTool(editorIndex, toolIndex, tool.copyWith(line: line, style: style, lineOrigin: lineOrigin, snapToGrid: snapToGrid, finger: finger));
+                            ref.read(editorSetupProvider.notifier).setTool(editorIndex, toolIndex, tool.copyWith(line: line, style: style, lineOrigin: lineOrigin, snapToGrid: snapToGrid, gridSize: gridSize, finger: finger));
 
 
                             Navigator.of(context).pop();

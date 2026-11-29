@@ -731,6 +731,12 @@ abstract class AppLocalizations {
   /// **'Zigzag'**
   String get zigzag;
 
+  /// No description provided for @grid_size.
+  ///
+  /// In en, this message translates to:
+  /// **'Grid size'**
+  String get grid_size;
+
   /// No description provided for @line_style.
   ///
   /// In en, this message translates to:

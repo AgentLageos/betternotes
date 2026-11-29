@@ -214,19 +214,24 @@ class LineCurve {
   double get _minPeriod => max(2.0, width * 3);
   double get _minPattern => max(0.5, width * 1.5);
 
-  /// The curve after moving [handle] by [delta] (the pointer's movement since the last event;
-  /// relative, so grabbing a handle off its centre doesn't make it jump).
-  LineCurve drag(CurveHandle handle, Offset delta) {
+  /// The curve after dragging [handle] by [moved] since the drag started (this curve is the one
+  /// from the start of the drag, so small moves add up and snapping doesn't swallow them). With
+  /// [grid] (mm) the end points snap to the grid, and moving the curve moves it in grid steps.
+  LineCurve drag(CurveHandle handle, Offset moved, {double? grid}) {
+    Offset snap(Offset p) => grid == null || grid <= 0
+        ? p
+        : Offset((p.dx / grid).roundToDouble() * grid, (p.dy / grid).roundToDouble() * grid);
     double along(Offset p) => (p - start).dx * axis.dx + (p - start).dy * axis.dy;
     double across(Offset p) => (p - start).dx * normal.dx + (p - start).dy * normal.dy;
-    final target = (handles()[handle] ?? start) + delta;
+    final target = (handles()[handle] ?? start) + moved;
     switch (handle) {
       case CurveHandle.start:
-        return copyWith(start: start + delta);
+        return copyWith(start: snap(start + moved));
       case CurveHandle.end:
-        return copyWith(end: end + delta);
+        return copyWith(end: snap(end + moved));
       case CurveHandle.body:
-        return copyWith(start: start + delta, end: end + delta);
+        final step = snap(start + moved) - start;
+        return copyWith(start: start + step, end: end + step);
       case CurveHandle.amplitude:
         return copyWith(amplitude: across(target).clamp(-100.0, 100.0));
       case CurveHandle.period:
