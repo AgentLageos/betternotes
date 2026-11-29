@@ -839,6 +839,24 @@ abstract class AppLocalizations {
   /// **'Trail Duration'**
   String get laser_trail_duration;
 
+  /// No description provided for @eraser_mode.
+  ///
+  /// In en, this message translates to:
+  /// **'Erase'**
+  String get eraser_mode;
+
+  /// No description provided for @eraser_whole_stroke.
+  ///
+  /// In en, this message translates to:
+  /// **'Whole stroke'**
+  String get eraser_whole_stroke;
+
+  /// No description provided for @eraser_partial.
+  ///
+  /// In en, this message translates to:
+  /// **'Partial'**
+  String get eraser_partial;
+
   /// No description provided for @adjust_stroke_width.
   ///
   /// In en, this message translates to:

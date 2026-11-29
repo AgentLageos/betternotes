@@ -62,7 +62,10 @@ class DocumentNotifier extends Notifier<DocumentModel> {
 
   /// Adds and removes strokes/images on page [pageID] and records it for undo.
   /// Works on pages outside the loaded window too (they are read from and saved to the file).
-  Future<void> modifyElements(int pageID, List<Stroke> addStrokes, List<ImageModel> addImages, List<int> removeStrokeIDs, List<ImageModel> removeImages) async {
+  /// Added strokes are appended (drawn on top), or go to [addStrokeIndexes] (positions in the
+  /// stroke list after the change, same order as [addStrokes]).
+  Future<void> modifyElements(int pageID, List<Stroke> addStrokes, List<ImageModel> addImages, List<int> removeStrokeIDs, List<ImageModel> removeImages,
+      {List<int>? addStrokeIndexes}) async {
     final page = await _currentPage(pageID);
     if (page == null || !ref.mounted) {
       print("document_notifier: modifyElements: page $pageID not found");
@@ -81,14 +84,15 @@ class DocumentNotifier extends Notifier<DocumentModel> {
     final removeImageIndexes = [for (final img in removeImages) page.images.indexWhere((i) => i.imageID == img.imageID)];
 
     _addCommands([ModifyElementsCommand(addedStrokes: addStrokes, addedImages: addImages, removedStrokes: removeStrokes, removedImages: removeImages,
-        removedStrokeIndexes: removeStrokeIndexes, removedImageIndexes: removeImageIndexes, pageID: pageID)]);
-    await modifyElementsExecute(pageID, addStrokes, addImages, removeStrokeIDs, removeImageIDs);
+        removedStrokeIndexes: removeStrokeIndexes, removedImageIndexes: removeImageIndexes, addedStrokeIndexes: addStrokeIndexes, pageID: pageID)]);
+    await modifyElementsExecute(pageID, addStrokes, addImages, removeStrokeIDs, removeImageIDs, addStrokeIndexes: addStrokeIndexes);
   }
 
   /// Applies a stroke/image change to page [pageID] without recording it (used by undo/redo).
   ///
   /// Added elements go to the end of the page's lists (drawn on top), or, with
-  /// [addStrokeIndexes] / [addImageIndexes] (undo of a removal), back to those positions.
+  /// [addStrokeIndexes] / [addImageIndexes] (undo of a removal, partial eraser), to those
+  /// positions.
   ///
   /// The change is idempotent: elements are removed by ID, and added elements replace elements
   /// with the same ID. That allows applying it to the file and, if the page got loaded meanwhile,
@@ -440,7 +444,8 @@ class DocumentNotifier extends Notifier<DocumentModel> {
 
     if (command is ModifyElementsCommand) {
       await modifyElementsExecute(command.pageID, command.addedStrokes, command.addedImages,
-          [for (final s in command.removedStrokes) s.strokeID], [for (final i in command.removedImages) i.imageID]);
+          [for (final s in command.removedStrokes) s.strokeID], [for (final i in command.removedImages) i.imageID],
+          addStrokeIndexes: command.addedStrokeIndexes);
     } else if (command is ModifyPagesCommand) {
       await modifyPagesExecute(command.addPages, command.addPageIndexes,
           [for (final p in command.removePages) p.pageID]);
