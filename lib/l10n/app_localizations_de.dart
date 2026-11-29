@@ -162,10 +162,16 @@ class AppLocalizationsDe extends AppLocalizations {
   String get debug_mode => 'Entwicklermodus';
 
   @override
-  String get mesh_renderer => 'Mesh-Renderer (experimentell)';
+  String get renderer => 'Renderer';
 
   @override
-  String get mesh_renderer_hint => 'Neuer Renderer in Entwicklung; gilt für danach geöffnete Dokumente';
+  String get renderer_mesh => 'Mesh';
+
+  @override
+  String get renderer_classic => 'Klassisch (Ausweichlösung)';
+
+  @override
+  String get renderer_hint => 'Gilt für danach geöffnete Dokumente. Klassisch ist der ältere Renderer, für den Fall, dass der Mesh-Renderer auf einem Gerät Probleme macht.';
 
   @override
   String get coarse_overview => 'Gröbere Übersichtsstufen';

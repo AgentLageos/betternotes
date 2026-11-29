@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:betternotes/features/editor/components/top_bar/editor_top_bar_panel.dart';
 import 'package:betternotes/features/settings/components/tools_settings.dart';
+import 'package:betternotes/features/settings/models/settings.dart' show RendererChoice;
 import '../../../core/providers/global_providers.dart';
 import '../../../l10n/app_localizations.dart';
 
@@ -20,6 +21,7 @@ class EditorSettings extends ConsumerWidget {
 
 
     final setup = ref.watch(editorSetupProvider)[0];
+    final renderer = ref.watch(settingsProvider.select((s) => s.renderer));
 
     final editorIndex = 0;
 
@@ -56,6 +58,22 @@ class EditorSettings extends ConsumerWidget {
         _NumberSettingRow(label: language.number_of_widths, initialValue: setup.widths.length, onChanged: (val) => ref.read(editorSetupProvider.notifier).setAmountOfWidths(editorIndex, val)),
         const SizedBox(height: 12),
         _NumberSettingRow(label: language.number_of_colors, initialValue: setup.colors.length, onChanged: (val) => ref.read(editorSetupProvider.notifier).setAmountOfColors(editorIndex, val)),
+        const SizedBox(height: 12),
+
+        // Renderer choice (R11-02, D21): mesh by default, classic Dart renderer as fallback.
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          title: Text(language.renderer),
+          subtitle: Text(language.renderer_hint),
+        ),
+        SegmentedButton<RendererChoice>(
+          segments: [
+            ButtonSegment(value: RendererChoice.mesh, label: Text(language.renderer_mesh)),
+            ButtonSegment(value: RendererChoice.classic, label: Text(language.renderer_classic)),
+          ],
+          selected: {renderer},
+          onSelectionChanged: (selection) => ref.read(settingsProvider.notifier).setRenderer(selection.first),
+        ),
         const SizedBox(height: 12),
 
       ],

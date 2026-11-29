@@ -9,8 +9,8 @@ import '../models/page/page_model.dart';
 import '../models/page/tile.dart';
 import 'page_tiles.dart';
 
-/// Renders the tile grid of whole pages in background isolates (current Dart renderer, replaced
-/// by the Rust renderer in Phase 5).
+/// Renders the tile grid of whole pages in background isolates (classic Dart renderer, the
+/// fallback; D21).
 ///
 /// One pool of [poolSize] isolates for all documents. An isolate computes the stroke outlines per
 /// tile; the main thread then rasterizes the tiles. Jobs wait in a queue when all isolates are busy.
