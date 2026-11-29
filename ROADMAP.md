@@ -952,16 +952,20 @@ thread; R7-05 passes with **~8k-vertex chunks**.
     editor setup's `selectionColor` is no longer used. Saving the selection menu no longer resets
     the tool's ID. The selection menu's colour button is drawn in the colour it applies
     (the current pen colour; project owner).
+  - **Side handles** (project owner): dots in the middle of each edge scale along one axis of the
+    selection rectangle only (left / right along its width, top / bottom along its height, also
+    after a rotation); like the corners, strokes keep their per-point widths. Corners still scale
+    freely.
   - A drag no longer loses its first step.
   - Tests: `lasso_test.dart`, `selection_test.dart` (lasso, drag without rebuild, exact points,
-    image live, stored; colours).
+    image live, stored; colours; side handle scales one axis).
   - Measured: BN after (profile, perf test document, large selection dragged / rotated / scaled):
     21 % of frames over budget, longest build 78 ms; the BN before log was not captured, so no
     measured comparison. Project owner: "works and feels much faster".
   **Still open (not needed now):** hit test in Rust; the lasso rule is one setting for all
   selection tools (`EditorSetup.selectionMode`), although the tool has its own field
   (`SelectionTool.selectionRule`, also read from a misspelled JSON key).
-  **Missing:** check of the colours on the tablet.
+  **Missing:** check of the side handles on the tablet (colours checked by the project owner).
 - [x] **R10-04** Laser on the mesh renderer. Done 2026-11-29 (branch `r10-04/laser-mesh`, agreed
   with the project owner first): laser strokes are drawn with `meshStroke` like the pen (classic
   renderer: Dart path, D21), coloured stroke plus a white core of half the width. Fade (option
