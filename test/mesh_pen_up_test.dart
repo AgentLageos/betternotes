@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:betternotes/core/providers/global_providers.dart';
 import 'package:betternotes/core/providers/platform_notifier.dart';
+import 'package:betternotes/features/editor/components/drawer_widget.dart';
 import 'package:betternotes/features/editor/components/page_widget.dart';
 import 'package:betternotes/features/editor/data/document_file.dart';
 import 'package:betternotes/features/editor/models/page/document_model.dart';
@@ -17,6 +18,7 @@ import 'package:betternotes/features/editor/providers/editor_setup_notifier.dart
 import 'package:betternotes/src/rust/frb_generated.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderCustomPaint;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
@@ -171,6 +173,64 @@ void main() {
     });
     expect([pointsOf(0), pointsOf(1)], expected);
     expect([for (final s in stored()) s.kind], [StrokeKind.freehand, StrokeKind.shape]);
+    await tester.runAsync(() => container.read(openDocumentsProvider.notifier).close(docID));
+  });
+
+  // ROADMAP R9-03: a pen move repaints only the live layer. The page widget is not rebuilt and the
+  // page layer (all page meshes) is not repainted; the live layer is.
+  for (final mesh in [true, false]) testWidgets('pen moves repaint only the live layer (${mesh ? 'mesh' : 'classic'} renderer)', (tester) async {
+    container.read(meshRendererEnabledProvider.notifier).set(mesh);
+    final path = p.join(dir.path, 'live.bnf');
+    final page = PageModel(pageWidth: 210, pageHeight: 297);
+    final pageID = page.pageID;
+
+    late int docID;
+    await tester.runAsync(() async {
+      await (await createDocumentFile(path, DocumentModel(
+        pages: [page],
+        created: DateTime(2026),
+        author: 'a',
+        title: 't',
+        pageList: [pageID],
+        pageHeights: [page.pageHeight],
+      ))).close();
+      docID = (await container.read(openDocumentsProvider.notifier).open(path))!;
+      await container.read(documentProvider(docID).notifier).loadWindowPages();
+    });
+
+    await tester.pumpWidget(UncontrolledProviderScope(
+      container: container,
+      child: MaterialApp(home: Material(child: PageWidget(docID: docID, pageIndex: 0, pageID: pageID))),
+    ));
+    await tester.pump();
+
+    final state = tester.state<PageWidgetState>(find.byType(PageWidget));
+    final origin = tester.getTopLeft(find.descendant(of: find.byType(PageWidget), matching: find.byType(Stack)).first);
+    Element pageWidget() => tester.element(find.byType(PageWidget));
+    RenderCustomPaint layer<T>() => tester.renderObject<RenderCustomPaint>(
+        find.byWidgetPredicate((w) => w is CustomPaint && w.painter is T));
+
+    final gesture = await tester.startGesture(origin + const Offset(30, 60), kind: PointerDeviceKind.stylus);
+    await tester.pump();
+    for (var i = 1; i <= 5; i++) {
+      await gesture.moveTo(origin + Offset(30 + i * 5.0, 60 + i * 2.0));
+      expect(pageWidget().dirty, isFalse, reason: 'move $i rebuilt the page widget');
+      expect(layer<PagePainter>().debugNeedsPaint, isFalse, reason: 'move $i repaints the page layer');
+      expect(layer<LivePainter>().debugNeedsPaint, isTrue, reason: 'move $i does not repaint the live layer');
+      await tester.pump();
+    }
+    expect(state.activeStrokes.single.points.length, 6);
+
+    await gesture.up();
+    await tester.pump();
+    for (var i = 0; i < 200 && state.pendingStrokes.isNotEmpty; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
+      await tester.pump();
+    }
+    expect(state.pendingStrokes, isEmpty, reason: 'page mesh never arrived');
+    expect(container.read(documentProvider(docID)).loadedPage(pageID)!.strokes.single.points.length, 6);
+
+    await tester.pumpWidget(const SizedBox());
     await tester.runAsync(() => container.read(openDocumentsProvider.notifier).close(docID));
   });
 }
