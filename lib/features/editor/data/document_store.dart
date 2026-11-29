@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:betternotes/core/bnf/bnf_repository.dart';
+import 'package:betternotes/core/utils/perf_log.dart';
 
 import '../models/page/page_model.dart';
 import 'document_file.dart';
@@ -38,11 +39,17 @@ class DocumentStore {
     await _saveChain;
     if (_closed) return [];
     try {
+      final readStart = PerfLog.now();
       final records = await repository.readPages(pageIDs);
-      return await decodePages(repository, [
+      final decodeStart = PerfLog.now();
+      final pages = await decodePages(repository, [
         for (final id in pageIDs)
           if (records[id] != null) records[id]!,
       ]);
+      PerfLog.log('loadPages ${pageIDs.length}: read ${(decodeStart - readStart).toStringAsFixed(1)} ms, '
+          'decode ${(PerfLog.now() - decodeStart).toStringAsFixed(1)} ms (wall; '
+          '${pages.fold<int>(0, (n, p) => n + p.strokes.length)} strokes)');
+      return pages;
     } on StateError {
       print('document_store: loadPages: $path was closed while loading');
       return [];
@@ -59,10 +66,14 @@ class DocumentStore {
         print('document_store: save: $path is closed, ${pages.length} page(s) not saved');
         return;
       }
+      final encodeStart = PerfLog.now();
       final encoded = await encodePages(pages);
       final currentMetadata = metadata();
       if (currentMetadata == null) return;
+      final writeStart = PerfLog.now();
       final written = await repository.write(pages: encoded.pages, images: encoded.images, metadata: currentMetadata);
+      PerfLog.log('save ${pages.length} page(s), ${encoded.pages.length} encoded: encode '
+          '${(writeStart - encodeStart).toStringAsFixed(1)} ms, write ${(PerfLog.now() - writeStart).toStringAsFixed(1)} ms (wall)');
       if (written && repository.shouldCompact) {
         print('document_store: compacting $path (${repository.garbageBytes} of ${repository.fileLength} bytes garbage)');
         await repository.compact();

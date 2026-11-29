@@ -15,6 +15,7 @@ import 'components/document_widget.dart';
 
 import 'package:betternotes/core/providers/global_providers.dart';
 import 'package:betternotes/features/editor/rendering/mesh_page_renderer.dart';
+import 'package:betternotes/core/utils/perf_log.dart';
 
 
 
@@ -92,6 +93,7 @@ class _EditorState extends ConsumerState<Editor> with WidgetsBindingObserver {
 
 
     WidgetsBinding.instance.addObserver(this);
+    PerfLog.start();
     _customTransformationController.addListener(_onTransformationChanged);
     _customTransformationController.addListener(_updateDetailLevel);
 
@@ -107,6 +109,7 @@ class _EditorState extends ConsumerState<Editor> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {                        //actucally visible elements
+    PerfLog.count('editor build');
 
 
     final setup =ref.read(editorSetupProvider.select((setup) => setup[editorIndex]));
@@ -303,6 +306,7 @@ class _EditorState extends ConsumerState<Editor> with WidgetsBindingObserver {
   }
 
   Future<void> _onTransformationChanged() async {
+    PerfLog.count('transform');
 
     final doc = ref.read(documentProvider(docID));
     int currentPage = doc.currentPageIndex;
@@ -358,6 +362,7 @@ class _EditorState extends ConsumerState<Editor> with WidgetsBindingObserver {
         _zoomStabilityTimer?.cancel();
         _zoomStabilityTimer = Timer(const Duration(milliseconds: 200), () {
           if (mounted) {
+            PerfLog.log('zoom settled (editor setState)');
             setState(() {
               _isZooming = false;
             });
@@ -380,6 +385,7 @@ class _EditorState extends ConsumerState<Editor> with WidgetsBindingObserver {
           currentPage = newCurrentPage;
           print("editor: scrollY = $scrollY, zoom=$zoom translateY = $translateY");
           print("editor: setcurrentpage $newCurrentPage");
+          PerfLog.log('current page -> $newCurrentPage (zoom ${zoom.toStringAsFixed(2)})');
           unawaited(ref.read(documentProvider(docID).notifier).setCurrentPageIndex(newCurrentPage));
         }
       }

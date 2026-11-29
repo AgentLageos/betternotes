@@ -744,6 +744,17 @@ thread; R7-05 passes with **~8k-vertex chunks**.
   and writing back the transform on every move, level changes refetching all loaded pages.
   First step: a measurement build that logs dropped frames (duration), page loads and level
   changes with timestamps while the project owner zooms and scrolls; decide the fix from that.
+  **Measurement build (2026-11-29, branch `r9-07/measure`):** `lib/core/utils/perf_log.dart`, on
+  only with `--dart-define=BN_MEASURE=true` (also switches on `MeshPageRenderer.measure`). Logs
+  `bn_measure:` lines: gesture start / end with velocity, fling start / end and flings interrupted
+  by a new gesture; frames over budget and gaps between frames while a gesture or fling runs; a
+  summary per second (frames, widget builds, page / live paints, transform callbacks); page window
+  changes, page load (read / decode on the UI isolate) and save (encode / write) times; level
+  changes and mesh fetches. Seen while reading the code, to be confirmed by the measurement: page
+  decode and encode run on the UI isolate; the editor rebuilds 200 ms after every zoom (`_isZooming`
+  `setState`) and on every page change (`ref.watch` of `currentPageIndex`); a pan fling ends one
+  step short (the inertia listener skips the last value because the controller is already
+  stopped); a fling after a pinch only continues the zoom, never the pan.
 - [ ] **R9-08** **(high)** Linux: the editor is slow in large windows (project owner, 2026-11-28:
   "everything in the editor", drawing most; mouse input). **Measured, not caused by BetterNotes:**
   temporary measurement build (input events, widget builds, paint time, frame timings; removed

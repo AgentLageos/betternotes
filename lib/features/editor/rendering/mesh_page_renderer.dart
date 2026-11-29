@@ -4,11 +4,11 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
-import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 // FRB's own Int64List (BigInt-based on the web) for i64 vectors.
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart' as frb show Int64List;
 
+import '../../../core/utils/perf_log.dart';
 import '../../../src/rust/api/mesh.dart';
 import '../models/page/page_model.dart';
 import '../models/page/stroke.dart';
@@ -27,26 +27,16 @@ import 'page_renderer.dart';
 class MeshPageRenderer implements PageRenderer {
   MeshPageRenderer() {
     meshReset(); // Rust may still hold pages from before a hot restart
-    if (measure) SchedulerBinding.instance.addTimingsCallback(_logSlowFrames);
   }
 
   /// Measurement build (R8-03 stutter at level switches): logs level switches, every fetch with its
   /// timings and every frame over the 120 Hz budget, prefixed `bn_measure:`. Times are ms on the
   /// monotonic clock that frame timings use too, so the lines can be correlated.
-  static const bool measure = false;
+  /// Switched on with the R9-07 measurement build (`--dart-define=BN_MEASURE=true`), which logs
+  /// the frames ([PerfLog]).
+  static const bool measure = PerfLog.enabled;
 
   static String _now() => (Timeline.now / 1000).toStringAsFixed(1);
-
-  static void _logSlowFrames(List<ui.FrameTiming> timings) {
-    for (final t in timings) {
-      final build = t.buildDuration.inMicroseconds / 1000;
-      final raster = t.rasterDuration.inMicroseconds / 1000;
-      if (build < 8.3 && raster < 8.3) continue;
-      final start = t.timestampInMicroseconds(ui.FramePhase.vsyncStart) / 1000;
-      print('bn_measure: frame at ${start.toStringAsFixed(1)} build ${build.toStringAsFixed(1)} ms '
-          'raster ${raster.toStringAsFixed(1)} ms total ${(t.totalSpan.inMicroseconds / 1000).toStringAsFixed(1)} ms');
-    }
-  }
 
   /// Pages open in Rust, with the latest version reported.
   final Map<PageKey, PageModel> _open = {};

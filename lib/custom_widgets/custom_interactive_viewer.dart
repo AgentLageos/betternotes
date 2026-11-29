@@ -8,6 +8,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show clampDouble;
 import 'package:flutter/physics.dart';
+import 'package:betternotes/core/utils/perf_log.dart';
 import 'package:vector_math/vector_math_64.dart' show Matrix4, Quad, Vector3;
 
 import 'package:flutter/gestures.dart';
@@ -698,6 +699,16 @@ class _CustomInteractiveViewerState extends State<CustomInteractiveViewer> with 
   void _onScaleStart(ScaleStartDetails details) {
     widget.onInteractionStart?.call(details);
 
+    if (PerfLog.enabled) {
+      final flingController = _controller.isAnimating ? _controller : _scaleController.isAnimating ? _scaleController : null;
+      PerfLog.gestureStart(
+        details.pointerCount,
+        flingInterrupted: flingController != null,
+        flingElapsed: (flingController?.lastElapsedDuration?.inMicroseconds ?? 0) / 1000,
+        flingDuration: (flingController?.duration?.inMicroseconds ?? 0) / 1000,
+      );
+    }
+
     if (_controller.isAnimating) {
       _controller.stop();
       _controller.reset();
@@ -806,6 +817,7 @@ class _CustomInteractiveViewerState extends State<CustomInteractiveViewer> with 
   // are handled with GestureDetector's scale gesture.
   void _onScaleEnd(ScaleEndDetails details) {
     widget.onInteractionEnd?.call(details);
+    PerfLog.gestureEnd('${_gestureType?.name}', details.velocity.pixelsPerSecond, details.scaleVelocity);
     _scaleStart = null;
     _rotationStart = null;
     _referenceFocalPoint = null;
@@ -847,6 +859,10 @@ class _CustomInteractiveViewerState extends State<CustomInteractiveViewer> with 
           end: Offset(frictionSimulationX.finalX, frictionSimulationY.finalX),
         ).animate(CurvedAnimation(parent: _controller, curve: Curves.decelerate));
         _controller.duration = Duration(milliseconds: (tFinal * 1000).round());
+        if (PerfLog.enabled) {
+          final dx = frictionSimulationX.finalX - translation.dx, dy = frictionSimulationY.finalX - translation.dy;
+          PerfLog.flingStart('pan', 'distance ${dx.toStringAsFixed(0)},${dy.toStringAsFixed(0)} px', tFinal * 1000);
+        }
         _animation!.addListener(_handleInertiaAnimation);
         _controller.forward();
       case _GestureType.scale:
@@ -870,6 +886,7 @@ class _CustomInteractiveViewerState extends State<CustomInteractiveViewer> with 
           end: frictionSimulation.x(tFinal),
         ).animate(CurvedAnimation(parent: _scaleController, curve: Curves.decelerate));
         _scaleController.duration = Duration(milliseconds: (tFinal * 1000).round());
+        PerfLog.flingStart('scale', 'scale ${scale.toStringAsFixed(2)} -> ${frictionSimulation.x(tFinal).toStringAsFixed(2)}', tFinal * 1000);
         _scaleAnimation!.addListener(_handleScaleAnimation);
         _scaleController.forward();
       case _GestureType.rotate || null:
@@ -964,6 +981,7 @@ class _CustomInteractiveViewerState extends State<CustomInteractiveViewer> with 
 
   void _handleInertiaAnimation() {
     if (!_controller.isAnimating) {
+      PerfLog.flingEnd('pan');
       _currentAxis = null;
       _animation?.removeListener(_handleInertiaAnimation);
       _animation = null;
@@ -981,6 +999,7 @@ class _CustomInteractiveViewerState extends State<CustomInteractiveViewer> with 
 
   void _handleScaleAnimation() {
     if (!_scaleController.isAnimating) {
+      PerfLog.flingEnd('scale');
       _currentAxis = null;
       _scaleAnimation?.removeListener(_handleScaleAnimation);
       _scaleAnimation = null;

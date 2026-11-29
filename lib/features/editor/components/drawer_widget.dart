@@ -1,4 +1,5 @@
 
+import 'package:betternotes/core/utils/perf_log.dart';
 import 'dart:ui' as ui;
 
 import 'package:betternotes/core/utils/draw_strokes.dart';
@@ -157,6 +158,7 @@ class PagePainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
+    PerfLog.count('page paint');
     meshes?.paintBackground(canvas);              //background (line pattern)
     _paintTileBackgrounds(canvas);
     _paintImages(canvas);                         //images lie between background and ink
@@ -280,6 +282,7 @@ class LivePainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
+    PerfLog.count('live paint');
     final strokes = live.active();
     final meshRenderer = this.meshRenderer;
     if (meshRenderer != null) {

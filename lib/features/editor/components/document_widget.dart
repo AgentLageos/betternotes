@@ -5,6 +5,7 @@ import 'page_widget_frame.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:betternotes/core/providers/global_providers.dart';
+import 'package:betternotes/core/utils/perf_log.dart';
 
 class DocumentWidget extends ConsumerStatefulWidget {
 
@@ -33,6 +34,7 @@ class DocumentWidgetState extends ConsumerState<DocumentWidget> {
 
   @override
   Widget build(BuildContext context) {
+    PerfLog.count('document build');
 
     final doc = ref.watch(documentProvider(widget.docID));
     final pages = doc.pages;
