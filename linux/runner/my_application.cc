@@ -14,6 +14,21 @@ struct _MyApplication {
 
 G_DEFINE_TYPE(MyApplication, my_application, GTK_TYPE_APPLICATION)
 
+// GTK merges pointer motion events that arrive between two frames into one (event compression).
+// For a drawing app that drops stylus points: at 20 frames per second a stroke got only ~20
+// points per second (ROADMAP R9-09). Turned off for the window and the Flutter view, so every
+// point reaches Flutter regardless of the frame rate.
+static void disable_event_compression(GtkWidget* widget) {
+  GdkWindow* window = gtk_widget_get_window(widget);
+  if (window != nullptr) {
+    gdk_window_set_event_compression(window, FALSE);
+  }
+}
+
+static void on_realize_disable_event_compression(GtkWidget* widget, gpointer user_data) {
+  disable_event_compression(widget);
+}
+
 // Implements GApplication::activate.
 static void my_application_activate(GApplication* application) {
   MyApplication* self = MY_APPLICATION(application);
@@ -56,6 +71,12 @@ static void my_application_activate(GApplication* application) {
   FlView* view = fl_view_new(project);
   gtk_widget_show(GTK_WIDGET(view));
   gtk_container_add(GTK_CONTAINER(window), GTK_WIDGET(view));
+
+  disable_event_compression(GTK_WIDGET(window));  // already realized (shown above)
+  g_signal_connect(view, "realize", G_CALLBACK(on_realize_disable_event_compression), nullptr);
+  if (gtk_widget_get_realized(GTK_WIDGET(view))) {
+    disable_event_compression(GTK_WIDGET(view));
+  }
 
   fl_register_plugins(FL_PLUGIN_REGISTRY(view));
 

@@ -731,6 +731,28 @@ thread; R7-05 passes with **~8k-vertex chunks**.
   Decided 2026-11-29 (project owner): update to Flutter 3.50.1 (FU-01). Workaround until then and
   after: a smaller (not maximized) window, or display scaling 2.0 instead of 1.5. Still open:
   report the 60 fps cap and the large-window slowdown to Flutter (test app as reproduction).
+- [~] **R9-09** Linux: the whole app (menus too) is slow on weaker hardware (project owner,
+  2026-11-29: ThinkPad Yoga 260, Intel HD 520 with Mesa, Fedora 45, KDE Wayland; Stylus Labs
+  Write runs fine there; Windows on a ThinkPad E14 Gen 5 with AMD is fine). Findings:
+  - **Renderer is not the cause:** a test switch for Skia instead of Impeller
+    (`fl_dart_project_set_enable_impeller`) made no difference; `FLUTTER_LINUX_RENDERER=software`
+    crashes. Switch removed again.
+  - **Fractional scaling:** at 120 % GTK3 renders at scale 2 (logical 1600×900 → 3200×1800 px, 2.8×
+    the display's pixels). The minimal Flutter test app: ~30 fps at 120 %, smooth 60 fps at 100 %.
+    Same mechanism as R9-08. Workaround: integer scaling (100 % / 200 %).
+  - **Not the app's own work:** temporary measurement build on the Yoga at 100 %: build ~1 ms,
+    raster ~2–6 ms per frame, pen event handling 0.12–0.19 ms, yet ~20 frames per second while
+    drawing, smoother before the window was maximized: Flutter's path to the screen (R9-08).
+    Idle CPU 0 %. The startup warning `Timed out waiting for subsurface frame of size …` is
+    Flutter waiting for the first frame of a new window size; harmless once at startup.
+  - **Fewer stroke points:** the pen delivered only 12–38 events per second, about the frame rate:
+    GTK merges motion events between frames (event compression); neither Flutter nor the runner
+    turned it off. **Fix (2026-11-29):** `linux/runner/my_application.cc` turns compression off for
+    the window and the `FlView` (`gdk_window_set_event_compression`); checked on the desktop that
+    both report it off. **Missing:** check on the Yoga that events per second now exceed the frame
+    rate and strokes look smoother.
+  - **Open:** report fractional scaling (renders at ceil(scale)) and the frame rate in large
+    windows / 60 fps cap to Flutter, with the minimal test app as reproduction.
 - [ ] **R9-05** Motion prediction (own, about one frame ahead) with a setting to turn it off.
   In-app pen-event-to-frame timing as regression check against the Dart renderer.
 - [~] **R9-06** Undo/redo. **Done:** undo/redo goes through the change API (add / remove strokes,
