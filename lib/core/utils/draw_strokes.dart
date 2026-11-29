@@ -6,7 +6,7 @@ void drawStrokes(Canvas canvas, List<Stroke> strokes, double scale, double blur)
     if (stroke.points.isEmpty) continue;
 
     final paint = Paint()
-      ..color = stroke.color
+      ..color = stroke.drawColor
       ..isAntiAlias = true
     ;
 
@@ -88,7 +88,7 @@ void drawStrokes2AfterIsolate(Canvas canvas, List<Stroke> strokes, double scale,
     if (stroke.points.isEmpty) continue;
 
 
-    paint.color = stroke.color;
+    paint.color = stroke.drawColor;
 
 
     if (stroke.points.length == 1) {

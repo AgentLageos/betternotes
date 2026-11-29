@@ -38,6 +38,8 @@ class ShapeTool extends Tool{
   ShapeShape shape;
   ShapeOrigin shapeOrigin;
   bool snapToGrid;
+  /// Grid for [snapToGrid] (mm); 5 fits a checkered A4 page.
+  double gridSize;
 
 
 
@@ -48,13 +50,15 @@ class ShapeTool extends Tool{
     ShapeShape? shape,
     ShapeOrigin? shapeOrigin,
     bool? snapToGrid,
+    double? gridSize,
     super.toolID,
   })
       : iconColor = iconColor ?? Colors.greenAccent,
         width = width ?? 0.4,
         shape = shape ?? ShapeShape.rect,
         shapeOrigin = shapeOrigin ?? ShapeOrigin.corner,
-        snapToGrid = snapToGrid ?? false
+        snapToGrid = snapToGrid ?? false,
+        gridSize = gridSize ?? 5
   ;
 
   ShapeTool copyWith({
@@ -64,6 +68,7 @@ class ShapeTool extends Tool{
     ShapeShape? shape,
     ShapeOrigin? shapeOrigin,
     bool? snapToGrid,
+    double? gridSize,
     int? toolID
   }) {
     return ShapeTool(
@@ -73,6 +78,7 @@ class ShapeTool extends Tool{
         shape: shape ?? this.shape,
         shapeOrigin: shapeOrigin ?? this.shapeOrigin,
         snapToGrid: snapToGrid ?? this.snapToGrid,
+        gridSize: gridSize ?? this.gridSize,
         toolID: toolID ?? this.toolID
 
     );
@@ -87,6 +93,7 @@ class ShapeTool extends Tool{
     'shape': shape.toJson(),
     'shapeOrigin': shapeOrigin.toJson(),
     'snapToGrid': snapToGrid,
+    'gridSize': gridSize,
   };
 
   factory ShapeTool.fromJson(Map<String, dynamic> json) => ShapeTool(
@@ -96,6 +103,7 @@ class ShapeTool extends Tool{
     shape: ShapeExtension.fromJson(json['shape']),
     shapeOrigin: ShapeOriginExtension.fromJson(json['shapeOrigin']),
     snapToGrid: json['snapToGrid'],
+    gridSize: (json['gridSize'] as num?)?.toDouble(),
   );
 
   @override

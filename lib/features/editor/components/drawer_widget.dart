@@ -16,7 +16,9 @@ import '../models/page/image_model.dart';
 import '../models/page/tile.dart';
 import '../rendering/page_tiles.dart';
 import '../rendering/mesh_page_renderer.dart';
+import '../rendering/pencil_grain.dart';
 import 'laser_trail.dart';
+import '../editing/line_curve.dart';
 
 
 /// The strokes drawn above the page while the user works: strokes being drawn, committed strokes
@@ -25,13 +27,46 @@ import 'laser_trail.dart';
 /// [changed] on pen moves: only the live layer repaints, the page layer and the page widget are
 /// not rebuilt (R9-03).
 class LiveStrokes extends ChangeNotifier {
-  LiveStrokes({required this.active, required this.laser, required this.selection});
+  LiveStrokes({required this.active, required this.laser, required this.selection, LineCurve? Function()? curve})
+      : curve = curve ?? _noCurve;
 
   final List<Stroke> Function() active;
   final List<LaserTrace> Function() laser;
   final LiveSelection? Function() selection;
+  /// A line tool curve whose handles are shown (ET-03), or null.
+  final LineCurve? Function() curve;
 
-  void changed() => notifyListeners();
+  static LineCurve? _noCurve() => null;
+
+  /// Markers among [active] (ET-02). With the mesh renderer the page layer draws them (under the
+  /// ink), so it repaints with [markerChanges] while there are any.
+  List<Stroke> markers() => [for (final s in active()) if (s.isMarker) s];
+
+  final _Notifier _markerChanges = _Notifier();
+  bool _hadMarkers = false;
+
+  /// Notifies when markers among the active strokes changed (and once after the last one left).
+  Listenable get markerChanges => _markerChanges;
+
+  void changed() {
+    notifyListeners();
+    final hasMarkers = active().any((s) => s.isMarker);
+    if (hasMarkers || _hadMarkers) {
+      _markerChanges.notify();
+    }
+    _hadMarkers = hasMarkers;
+  }
+
+  @override
+  void dispose() {
+    _markerChanges.dispose();
+    super.dispose();
+  }
+}
+
+
+class _Notifier extends ChangeNotifier {
+  void notify() => notifyListeners();
 }
 
 
@@ -128,6 +163,9 @@ class DrawerWidgetState extends ConsumerState<DrawerWidget> {
                 tiles: tiles?.grid ?? const <List<Tile>>[],
                 tilesVersion: tiles?.version ?? 0,
                 meshes: meshes,
+                live: meshRenderer != null ? widget.live : null,
+                meshRenderer: meshRenderer,
+                docID: docID,
                 erasedStrokes: List.unmodifiable(erasedStrokes),
                 hiddenImageIDs: {for (final image in widget.erasedImages) image.imageID},
                 page: page,
@@ -168,7 +206,11 @@ void _drawRotated(Canvas canvas, ui.Image image, Offset position, double width, 
 /// [tiles] is empty; with the classic Dart renderer [meshes] is null and the page comes from the
 /// raster [tiles]. Strokes in [erasedStrokes] must not show: the mesh renderer hides them in Rust
 /// (`DrawerWidgetState._updateHidden`), the Dart renderer skips the tiles they touch and redraws
-/// those tiles' other strokes directly. Strokes being drawn are painted by [LivePainter] on top.
+/// those tiles' other strokes directly. Strokes being drawn are painted by [LivePainter] on top,
+/// except markers with the mesh renderer (ET-02): they belong under the ink, so this painter draws
+/// them from [live], each colour in one layer with the page's markers of that colour (solid inside
+/// the layer, see-through as a whole), so they never get darker where they overlap and look the
+/// same before and after pen-up.
 class PagePainter extends CustomPainter {
   /// Raster tiles of the Dart renderer (empty with the mesh renderer), updated in place.
   final List<List<Tile>> tiles;
@@ -182,16 +224,27 @@ class PagePainter extends CustomPainter {
   final Set<int> hiddenImageIDs;
   final PageModel page;
   final bool debugMode;
+  /// Live strokes whose markers this painter draws (mesh renderer only).
+  final LiveStrokes? live;
+  final MeshPageRenderer? meshRenderer;
+  final int docID;
+  /// The live markers when this painter was created (a rebuild that changed them repaints).
+  final List<Stroke> _liveMarkers;
 
   PagePainter({
     required this.tiles,
     required this.tilesVersion,
     this.meshes,
+    this.live,
+    this.meshRenderer,
+    this.docID = 0,
     required this.erasedStrokes,
     this.hiddenImageIDs = const {},
     required this.page,
     required this.debugMode,
-  }) : super(repaint: meshes);
+  }) : _liveMarkers = live?.markers() ?? const [],
+       // the grain: pencil chunks drawn plain until their texture is ready (ET-04)
+       super(repaint: Listenable.merge([meshes, live?.markerChanges, if (meshes != null) PencilGrain.instance]));
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -199,10 +252,40 @@ class PagePainter extends CustomPainter {
     meshes?.paintBackground(canvas);              //background (line pattern)
     _paintTileBackgrounds(canvas);
     _paintImages(canvas);                         //images lie between background and ink
+    _paintMarkers(canvas, size);                  //markers under the ink
     meshes?.paintInk(canvas);                     //ink
     final redrawIDs = _paintTileInk(canvas);
     if (redrawIDs.isNotEmpty) {
       drawStrokes(canvas, page.strokes.where((s) => redrawIDs.contains(s.strokeID)).toList(), 1, 0);
+    }
+  }
+
+  /// Markers (mesh renderer): the page's merged markers see-through; colours with markers being
+  /// drawn (or pending) go into a layer of their own together with those strokes.
+  void _paintMarkers(Canvas canvas, Size size) {
+    final meshes = this.meshes;
+    final meshRenderer = this.meshRenderer;
+    if (meshes == null) return;
+    final liveMarkers = live?.markers() ?? const <Stroke>[];
+    if (liveMarkers.isEmpty || meshRenderer == null) {
+      meshes.paintMarkers(canvas);
+      return;
+    }
+    // Each colour keeps its place in the drawing order (a colour new to the page goes on top,
+    // where it is after pen-up too); colours being drawn go into a layer at that place.
+    final liveColors = {for (final s in liveMarkers) s.color.toARGB32()};
+    final order = [...meshes.markerColors, ...liveColors.where((c) => !meshes.markerColors.contains(c))];
+    for (final color in order) {
+      if (!liveColors.contains(color)) {
+        meshes.paintMarkersSeeThrough(canvas, color);
+        continue;
+      }
+      canvas.saveLayer(Offset.zero & size, Paint()..color = Color.fromRGBO(0, 0, 0, Stroke.markerOpacity));
+      meshes.paintMarkersSolid(canvas, color);
+      for (final stroke in liveMarkers) {
+        if (stroke.color.toARGB32() == color) meshRenderer.paintStroke(canvas, stroke, docID);
+      }
+      canvas.restore();
     }
   }
 
@@ -281,6 +364,7 @@ class PagePainter extends CustomPainter {
       tilesVersion != oldDelegate.tilesVersion ||
       !identical(meshes, oldDelegate.meshes) ||
       debugMode != oldDelegate.debugMode ||
+      !_sameStrokes(_liveMarkers, oldDelegate._liveMarkers) ||
       !setEquals(hiddenImageIDs, oldDelegate.hiddenImageIDs) ||
       !_sameStrokes(erasedStrokes, oldDelegate.erasedStrokes);
 
@@ -304,7 +388,8 @@ class LivePainter extends CustomPainter {
   /// Document of the page (the mesh renderer's detail level is per document).
   final int docID;
 
-  LivePainter({required this.live, this.meshRenderer, required this.docID}) : super(repaint: live);
+  LivePainter({required this.live, this.meshRenderer, required this.docID})
+      : super(repaint: Listenable.merge([live, if (meshRenderer != null) PencilGrain.instance]));
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -315,12 +400,47 @@ class LivePainter extends CustomPainter {
     final meshRenderer = this.meshRenderer;
     if (meshRenderer != null) {
       for (final stroke in strokes) {
+        if (stroke.isMarker) continue; // drawn by the page layer, under the ink (PagePainter)
         meshRenderer.paintStroke(canvas, stroke, docID);
       }
     } else {
       drawStrokes(canvas, strokes, 1, 0);
     }
     _paintLaser(canvas, live.laser());
+    final curve = live.curve();
+    if (curve != null) _paintCurveHandles(canvas, curve);
+  }
+
+  static const _handleColor = Color(0xFF2196F3);
+
+  /// Handles of an open line tool curve (ET-03), sized in mm like the selection's: end points as
+  /// dots, amplitude and period as rings (with the line's axis as a guide), spacing as a square.
+  void _paintCurveHandles(Canvas canvas, LineCurve curve) {
+    final fill = Paint()..color = _handleColor;
+    final ring = Paint()
+      ..color = _handleColor
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 0.4;
+    final handles = curve.handles();
+    if (handles.containsKey(CurveHandle.period)) {
+      canvas.drawLine(curve.start, curve.end, Paint()
+        ..color = _handleColor.withValues(alpha: 0.4)
+        ..strokeWidth = 0.2);
+    }
+    handles.forEach((handle, at) {
+      switch (handle) {
+        case CurveHandle.start:
+        case CurveHandle.end:
+          canvas.drawCircle(at, 1.2, fill);
+        case CurveHandle.amplitude:
+        case CurveHandle.period:
+          canvas.drawCircle(at, 1.2, ring);
+        case CurveHandle.spacing:
+          canvas.drawRect(Rect.fromCenter(center: at, width: 2, height: 2), fill);
+        case CurveHandle.body:
+          break;
+      }
+    });
   }
 
   /// Laser strokes (R10-04): the coloured stroke with a white core of half the width, as meshes
@@ -362,7 +482,17 @@ class LivePainter extends CustomPainter {
       }
       canvas.restore();
     }
+    // Selected markers: see-through as a group (they are above the ink while selected).
+    final markers = [for (final s in selection.strokes) if (s.isMarker) s];
+    if (markers.isNotEmpty && meshRenderer != null) {
+      canvas.saveLayer(null, _layerPaint(Stroke.markerOpacity));
+      for (final stroke in markers) {
+        _paintOpaque(canvas, stroke);
+      }
+      canvas.restore();
+    }
     for (final stroke in selection.strokes) {
+      if (stroke.isMarker && meshRenderer != null) continue;
       _paintOpaque(canvas, stroke);
     }
     canvas.restore();

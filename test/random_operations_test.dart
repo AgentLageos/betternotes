@@ -250,6 +250,8 @@ Stroke _randomStroke(Random random) {
     color: Color(0xFF000000 | random.nextInt(0xFFFFFF)),
     width: 0.5 + random.nextInt(8) * 0.25,
     kind: random.nextInt(4) == 0 ? StrokeKind.shape : StrokeKind.freehand,
+    ink: random.nextInt(2) == 0 ? StrokeInk.pen : StrokeInk.values[random.nextInt(StrokeInk.values.length)],
+    dash: random.nextInt(4) == 0 ? StrokeDash(on: random.nextInt(3).toDouble(), off: 1 + random.nextInt(3).toDouble(), solidFrom: random.nextInt(4)) : null,
     points: [
       for (var i = 0; i < 1 + random.nextInt(6); i++)
         PointModel(pos: start + Offset(i * 1.5, random.nextInt(5) * 0.5), width: 0.5 + random.nextInt(4) * 0.25),
@@ -294,6 +296,8 @@ void _expectStrokes(List<Stroke> actual, Map<int, Stroke> expected, String what)
     expect(s.color.toARGB32(), e.color.toARGB32(), reason: 'colour of stroke ${s.strokeID} on $what');
     expect(s.width, e.width, reason: 'width of stroke ${s.strokeID} on $what');
     expect(s.kind, e.kind, reason: 'kind of stroke ${s.strokeID} on $what');
+    expect(s.ink, e.ink, reason: 'ink of stroke ${s.strokeID} on $what');
+    expect(s.dash, e.dash, reason: 'dash of stroke ${s.strokeID} on $what');
     expect([for (final pt in s.points) (pt.pos, pt.width)], [for (final pt in e.points) (pt.pos, pt.width)],
         reason: 'points of stroke ${s.strokeID} on $what');
   }

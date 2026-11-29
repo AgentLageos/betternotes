@@ -8,6 +8,8 @@ crate-type = ["cdylib", "staticlib", "rlib"]   # rlib: for tests and examples
 
 [dependencies]
 flutter_rust_bridge = "=2.13.0"
+i_overlay = "9.2.1"
+i_triangle = "0.51.0"
 
 [dev-dependencies]
 # Only for examples/mesh_preview.rs (renders meshes to a PNG).

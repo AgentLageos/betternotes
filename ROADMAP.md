@@ -1282,3 +1282,91 @@ thread; R7-05 passes with **~8k-vertex chunks**.
   first page, and each page's real size is recorded when it loads (on open and in
   `loadWindowPages`) and saved with the document. Test `placeholder_size_test.dart`.
   Checked on the tablet by the project owner 2026-11-29.
+
+---
+
+## Editor tools (top bar, from TODO.txt)
+
+Planned with the project owner 2026-11-29. Order: ET-01 → ET-02 → ET-03 → ET-04, all in one
+branch (`editor-tools/tap-to-edit`, project owner's choice).
+
+- [x] **ET-01** Tap to edit: in the tool, width and colour bars a tap on an item that isn't
+  selected selects it, a tap on the selected item opens its menu, a long press opens the menu on
+  any item (as before). Done 2026-11-29, checked on the tablet by the project owner.
+- [x] **ET-02** Marker as a pen type (next to fountain pen). Done 2026-11-29, checked on the tablet by
+  the project owner ("feels good"; a colour being drawn jumped above the other colours until pen-up,
+  fixed: it keeps its place in the colour order, first appearance on the page).
+  - Drawn **under all other ink**, whatever order the strokes were drawn in; the stroke being
+    drawn too. Width = selected width (shared width bar) × `Stroke.markerWidthFactor` (4).
+    Opacity `Stroke.markerOpacity` (0.4).
+  - **Overlap-free geometry** (decided with the project owner after measuring): Rust merges the
+    visible markers of one colour on a page into one mesh without overlaps (`engine/marker.rs`,
+    `i_overlay` union + `i_triangle`), returned as `markers` chunks next to `ink`; cached per level
+    and colour until a marker of that colour or the visible set changes; the merge runs outside the
+    page lock. Different colours mix where they cross.
+  - Markers being drawn / pending / erase pieces: drawn by `PagePainter` (not the live layer),
+    each colour in one page-sized layer together with the page's merged markers of that colour,
+    so pen-up shows no change. The page layer repaints during marker moves only. Selected markers
+    are see-through as a group (above the ink while selected).
+  - `Stroke.ink` (`pen` / `marker`); the byte is stored **after** the points, so strokes saved
+    before still read (as pen). Classic renderer (D21): see-through colour, drawn in stroke order.
+  - Measured 2026-11-29 on the tablet (throwaway benchmarks, Impeller **OpenGLES**, which the
+    current Flutter uses on this tablet; frames out of 960 in 8 s at 120 Hz, 6 pages with 30
+    markers each): plain alpha 952, layer per page **760**, one layer for all pages 938, darken
+    blend **488** (needs a framebuffer copy on GLES). With 200 markers per page: layer per page
+    618, darken 251. Merge cost (arm64): 30 markers 2.0 ms per page / 0.5 ms per pen-up; 200
+    markers 19 ms / 6 ms. Visual check of the merged mesh (seams, holes) is done in the app.
+  - Tests: `marker.rs` (crossing markers covered once), `mesh_page.rs` (markers out of the ink,
+    merged, hidden, moved, removed), `document_file_test.dart` (round trip, old strokes read as
+    pen), `random_operations_test.dart` (ink kept), `mesh_pen_up_test.dart` (marker drawn, stored,
+    reopened).
+- [x] **ET-03** Line tool curves. Done 2026-11-29, checked on the tablet by the project owner. Decided with the project
+  owner:
+  - Types line, arrow, **sine**, **zigzag**; **style** solid / dashed / dotted combines with every
+    type (line menu). Arrow heads stay solid on dashed arrows (`StrokeDash.solidFrom`).
+  - Curves (sine, zigzag) and dashed/dotted lines stay **open with handles** after pen-up
+    (`editing/line_curve.dart`, unit tests `line_curve_test.dart`): end points (extend / turn),
+    the curve itself (move), amplitude (first crest, across), period (end of the first wave, along),
+    spacing (square beside the start, along; dashes keep their dash/gap ratio). A touch next to
+    the curve only commits it (that touch draws nothing); switching tools, changing the line
+    tool in its menu or leaving the page commits too. Committed as a **plain shape stroke**, one
+    undo step. Solid lines and arrows commit at pen-up as before. Handles are sized in mm like the
+    selection's (hit radius 3 mm).
+  - With **snap to grid** the end handles snap and moving the curve goes in grid steps (amplitude,
+    period and spacing stay free; drags are computed from where they started, so small moves add
+    up). **Grid size** is a line tool setting (slider 1–20 mm, default 5 mm = checkered A4); it
+    applies to solid lines and arrows too. (Project owner, 2026-11-29.)
+  - The **shape tool** got the same grid size setting (it had 5 mm hard-coded as well).
+  - Each line tool **remembers** amplitude, period, dash/gap and dot spacing (start: 3 / 10 / 3 / 2 /
+    2 mm), saved with the tool.
+  - Dashes are cut by the Rust geometry (`engine/dash.rs`, `stroke_mesh_dashed`): one stroke stays
+    one object for eraser, selection and undo; the eraser treats it as continuous. Dots are
+    discs of the stroke width. `Stroke.dash` is stored after the ink byte (older strokes read as
+    solid). Classic renderer (D21): drawn solid.
+  - Tests: `dash.rs`, `line_curve_test.dart`, `document_file_test.dart` / `random_operations_test.dart`
+    (dash round trip), `mesh_pen_up_test.dart` (draw a sine, drag the amplitude, commit, remembered).
+- [x] **ET-04** Pencil pen type. Done 2026-11-29, checked on the tablet by the project owner ("its good"). Decided with the project
+  owner:
+  - **Grain texture** fixed to the page (`rendering/pencil_grain.dart`: smoothed value noise,
+    256 px over 6 mm, one texture **per colour**, made on first use; plain colour at the grain's
+    average until it is ready). Pressure changes the **width** (fountain pen rule). Opacity
+    `Stroke.pencilOpacity` (0.8) on top of the grain.
+  - **Overlaps of different strokes get darker** (graphite), a stroke **never darkens where it
+    overlaps itself**: Rust merges each pencil stroke on its own (`StrokeInput::mesh`, the marker's
+    union), cached per level like every mesh. Pencil chunks are kept apart from pen chunks of the
+    same colour (`ColorChunk.pencil`) but stay in drawing order. The stroke being drawn is not
+    merged (UI thread, grows with the stroke): it goes into a layer with replacing blend
+    (overlapping triangles write the same grain pixel), shown at the pencil opacity — the same
+    picture as the merged mesh after pen-up.
+  - Measured 2026-11-29 on the tablet (throwaway benchmark, OpenGLES, pages fully in pencil):
+    1 page zoom 1×↔8× no cost (962/960). 6 pages: white grain + `ColorFilter` 449 frames over
+    budget vs plain pencil 268–278 — the colour filter costs per draw call (same pattern as the
+    R8-03 finding: zoomed out it's draw calls, not pixels); a **pre-coloured texture without filter
+    272** (as fast as plain). Merge per stroke (3000 strokes, arm64): L0 +347 ms, L1 +134 ms, L2
+    +89 ms, L4 +44 ms on the worker thread, once per stroke and level.
+  - [-] **Rough edge** (geometry noise on width and position, `stroke_mesh_rough`): built and
+    reverted 2026-11-29, project owner: "doesn't look good at all". Edges stay as they are; a soft
+    feather (per-vertex alpha on the merged outline) is the remaining option, needs a benchmark.
+  - Classic renderer (D21): see-through colour, no grain.
+  - Tests: `pencil_strokes_are_overlap_free_and_kept_apart` (Rust), round trips with pencil ink,
+    `mesh_pen_up_test.dart` (pencil drawn and stored).

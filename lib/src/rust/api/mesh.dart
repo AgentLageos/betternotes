@@ -117,17 +117,22 @@ List<MeshChunk> meshStroke({required MeshStroke stroke, required int level}) =>
 /// Triangles of one colour; `indices` refer to x, y pairs in `positions`.
 class MeshChunk {
   final int color;
+
+  /// Pencil strokes: drawn see-through with the grain texture of their colour.
+  final bool pencil;
   final Float32List positions;
   final Uint16List indices;
 
   const MeshChunk({
     required this.color,
+    required this.pencil,
     required this.positions,
     required this.indices,
   });
 
   @override
-  int get hashCode => color.hashCode ^ positions.hashCode ^ indices.hashCode;
+  int get hashCode =>
+      color.hashCode ^ pencil.hashCode ^ positions.hashCode ^ indices.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -135,6 +140,7 @@ class MeshChunk {
       other is MeshChunk &&
           runtimeType == other.runtimeType &&
           color == other.color &&
+          pencil == other.pencil &&
           positions == other.positions &&
           indices == other.indices;
 }
@@ -152,6 +158,9 @@ class MeshPageData {
   final List<MeshChunk> background;
   final List<MeshChunk> ink;
 
+  /// Markers, merged per colour (no overlaps inside a colour); drawn see-through under the ink.
+  final List<MeshChunk> markers;
+
   const MeshPageData({
     required this.version,
     required this.level,
@@ -160,6 +169,7 @@ class MeshPageData {
     required this.built,
     required this.background,
     required this.ink,
+    required this.markers,
   });
 
   @override
@@ -170,7 +180,8 @@ class MeshPageData {
       packUs.hashCode ^
       built.hashCode ^
       background.hashCode ^
-      ink.hashCode;
+      ink.hashCode ^
+      markers.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -183,7 +194,8 @@ class MeshPageData {
           packUs == other.packUs &&
           built == other.built &&
           background == other.background &&
-          ink == other.ink;
+          ink == other.ink &&
+          markers == other.markers;
 }
 
 /// A stroke for the mesh renderer. `points` holds x, y, width per point (mm).
@@ -195,18 +207,43 @@ class MeshStroke {
 
   /// Freehand stroke (smoothed); false for shapes and lines (straight segments).
   final bool smooth;
+
+  /// Marker (ET-02): see-through under the ink; returned merged in [`MeshPageData::markers`].
+  final bool marker;
+
+  /// Dash pattern (ET-03): dash length and gap in mm (`dash_off` 0: solid; `dash_on` 0: dots),
+  /// points from `solid_from` on drawn solid (arrow heads).
+  final double dashOn;
+  final double dashOff;
+  final int solidFrom;
+
+  /// Pencil (ET-04): merged overlap-free per stroke, chunks marked [`MeshChunk::pencil`].
+  final bool pencil;
   final Float32List points;
 
   const MeshStroke({
     required this.id,
     required this.color,
     required this.smooth,
+    required this.marker,
+    required this.dashOn,
+    required this.dashOff,
+    required this.solidFrom,
+    required this.pencil,
     required this.points,
   });
 
   @override
   int get hashCode =>
-      id.hashCode ^ color.hashCode ^ smooth.hashCode ^ points.hashCode;
+      id.hashCode ^
+      color.hashCode ^
+      smooth.hashCode ^
+      marker.hashCode ^
+      dashOn.hashCode ^
+      dashOff.hashCode ^
+      solidFrom.hashCode ^
+      pencil.hashCode ^
+      points.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -216,5 +253,10 @@ class MeshStroke {
           id == other.id &&
           color == other.color &&
           smooth == other.smooth &&
+          marker == other.marker &&
+          dashOn == other.dashOn &&
+          dashOff == other.dashOff &&
+          solidFrom == other.solidFrom &&
+          pencil == other.pencil &&
           points == other.points;
 }

@@ -13,6 +13,7 @@ import '../../../src/rust/api/mesh.dart';
 import '../models/page/page_model.dart';
 import '../models/page/stroke.dart';
 import 'page_renderer.dart';
+import 'pencil_grain.dart';
 
 /// [PageRenderer] that draws strokes as GPU triangle meshes built in Rust (D15, R12-01).
 ///
@@ -189,6 +190,8 @@ class MeshPageRenderer implements PageRenderer {
       _coarseOverview,
       stroke.color.toARGB32(),
       stroke.kind,
+      stroke.dash,
+      stroke.ink,
       for (final p in stroke.points) ...[p.pos.dx, p.pos.dy, p.width],
     ]);
     var cached = _strokeCache[stroke];
@@ -199,9 +202,34 @@ class MeshPageRenderer implements PageRenderer {
       ]);
       _strokeCache[stroke] = cached;
     }
+    if (stroke.isPencil) {
+      _paintLivePencil(canvas, stroke, cached.meshes);
+      return;
+    }
     for (final m in cached.meshes) {
       m.draw(canvas);
     }
+  }
+
+  /// A pencil stroke not yet in the page meshes (ET-04): its mesh isn't merged (that would run on
+  /// the UI thread at every pen move), so it is drawn into a layer with replacing blend, where
+  /// overlapping triangles write the same grain pixel instead of adding up, and the layer is shown
+  /// at the pencil opacity: the same picture as the merged page mesh after pen-up.
+  void _paintLivePencil(Canvas canvas, Stroke stroke, List<_ColorMesh> meshes) {
+    var bounds = Rect.zero;
+    var first = true;
+    var width = 0.0;
+    for (final p in stroke.points) {
+      final r = Rect.fromCircle(center: p.pos, radius: 0);
+      bounds = first ? r : bounds.expandToInclude(r);
+      first = false;
+      if (p.width > width) width = p.width;
+    }
+    canvas.saveLayer(bounds.inflate(width + 1), Paint()..color = Color.fromRGBO(0, 0, 0, Stroke.pencilOpacity));
+    for (final m in meshes) {
+      m.drawPencil(canvas, opacity: 1, blendMode: BlendMode.src);
+    }
+    canvas.restore();
   }
 
   // ---- internals ----
@@ -231,8 +259,8 @@ class MeshPageRenderer implements PageRenderer {
         final applyWatch = Stopwatch()..start();
         meshes(key)._apply(data);
         if (measure) {
-          final chunks = data.ink.length + data.background.length;
-          final vertices = [...data.ink, ...data.background].fold<int>(0, (n, c) => n + c.positions.length ~/ 2);
+          final chunks = data.ink.length + data.background.length + data.markers.length;
+          final vertices = [...data.ink, ...data.background, ...data.markers].fold<int>(0, (n, c) => n + c.positions.length ~/ 2);
           print('bn_measure: ${_now()} fetch page ${key.pageID} L$level: total ${total.toStringAsFixed(1)} ms '
               '(rust build ${(data.buildUs.toInt() / 1000).toStringAsFixed(1)} ms for ${data.built} strokes, '
               'pack ${(data.packUs.toInt() / 1000).toStringAsFixed(1)} ms), '
@@ -283,6 +311,11 @@ class MeshPageRenderer implements PageRenderer {
             id: stroke.strokeID,
             color: stroke.color.toARGB32(),
             smooth: stroke.kind == StrokeKind.freehand,
+            marker: stroke.isMarker,
+            dashOn: stroke.dash?.on ?? 0,
+            dashOff: stroke.dash?.off ?? 0,
+            solidFrom: stroke.dash?.solidFrom ?? 0,
+            pencil: stroke.isPencil,
             points: stroke.meshPoints,
           ),
       ];
@@ -296,15 +329,17 @@ class PageMeshes extends ChangeNotifier {
   int _level = -1;
   List<_ColorMesh> _background = const [];
   List<_ColorMesh> _ink = const [];
+  List<_ColorMesh> _markers = const [];
 
   void _apply(MeshPageData data) {
     // Older than what is shown, or the same version and level again.
     if (data.version < _version || (data.version == _version && data.level == _level)) return;
-    final old = [..._background, ..._ink];
+    final old = [..._background, ..._ink, ..._markers];
     _version = data.version;
     _level = data.level;
     _background = [for (final c in data.background) _ColorMesh.fromChunk(c)];
     _ink = [for (final c in data.ink) _ColorMesh.fromChunk(c)];
+    _markers = [for (final c in data.markers) _ColorMesh.fromChunk(c)];
     notifyListeners();
     // Pictures recorded before keep their own reference, so the old meshes can go now.
     for (final m in old) {
@@ -313,11 +348,12 @@ class PageMeshes extends ChangeNotifier {
   }
 
   void _clear() {
-    for (final m in [..._background, ..._ink]) {
+    for (final m in [..._background, ..._ink, ..._markers]) {
       m.dispose();
     }
     _background = const [];
     _ink = const [];
+    _markers = const [];
     _version = BigInt.zero;
     _level = -1;
     notifyListeners();
@@ -330,6 +366,31 @@ class PageMeshes extends ChangeNotifier {
     }
   }
 
+  /// Markers (ET-02), see-through, under the ink. Each colour comes merged without overlaps, so
+  /// it never gets darker where markers cross. Colours are in [markerColors] order.
+  void paintMarkers(Canvas canvas) {
+    for (final m in _markers) {
+      m.drawSeeThrough(canvas, Stroke.markerOpacity);
+    }
+  }
+
+  /// Marker colours in drawing order (Rust orders them by first appearance on the page).
+  List<int> get markerColors => [for (final m in _markers) m.color].toSet().toList();
+
+  /// The markers of [color], see-through.
+  void paintMarkersSeeThrough(Canvas canvas, int color) {
+    for (final m in _markers) {
+      if (m.color == color) m.drawSeeThrough(canvas, Stroke.markerOpacity);
+    }
+  }
+
+  /// The markers of [color], solid (for a layer that applies the opacity).
+  void paintMarkersSolid(Canvas canvas, int color) {
+    for (final m in _markers) {
+      if (m.color == color) m.draw(canvas);
+    }
+  }
+
   void paintInk(Canvas canvas) {
     for (final m in _ink) {
       m.draw(canvas);
@@ -339,15 +400,42 @@ class PageMeshes extends ChangeNotifier {
 
 class _ColorMesh {
   _ColorMesh.fromChunk(MeshChunk c)
-      : _paint = (Paint()..color = Color(c.color)),
+      : color = c.color,
+        pencil = c.pencil,
+        _paint = (Paint()..color = Color(c.color)),
         vertices = ui.Vertices.raw(ui.VertexMode.triangles, c.positions, indices: c.indices);
 
+  /// 0xAARRGGBB
+  final int color;
+  /// Pencil chunk: drawn with the grain of its colour (ET-04).
+  final bool pencil;
   final Paint _paint;
   final ui.Vertices vertices;
+  Paint? _seeThrough;
+
+  /// Pencil: the colour's grain texture at [opacity] (plain colour while the texture is made).
+  void drawPencil(Canvas canvas, {double opacity = Stroke.pencilOpacity, BlendMode blendMode = BlendMode.srcOver}) {
+    final shader = PencilGrain.instance.shaderFor(color);
+    final paint = Paint()..blendMode = blendMode;
+    if (shader != null) {
+      paint
+        ..shader = shader
+        ..color = Color.fromRGBO(255, 255, 255, opacity);
+    } else {
+      paint.color = Color(color).withValues(alpha: Color(color).a * opacity * 0.65); // about the grain's average
+    }
+    canvas.drawVertices(vertices, BlendMode.srcOver, paint);
+  }
+
+  /// Drawn with its colour at [opacity] (markers: merged, so no overlaps add up).
+  void drawSeeThrough(Canvas canvas, double opacity) {
+    final paint = _seeThrough ??= Paint()..color = Color(color).withValues(alpha: Color(color).a * opacity);
+    canvas.drawVertices(vertices, BlendMode.srcOver, paint);
+  }
 
   /// Plain meshes without vertex colours, drawn in the paint's colour (srcOver; Impeller's MSAA
   /// smooths the edges, design doc §4.5).
-  void draw(Canvas canvas) => canvas.drawVertices(vertices, BlendMode.srcOver, _paint);
+  void draw(Canvas canvas) => pencil ? drawPencil(canvas) : canvas.drawVertices(vertices, BlendMode.srcOver, _paint);
 
   void dispose() => vertices.dispose();
 }

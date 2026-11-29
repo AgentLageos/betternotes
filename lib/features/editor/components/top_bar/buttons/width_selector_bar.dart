@@ -105,7 +105,12 @@ class _StrokeWidthSelectorBarState extends ConsumerState<StrokeWidthSelectorBar>
 
 
 
+  /// A tap on the selected width opens its picker, any other tap selects (long press always edits).
   void _onTap(int index) {
+    if (index == selectedIndex) {
+      _pickStrokeWidth(index);
+      return;
+    }
     setState(() {
       selectedIndex = index;
     });
