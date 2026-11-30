@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:frognotes/features/settings/models/settings.dart';
+import 'package:frognotes/features/settings/models/theme_presets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -51,8 +52,29 @@ class SettingsNotifier extends Notifier<Settings> {
   }
 
 
-  Future<void> setDarkMode(bool value) async {
+  /// The preset whose colors exactly match the current colors, or null
+  /// if the colors were customized.
+  ThemePreset? get activePreset {
+    for (final preset in themePresets) {
+      if (preset.matches(primary: state.primary, onPrimary: state.onPrimary, secondary: state.secondary, onSecondary: state.onSecondary, surface: state.surface, onSurface: state.onSurface, error: state.error, onError: state.onError)) {
+        return preset;
+      }
+    }
+    return null;
+  }
 
+  /// Applies a preset; its brightness also sets the dark-mode switch.
+  Future<void> applyPreset(ThemePreset preset) async {
+    await writeColorsToConfig(preset.isDark, preset.toColorScheme());
+  }
+
+  Future<void> setDarkMode(bool value) async {
+    // A preset with a light/dark counterpart switches to that theme.
+    final counterpart = activePreset?.counterpart;
+    if (counterpart != null && counterpart.isDark == value) {
+      await applyPreset(counterpart);
+      return;
+    }
 
     Brightness brightness = Brightness.light;
     if(value){
@@ -171,21 +193,6 @@ class SettingsNotifier extends Notifier<Settings> {
 
 
 
-  Future<void> setColors({Color? primary, Color? onPrimary, Color? secondary, Color? onSecondary, Color? surface, Color? onSurface, Color? error, Color? onError, }) async {
-
-
-    primary ??= state.primary;
-    onPrimary ??= state.onPrimary;
-    secondary ??= state.secondary;
-    onSecondary ??= state.onSecondary;
-    surface ??= state.surface;
-    onSurface ??= state.onSurface;
-    error ??= state.error;
-    onError ??= state.onError;
-
-    final colorScheme = ColorScheme(primary: primary, onPrimary: onPrimary, secondary: secondary, onSecondary: onSecondary, surface: surface, onSurface: onSurface, error: error, onError: onError, brightness:  state.theme.brightness);
-    await writeColorsToConfig(false, colorScheme);
-  }
 
 
 

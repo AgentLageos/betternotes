@@ -19,6 +19,9 @@ import '../models/tools/shape_tool.dart';
 import 'package:path/path.dart' as p;
 
 
+/// Upper limit for the number of pen widths and of colors in the toolbar.
+const int maxToolbarEntries = 50;
+
 class EditorSetupNotifier extends Notifier<List<EditorSetup>> {
 
   int currentEditorID = 0;
@@ -137,20 +140,18 @@ class EditorSetupNotifier extends Notifier<List<EditorSetup>> {
 
   Future<void> setAmountOfColors(int editorIndex, int amount)async {
     if (editorIndex < 0 || editorIndex >= state.length) return;
-    if (amount<1) {amount = 1;}
-    List<Color> colors = state[editorIndex].colors;
+    amount = amount.clamp(1, maxToolbarEntries);
+    final colors = [...state[editorIndex].colors];     // copy: the state must be replaced, not mutated, or listeners miss it
     int colorIndex = state[editorIndex].colorIndex;
-    if (amount>colors.length) {
-      colors.addAll(List.filled(amount-colors.length, Colors.black));
-    }
-    else {
+    if (amount > colors.length) {
+      colors.addAll(List.filled(amount - colors.length, Colors.black));
+    } else {
       colors.removeRange(amount, colors.length);
-      if (state[editorIndex].colorIndex>amount-1){
-        colorIndex = amount-1;
-      }
-
+      if (colorIndex > amount - 1) colorIndex = amount - 1;
     }
-    state[editorIndex] = state[editorIndex].copyWith(colors: colors, colorIndex: colorIndex);
+    final newList = [...state];
+    newList[editorIndex] = state[editorIndex].copyWith(colors: colors, colorIndex: colorIndex);
+    state = newList;
 
 
     await saveToJson();
@@ -159,21 +160,18 @@ class EditorSetupNotifier extends Notifier<List<EditorSetup>> {
 
   Future<void> setAmountOfWidths(int editorIndex, int amount)async {
     if (editorIndex < 0 || editorIndex >= state.length) return;
-    if (amount<1) {amount = 1;}
-    List<double> widths = state[editorIndex].widths;
+    amount = amount.clamp(1, maxToolbarEntries);
+    final widths = [...state[editorIndex].widths];     // copy: the state must be replaced, not mutated, or listeners miss it
     int widthIndex = state[editorIndex].widthIndex;
-    if (amount>widths.length) {
-      widths.addAll(List.filled(amount-widths.length, 1.0));
-    }
-    else {
+    if (amount > widths.length) {
+      widths.addAll(List.filled(amount - widths.length, 1.0));
+    } else {
       widths.removeRange(amount, widths.length);
-      if (state[editorIndex].widthIndex>amount-1){
-        widthIndex = amount-1;
-
-      }
-
+      if (widthIndex > amount - 1) widthIndex = amount - 1;
     }
-    state[editorIndex] = state[editorIndex].copyWith(widths: widths, widthIndex: widthIndex);
+    final newList = [...state];
+    newList[editorIndex] = state[editorIndex].copyWith(widths: widths, widthIndex: widthIndex);
+    state = newList;
 
 
     await saveToJson();

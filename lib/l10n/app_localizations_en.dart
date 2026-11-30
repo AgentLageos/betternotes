@@ -93,6 +93,36 @@ class AppLocalizationsEn extends AppLocalizations {
   String get retrowave => 'Retrowave';
 
   @override
+  String get theme_classic => 'Classic';
+
+  @override
+  String get theme_frog_green => 'Frog Green';
+
+  @override
+  String get theme_paper => 'Paper';
+
+  @override
+  String get theme_lavender => 'Lavender';
+
+  @override
+  String get theme_solarized_light => 'Solarized Light';
+
+  @override
+  String get theme_nord => 'Nord';
+
+  @override
+  String get theme_solarized_dark => 'Solarized Dark';
+
+  @override
+  String get theme_midnight => 'Midnight';
+
+  @override
+  String get theme_dracula => 'Dracula';
+
+  @override
+  String get theme_high_contrast => 'High Contrast';
+
+  @override
   String get excellence => 'Excellence';
 
   @override

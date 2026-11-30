@@ -55,12 +55,14 @@ class EditorTopBarPanel extends ConsumerWidget implements PreferredSizeWidget {
 
                   return Expanded(
                     flex: _flexForPool(poolType, editorSetup),
-                    child: buildSelectorPool(
-                      poolType: poolType,
-                      setup: editorSetup,
-                      height: height3,
-                      backgroundColor: Theme.of(context).colorScheme.surface,
-                      ref: ref,
+                    child: _EdgeFade(
+                      child: buildSelectorPool(
+                        poolType: poolType,
+                        setup: editorSetup,
+                        height: height3,
+                        backgroundColor: Theme.of(context).colorScheme.surface,
+                        ref: ref,
+                      ),
                     ),
                   );
                 }),
@@ -329,4 +331,61 @@ class RedoButton extends StatelessWidget {   //widget for displaying colored but
 }
 
 
+/// Fades out the edges of a horizontally scrolling section where more content
+/// is hidden (right edge while it can scroll further, left edge once scrolled),
+/// instead of cutting the buttons off hard.
+class _EdgeFade extends StatefulWidget {
+  const _EdgeFade({required this.child});
 
+  final Widget child;
+
+  @override
+  State<_EdgeFade> createState() => _EdgeFadeState();
+}
+
+class _EdgeFadeState extends State<_EdgeFade> {
+  static const double fadeWidth = 28;
+
+  bool fadeStart = false;
+  bool fadeEnd = false;
+
+  bool _update(ScrollMetrics m) {
+    if (m.axis != Axis.horizontal) return false;
+    final start = m.pixels > m.minScrollExtent + 0.5;
+    final end = m.pixels < m.maxScrollExtent - 0.5;
+    if (start != fadeStart || end != fadeEnd) {
+      setState(() {
+        fadeStart = start;
+        fadeEnd = end;
+      });
+    }
+    return false;     // let the notification keep bubbling
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return NotificationListener<ScrollMetricsNotification>(
+      onNotification: (n) => _update(n.metrics),
+      child: NotificationListener<ScrollNotification>(
+        onNotification: (n) => _update(n.metrics),
+        child: ShaderMask(
+          blendMode: BlendMode.dstIn,
+          shaderCallback: (bounds) {
+            final w = bounds.width;
+            final f = w <= 0 ? 0.0 : (fadeWidth / w).clamp(0.0, 0.5);
+            return LinearGradient(
+              colors: [
+                fadeStart ? Colors.transparent : Colors.black,
+                Colors.black,
+                Colors.black,
+                fadeEnd ? Colors.transparent : Colors.black,
+              ],
+              stops: [0, f, 1 - f, 1],
+            ).createShader(bounds);
+          },
+          child: widget.child,
+        ),
+      ),
+    );
+  }
+}
