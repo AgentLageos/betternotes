@@ -1185,6 +1185,21 @@ thread; R7-05 passes with **~8k-vertex chunks**.
 
 ---
 
+## Memory (found 2026-11-30 while measuring for tabs)
+
+- [x] **M-01** Decoded images were never freed. `ImageModel` held a decoded `ui.Image`; pages
+  leaving the loaded window dropped it without `dispose()`, and Dart's GC doesn't see the picture
+  size, so it stayed in (GPU) memory, even after closing the document. Tablet, 369-page PDF
+  note (slides, 2200×1650 px per page): graphics memory 143 → 565 → 974 MB after scrolling ~30 /
+  ~60 pages. A throwaway check confirmed it (60 pictures dropped: 948 MB still held after 15 s;
+  60 pictures disposed: back to 180 MB right away).
+  Fix (option A, decided with the project owner): `ImageModel` keeps only the file bytes;
+  `DecodedImages` holds the decoded pictures: pinned per document for its loaded pages (decoded
+  ahead), a 64 MB reserve of other pictures (least recently used freed first), `release` on
+  close. Painters look pictures up per paint. The PDF import and "insert image" no longer decode
+  (the import used to decode every page). After the fix, same scroll: 143 → 214 → 214 MB; after
+  closing 158 MB (start 112 MB). Tests: `decoded_images_test.dart`, image round trips.
+
 ## Phase 6: Project and platform
 
 - [ ] **P6-01** One settings store. Today settings are split between SharedPreferences and JSON

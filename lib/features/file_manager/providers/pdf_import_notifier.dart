@@ -1,8 +1,6 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
-import 'dart:typed_data';
-import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -124,8 +122,9 @@ class PdfImportNotifier extends Notifier<PdfImportState?> {
           if (image == null) throw StateError('page $i could not be rendered');
 
           final bytes = image.bytes;
+          // Only the file bytes: the picture is decoded when a page shows it (DecodedImages).
           final background = ImageModel(height: height, width: width, position: Offset.zero,
-              rotation: 0, image: await _decode(bytes), encodedBytes: bytes);
+              rotation: 0, encodedBytes: bytes);
           final newPage = PageModel(pageHeight: height, pageWidth: width, backgroundImage: background);
 
           if (!ref.read(openDocumentsProvider).contains(docID)) {
@@ -157,12 +156,6 @@ class PdfImportNotifier extends Notifier<PdfImportState?> {
       candidate = p.join(dir, '$name ($i).bnf');
     }
     return candidate;
-  }
-
-  static Future<ui.Image> _decode(Uint8List bytes) async {
-    final codec = await ui.instantiateImageCodec(bytes);
-    final frame = await codec.getNextFrame();
-    return frame.image;
   }
 }
 
