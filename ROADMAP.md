@@ -1409,7 +1409,13 @@ document). Reopening the last tabs on start and reordering tabs come later.
   already open in a tab is shown there. Rename / move / delete of an open file (or a folder with
   one) is blocked with a message; copy / export wait for running saves. Tools stay shared.
   Tests: `tabs_test.dart`. To check on the tablet by the project owner.
-- [ ] **TB-03** Only a few documents loaded: setting for the number of loaded document tabs
-  (default 3, after measuring the memory of 3 open documents on the tablet: perf test document +
-  a PDF). The tab used longest ago is saved and closed but stays in the strip (path, current page,
-  zoom) and reopens on tap; a file moved or deleted meanwhile shows a message.
+- [~] **TB-03** Only a few documents loaded: setting "Loaded document tabs" (general settings,
+  1–10, **default 5**, project owner 2026-11-30). Beyond it the document tab used longest ago (never
+  the active one) is saved and closed but stays in the strip; shown again, it reopens at its page
+  and zoom/scroll (editor hands its matrix to `tabsProvider` when disposed). A file moved or
+  deleted meanwhile: message, the tab shows its file manager. Lowering the setting unloads at once.
+  Measured on the tablet 2026-11-30 before deciding the default: dense perf test documents cost
+  ~70–90 MB each when opened, ~150 MB after use; a PDF note only its loaded pages after M-01
+  (it leaked ~14 MB per page scrolled past before). Checked on the tablet: 6th document unloads
+  the first, switching back restores slides 15/16 at the same scroll position.
+  Tests: `tabs_test.dart` (limit, reload at the page, file gone, lowering the setting).

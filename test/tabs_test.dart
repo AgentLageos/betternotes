@@ -10,9 +10,18 @@ import 'package:frognotes/features/editor/models/page/editor_setup.dart';
 import 'package:frognotes/features/editor/models/page/page_model.dart';
 import 'package:frognotes/features/editor/providers/editor_setup_notifier.dart';
 import 'package:frognotes/features/editor/rendering/mesh_page_renderer.dart' show meshRendererEnabledProvider;
+import 'package:frognotes/features/settings/models/settings.dart';
+import 'package:frognotes/features/settings/providers/settings_notifier.dart';
 import 'package:frognotes/features/tabs/tabs_notifier.dart';
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
+
+class _TestSettings extends SettingsNotifier {
+  @override
+  Settings build() => Settings(loadedDocumentTabs: 2);
+
+  void setLimit(int value) => state = state.copyWith(loadedDocumentTabs: value);
+}
 
 class _TestEditorSetup extends EditorSetupNotifier {
   @override
@@ -31,17 +40,17 @@ void main() {
   TabsState tabs() => container.read(tabsProvider);
   TabsNotifier notifier() => container.read(tabsProvider.notifier);
 
-  Future<String> createNote(String name) async {
-    final page = PageModel(pageWidth: 100, pageHeight: 150);
+  Future<String> createNote(String name, {int pages = 1}) async {
+    final list = [for (var i = 0; i < pages; i++) PageModel(pageWidth: 100, pageHeight: 150)];
     final path = p.join(notes, '$name.bnf');
     await (await createDocumentFile(path, DocumentModel(
-      pages: [page],
+      pages: list,
       created: DateTime(2026),
       author: 'a',
       title: 't',
-      pageList: [page.pageID],
-      pageHeights: [page.pageHeight],
-      pageWidths: [page.pageWidth],
+      pageList: [for (final page in list) page.pageID],
+      pageHeights: [for (final page in list) page.pageHeight],
+      pageWidths: [for (final page in list) page.pageWidth],
     ))).close();
     return path;
   }
@@ -54,6 +63,7 @@ void main() {
     container = ProviderContainer(overrides: [
       platformProvider.overrideWith(() => PlatformSettingsNotifier(home.path, p.join(notes, 'sub'))),
       editorSetupProvider.overrideWith(_TestEditorSetup.new),
+      settingsProvider.overrideWith(_TestSettings.new),
     ]);
     container.read(meshRendererEnabledProvider.notifier).set(false);
   });
@@ -161,6 +171,101 @@ void main() {
       expect(notifier().openFilesIn([p.join(notes, 'sub')]), isEmpty);
       expect(notifier().openFilesIn([p.join(notes, 'first.bnf2')]), isEmpty);
       expect(notifier().openFilesIn([p.join(notes, 'fir')]), isEmpty);
+    });
+  });
+
+  group('loaded document tabs (setting: 2 in these tests)', () {
+    /// Opens [path] in a new tab and returns the tab's ID.
+    Future<int> openInNewTab(String path) async {
+      notifier().addFileManagerTab();
+      final tab = tabs().activeID;
+      await notifier().openDocument(tab, path);
+      return tab;
+    }
+
+    /// Waits (real time) until [done].
+    Future<void> until(bool Function() done) async {
+      for (var i = 0; i < 200 && !done(); i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+    }
+
+    testWidgets('the tab used longest ago is unloaded and reloads at its page when shown', (tester) async {
+      await tester.runAsync(() async {
+        final a = await openInNewTab(await createNote('a', pages: 6));
+        final docA = tabs().byID(a)!.docID!;
+        await container.read(documentProvider(docA).notifier).setCurrentPageIndex(4);
+        final b = await openInNewTab(await createNote('b'));
+        expect(container.read(openDocumentsProvider), hasLength(2));
+
+        final c = await openInNewTab(await createNote('c'));
+        await until(() => container.read(openDocumentsProvider).length == 2);
+        expect(tabs().byID(a)!.isLoaded, isFalse, reason: 'a was used longest ago');
+        expect(tabs().byID(a)!.isDocument, isTrue, reason: 'the tab stays');
+        expect(tabs().byID(a)!.title, 'a');
+        expect(tabs().byID(b)!.isLoaded && tabs().byID(c)!.isLoaded, isTrue);
+        expect(container.read(openDocumentsProvider), hasLength(2));
+
+        notifier().activate(a);
+        await until(() => tabs().byID(a)!.isLoaded && container.read(openDocumentsProvider).length == 2);
+        expect(tabs().activeID, a);
+        expect(container.read(documentProvider(tabs().byID(a)!.docID!)).currentPageIndex, 4);
+        expect(tabs().byID(b)!.isLoaded, isFalse, reason: 'now b was used longest ago');
+        expect(tabs().byID(c)!.isLoaded, isTrue);
+      });
+    });
+
+    testWidgets('lowering the setting unloads; never the active tab', (tester) async {
+      await tester.runAsync(() async {
+        final a = await openInNewTab(await createNote('a'));
+        final b = await openInNewTab(await createNote('b'));
+        (container.read(settingsProvider.notifier) as _TestSettings).setLimit(1);
+        await until(() => container.read(openDocumentsProvider).length == 1);
+        expect(tabs().byID(a)!.isLoaded, isFalse);
+        expect(tabs().byID(b)!.isLoaded, isTrue);
+        expect(tabs().activeID, b);
+      });
+    });
+
+    testWidgets('an unloaded tab whose file is gone turns into its file manager', (tester) async {
+      await tester.runAsync(() async {
+        final pathA = await createNote('a');
+        final a = await openInNewTab(pathA);
+        final folder = tabs().byID(a)!.folder;
+        await openInNewTab(await createNote('b'));
+        await openInNewTab(await createNote('c'));
+        await until(() => !tabs().byID(a)!.isLoaded);
+        await until(() => container.read(openDocumentsProvider).length == 2);
+        await File(pathA).delete();
+
+        notifier().activate(a);
+        await until(() => !tabs().byID(a)!.isDocument);
+        expect(tabs().byID(a)!.isDocument, isFalse);
+        expect(tabs().byID(a)!.folder, folder);
+        expect(tester.takeException(), isNull);
+      });
+    });
+
+    testWidgets('closing an unloaded tab, and opening its file again from a file manager', (tester) async {
+      await tester.runAsync(() async {
+        final pathA = await createNote('a');
+        final a = await openInNewTab(pathA);
+        await openInNewTab(await createNote('b'));
+        await openInNewTab(await createNote('c'));
+        await until(() => !tabs().byID(a)!.isLoaded && container.read(openDocumentsProvider).length == 2);
+
+        // Opening the file again shows (and reloads) the tab that has it.
+        notifier().addFileManagerTab();
+        await notifier().openDocument(tabs().activeID, pathA);
+        expect(tabs().activeID, a);
+        await until(() => tabs().byID(a)!.isLoaded);
+        await until(() => container.read(openDocumentsProvider).length == 2);
+
+        final unloaded = tabs().tabs.firstWhere((t) => t.isDocument && !t.isLoaded);
+        await notifier().closeTab(unloaded.id);
+        expect(tabs().byID(unloaded.id), isNull);
+        expect(container.read(openDocumentsProvider), hasLength(2));
+      });
     });
   });
 }

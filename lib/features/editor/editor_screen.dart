@@ -14,6 +14,7 @@ import 'components/document_widget.dart';
 
 
 import 'package:frognotes/core/providers/global_providers.dart';
+import 'package:frognotes/features/tabs/tabs_notifier.dart' show TabsNotifier;
 import 'package:frognotes/features/editor/rendering/mesh_page_renderer.dart';
 import 'package:frognotes/core/utils/perf_log.dart';
 
@@ -25,10 +26,13 @@ final editorIndex = 0;
 class Editor extends ConsumerStatefulWidget {
 
 
-  const Editor({super.key, required this.docID});
+  const Editor({super.key, required this.docID, required this.tabID});
 
   /// The document this editor shows (one editor per document tab).
   final int docID;
+
+  /// The tab showing it: keeps the zoom/scroll while the document is unloaded (TB-03).
+  final int tabID;
 
 
   @override
@@ -80,10 +84,15 @@ class _EditorState extends ConsumerState<Editor> with WidgetsBindingObserver {
 
     pathToFile = ref.read(documentProvider(docID)).pathToFile;
     print("editor: pathToFile: $pathToFile");
+    // A reloaded tab (TB-03) starts where it was, a new one at fit width.
+    final transform = _tabs.takeTransform(widget.tabID);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       setState(() {
-        adjustZoom();
-
+        if (transform != null) {
+          _customTransformationController.value = transform;
+        } else {
+          adjustZoom();
+        }
       });
     });
 
@@ -176,8 +185,11 @@ class _EditorState extends ConsumerState<Editor> with WidgetsBindingObserver {
 
 
 
+  late final TabsNotifier _tabs = ref.read(tabsProvider.notifier);
+
   @override
   void dispose() {
+    _tabs.rememberTransform(widget.tabID, _customTransformationController.value.clone());
     WidgetsBinding.instance.removeObserver(this);
 
     _customTransformationController
