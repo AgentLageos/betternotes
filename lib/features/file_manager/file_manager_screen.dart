@@ -20,7 +20,10 @@ import 'package:frognotes/features/file_manager/providers/pdf_import_notifier.da
 
 
 class FileManager extends ConsumerStatefulWidget {
-  const FileManager({super.key});
+  const FileManager({super.key, required this.tabID});
+
+  /// The tab this file manager belongs to (it keeps the folder shown).
+  final int tabID;
 
   @override
   ConsumerState<FileManager> createState() => _FileManagerState();
@@ -51,22 +54,12 @@ class _FileManagerState extends ConsumerState<FileManager> {
 
   Future<void> _init() async {
 
-    Directory dir;
-    final platformSettings = ref.read(platformProvider);
-    
-
-    if (platformSettings.currentDirectory.isEmpty) {
-      debugPrint("FileManager: path is still empty, waiting...");
+    final tab = ref.read(tabsProvider).byID(widget.tabID);
+    if (tab == null || tab.folder.isEmpty) {
+      debugPrint("FileManager: no folder for tab ${widget.tabID}");
       return;
     }
-
-    if (Platform.isAndroid) {
-      final home = platformSettings.currentDirectory;
-      dir = Directory(home);
-    } else {
-      final home = platformSettings.homeDirectory;
-      dir = Directory(path.join(home, 'frognotes'));
-    }
+    final dir = Directory(tab.folder);
 
     if (!(await dir.exists())) {
       await dir.create(recursive: true);
@@ -87,6 +80,8 @@ class _FileManagerState extends ConsumerState<FileManager> {
         selectedFiles.clear();
 
       });
+      ref.read(tabsProvider.notifier).setFolder(widget.tabID, dir.path);
+      // The last folder used: new tabs start there, Android starts there next time.
       await setPref(dir);
       ref.read(platformProvider.notifier).setCurrentDir(dir.path);
     } catch (e) {
@@ -95,6 +90,37 @@ class _FileManagerState extends ConsumerState<FileManager> {
         SnackBar(content: Text(AppLocalizations.of(context)!.access_denied(dir.path))),
       );
     }
+  }
+
+  /// Lists [currentDir] again, keeping the selection and the files to move / copy that still
+  /// exist. Runs when this tab becomes active: another tab may have changed the folder meanwhile.
+  /// If the folder itself is gone, shows the nearest folder above it that exists.
+  Future<void> _refresh() async {
+    var dir = currentDir;
+    if (dir == null) return;
+    if (!await dir.exists()) {
+      while (!await dir!.exists() && dir.parent.path != dir.path) {
+        dir = dir.parent;
+      }
+      await _loadDir(dir);
+      return;
+    }
+    final List<FileSystemEntity> list;
+    try {
+      list = dir.listSync();
+    } catch (e) {
+      print("file_manager_screen: refresh of ${dir.path} failed: $e");
+      return;
+    }
+    if (!mounted) return;
+    final paths = {for (final f in list) f.path};
+    setState(() {
+      files = list;
+      selectedFiles = {for (final f in list) if (selectedFiles.any((s) => s.path == f.path)) f};
+      if (mode == 1 && selectedFiles.isEmpty) mode = 0;
+      copyFiles = {for (final f in copyFiles) if (f.existsSync() || paths.contains(f.path)) f};
+      if ((mode == 2 || mode == 3) && copyFiles.isEmpty) mode = 0;
+    });
   }
 
   Future<void> setPref(Directory dir) async {
@@ -134,6 +160,7 @@ class _FileManagerState extends ConsumerState<FileManager> {
   }
 
   void _deleteSelected() {
+    if (blockedByOpenTab(context, ref, selectedFiles)) return;
     for (var f in selectedFiles) {
       f.deleteSync(recursive: true);
     }
@@ -155,6 +182,7 @@ class _FileManagerState extends ConsumerState<FileManager> {
   }
 
   void _moveSetup() {
+    if (blockedByOpenTab(context, ref, selectedFiles)) return;
     setState(() {
       copyFiles = Set<FileSystemEntity>.from(selectedFiles);                    //this cant just be copyFiles=selectedFiles, because this would only make copyFiles a reference to selectedFiles, meaning when selectedFiles are deleted in _cancelSelection, copyFiles is deleted as well
       _cancelSelection();
@@ -184,7 +212,9 @@ class _FileManagerState extends ConsumerState<FileManager> {
         return;
       }
 
-      final selectedDirectory = await exportEntities(files.toList(), target);
+      // Open documents may be saving; export only complete files.
+      final selectedDirectory = await ref.read(openDocumentsProvider.notifier)
+          .whileFilesIdle(() => exportEntities(files.toList(), target));
 
       debugPrint('All files and folders exported to: $selectedDirectory');
       if (mounted) {
@@ -299,14 +329,12 @@ class _FileManagerState extends ConsumerState<FileManager> {
         _loadDir(currentDir!);
       }
     });
-    final importRunning = ref.watch(pdfImportProvider.select((i) => i?.running ?? false));
+    ref.listen(tabsProvider.select((t) => t.activeID), (previous, next) {
+      if (next == widget.tabID && previous != widget.tabID) _refresh();
+    });
 
-    return PopScope(
-      canPop: !importRunning,         //closing the app would stop the import
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) blockedByPdfImport(context, ref);
-      },
-      child: Scaffold(
+    // System back is handled by the app shell (AppShell).
+    return Scaffold(
       appBar                                                                   //depending on user long clicked on contents, display a normal top bar, or the topbar for editing/moving files
           :mode == 1 ? FileManagerTopBarEdit(onCancelSelection: _cancelSelection, numberOfSelectedFiles: selectedFiles.length, onDeleteSelected: _deleteSelected, onSelectAll: _selectAll, selectedFiles: selectedFiles, onSetMode: _setMode, onMoveSetup: _moveSetup, onCopySetup: _copySetup, currentDir: currentDir!, onLoadDir: _loadDir, onExportFiles: exportFilesWithPicker)
           :mode ==2 ? FileManagerMoveBar(onCancelSelection: _cancelSelection, currentDir: currentDir!, onLoadDir: _loadDir, onMoveEntities: _moveEntities,)
@@ -317,10 +345,9 @@ class _FileManagerState extends ConsumerState<FileManager> {
         children: [
           const PdfImportBanner(),
           Expanded(
-            child: FileManagerList(onCancelSelection: _cancelSelection, onToggleSelection: _toggleSelection, files: files, mode: mode, selectedFiles: selectedFiles, onDeleteSelected: _deleteSelected, onLoadDir: _loadDir, currentDir: currentDir!),
+            child: FileManagerList(tabID: widget.tabID, onCancelSelection: _cancelSelection, onToggleSelection: _toggleSelection, files: files, mode: mode, selectedFiles: selectedFiles, onDeleteSelected: _deleteSelected, onLoadDir: _loadDir, currentDir: currentDir!),
           ),
         ],
-      ),
       ),
     );
   }
@@ -328,6 +355,8 @@ class _FileManagerState extends ConsumerState<FileManager> {
 
 
   void _moveEntities() async {
+    // A file may have been opened in another tab since the move started.
+    if (blockedByOpenTab(context, ref, copyFiles)) return;
     for (var entity in copyFiles) {
 
       String targetPath = await _checkAlreadyExists(entity);
@@ -362,6 +391,13 @@ class _FileManagerState extends ConsumerState<FileManager> {
 
 
   void _copyEntities() async {
+    // Open documents may be saving; copy only complete files.
+    await ref.read(openDocumentsProvider.notifier).whileFilesIdle(_copyAll);
+    mode = 0;
+    await _loadDir(currentDir!);
+  }
+
+  Future<void> _copyAll() async {
     for (var entity in copyFiles) {
       String targetPath = await _checkAlreadyExists(entity);
 
@@ -386,8 +422,6 @@ class _FileManagerState extends ConsumerState<FileManager> {
         }
       }
     }
-    mode = 0;
-    await _loadDir(currentDir!);
   }
 
 

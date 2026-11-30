@@ -6,9 +6,10 @@ import '../../features/editor/models/page/platform.dart';
 import '../../features/settings/models/settings.dart';
 import 'platform_notifier.dart';
 
-// Per-document state (D2): documentProvider(docID), openDocumentsProvider, activeDocumentProvider.
+// Per-document state (D2): documentProvider(docID), openDocumentsProvider. Tabs: tabsProvider.
 export 'package:frognotes/features/editor/providers/document_notifier.dart' show documentProvider, DocumentNotifier;
-export 'package:frognotes/features/editor/providers/open_documents_notifier.dart' show openDocumentsProvider, activeDocumentProvider;
+export 'package:frognotes/features/editor/providers/open_documents_notifier.dart' show openDocumentsProvider;
+export 'package:frognotes/features/tabs/tabs_notifier.dart' show tabsProvider, blockedByOpenTab;
 
 
 

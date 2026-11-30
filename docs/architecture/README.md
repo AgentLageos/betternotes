@@ -30,7 +30,7 @@ flowchart TB
     end
 
     subgraph STATE["State (Riverpod notifiers)"]
-        OD["openDocumentsProvider<br/>activeDocumentProvider"]
+        OD["openDocumentsProvider<br/>tabsProvider"]
         DN["documentProvider(docID)<br/>DocumentNotifier"]
         ES["editorSetupProvider<br/>(tools, colours, widths)"]
         SN["settingsProvider"]
@@ -75,7 +75,7 @@ Key rules that shape the code:
   modifies document data. Rust keeps a *mirror* of the open pages, nothing else.
 - **Models are immutable** (D1). A change produces a new `PageModel` / `DocumentModel`; an
   unchanged page is the identical object, which saving and painting use to skip work.
-- **Everything is keyed by `docID`** (D2), never by list index, so tabs can be added later.
+- **Everything is keyed by `docID`** (D2), never by list index; tabs map to docIDs.
 - **Two renderers behind one interface** (D21/D22): the mesh renderer is the default, the
   classic Dart tile renderer is a selectable fallback frozen at the current tools.
 - **Units are millimetres** everywhere in models, Rust and painting; the editor's zoom

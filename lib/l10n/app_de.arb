@@ -306,5 +306,8 @@
    "preset_custom_in_use": "Verwendet: die Werte unten",
    "page_numbers": "Seitenzahlen",
    "show_page_numbers": "Seitenzahlen anzeigen",
-   "page_number_color": "Farbe der Seitenzahlen"
+   "page_number_color": "Farbe der Seitenzahlen",
+  "new_tab": "Neuer Tab",
+  "close_tab": "Tab schließen",
+  "file_open_in_tab": "„{name}“ ist in einem Tab geöffnet. Bitte zuerst schließen."
 }

@@ -854,4 +854,15 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get page_number_color => 'Farbe der Seitenzahlen';
+
+  @override
+  String get new_tab => 'Neuer Tab';
+
+  @override
+  String get close_tab => 'Tab schließen';
+
+  @override
+  String file_open_in_tab(String name) {
+    return '„$name“ ist in einem Tab geöffnet. Bitte zuerst schließen.';
+  }
 }

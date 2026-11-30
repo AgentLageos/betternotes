@@ -1732,6 +1732,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Page number color'**
   String get page_number_color;
+
+  /// No description provided for @new_tab.
+  ///
+  /// In en, this message translates to:
+  /// **'New tab'**
+  String get new_tab;
+
+  /// No description provided for @close_tab.
+  ///
+  /// In en, this message translates to:
+  /// **'Close tab'**
+  String get close_tab;
+
+  /// No description provided for @file_open_in_tab.
+  ///
+  /// In en, this message translates to:
+  /// **'\"{name}\" is open in a tab. Close it first.'**
+  String file_open_in_tab(String name);
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {
