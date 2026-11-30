@@ -437,6 +437,10 @@ manual).
   runs, performance good.
 - [ ] **CI-08** macOS / iOS. Unsigned macOS builds work on GitHub's macOS runners; iOS needs a paid
   Apple Developer account for signing. **(low, future)**
+  Started 2026-11-30 (`ios` job in `build.yml`, `macos-latest`): unsigned
+  `betternotes-<ref>-ios-unsigned.ipa` for testing on the iPad, sideloaded from Fedora with a free
+  Apple ID (7-day signatures). Artifact `unsigned-ios-*`, not attached to releases. Deployment target
+  raised to iOS 15. macOS and signed iOS builds still open.
 
 ### Integrity tests (gaps in the existing tests)
 
