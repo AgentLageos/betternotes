@@ -441,6 +441,9 @@ manual).
   `betternotes-<ref>-ios-unsigned.ipa` for testing on the iPad, sideloaded from Fedora with a free
   Apple ID (7-day signatures). Artifact `unsigned-ios-*`, not attached to releases. Deployment target
   raised to iOS 15. macOS and signed iOS builds still open.
+  2026-11-30: the `ios` job only runs on manual runs (`workflow_dispatch`), skipped on push and PR
+  (macOS runners queued for a long time and held up a merge); manual runs have their own
+  concurrency group.
 
 ### Integrity tests (gaps in the existing tests)
 
