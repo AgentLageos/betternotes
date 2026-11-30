@@ -24,6 +24,12 @@ A small hand-writing application for note management, focusing on usability and 
    flutter run
    ```
 
+## Documentation
+- [Architecture](docs/architecture/README.md): overview and diagrams of the Rust renderer, the Dart ↔ Rust bridge, documents and storage, the editor UI and the app shell.
+- [`.bnf` file format](docs/bnf-format.md)
+- [Renderer design history](docs/renderer-design.md): decisions, measurements, failed attempts.
+- [Roadmap](ROADMAP.md)
+
 ## Libraries Used
 This project utilizes several open-source packages, including:
 - [Flutter Riverpod](https://pub.dev/packages/flutter_riverpod) - State Management
