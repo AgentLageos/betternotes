@@ -8,7 +8,7 @@ import 'package:path/path.dart' as p;
 /// gets a new name.
 ///
 /// - Android: [target] is a `content://` tree URI from the Storage Access Framework. The copy runs
-///   in Kotlin (`MainActivity`, channel `betternotes/export`), which creates the files and folders
+///   in Kotlin (`MainActivity`, channel `frognotes/export`), which creates the files and folders
 ///   through `DocumentsContract` and reads the sources from their paths, so no file content crosses
 ///   the channel and no storage permission is needed. The provider picks the new name on a clash
 ///   (usually `name (1).ext`).
@@ -28,7 +28,7 @@ Future<String> exportEntities(List<FileSystemEntity> entities, Uri target) async
   return dir;
 }
 
-const _channel = MethodChannel('betternotes/export');
+const _channel = MethodChannel('frognotes/export');
 
 /// Copies [entities] (files and folders, recursively) into [targetDir]. A name that already exists
 /// there gets a counter ([freeName]), the same rule as import and as Android's export; inside a

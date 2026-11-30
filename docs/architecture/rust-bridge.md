@@ -225,7 +225,7 @@ Antialiasing comes from Impeller's MSAA; the meshes have no vertex colours or AA
 ```mermaid
 flowchart LR
     A["rust/src/api/*.rs"] -->|flutter_rust_bridge_codegen generate| B["lib/src/rust/**<br/>rust/src/frb_generated.rs"]
-    C["rust/ crate"] -->|"cargokit (rust_builder/)<br/>during flutter build"| D["libbn_renderer<br/>.so / .dylib / .dll / static"]
+    C["rust/ crate"] -->|"cargokit (rust_builder/)<br/>during flutter build"| D["libfn_renderer<br/>.so / .dylib / .dll / static"]
     D -->|"RustLib.init() in main()"| E["Dart app"]
     C -->|"cargo build --release"| F["rust/target/release<br/>(flutter test loads it)"]
 ```

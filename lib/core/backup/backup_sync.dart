@@ -19,12 +19,12 @@ import 'backup_target.dart';
 ///   the first mirror; a fresh install must never wipe the backup with its empty notes folder.
 
 /// The subfolder created in the picked folder.
-const backupFolderName = 'BetterNotes backup';
+const backupFolderName = 'FrogNotes backup';
 
-/// Marks a folder as a BetterNotes backup folder.
-const backupMarkerName = '.betternotes-backup';
+/// Marks a folder as a FrogNotes backup folder.
+const backupMarkerName = '.frognotes-backup';
 
-const _markerContent = 'This folder is a backup of the BetterNotes notes folder. BetterNotes keeps it '
+const _markerContent = 'This folder is a backup of the FrogNotes notes folder. FrogNotes keeps it '
     'identical to the notes folder: files deleted in the app are deleted here too.\n';
 
 /// The backup folder found or created by [openBackupRoot].
@@ -87,7 +87,7 @@ class BackupResult {
 Future<BackupResult> mirrorToBackup(BackupTarget target, String rootID, String localDir) async {
   final rootEntries = await target.list(rootID);
   if (!rootEntries.any((e) => e.name == backupMarkerName && !e.isDirectory)) {
-    throw BackupException('The backup folder is no longer marked as a BetterNotes backup; '
+    throw BackupException('The backup folder is no longer marked as a FrogNotes backup; '
         'nothing was changed. Pick the backup folder again in the settings.');
   }
   final result = BackupResult();

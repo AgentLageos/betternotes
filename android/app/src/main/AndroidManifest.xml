@@ -6,7 +6,7 @@
 
 
     <application
-        android:label="BetterNotes"
+        android:label="FrogNotes"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"
         android:enableOnBackInvokedCallback="true"

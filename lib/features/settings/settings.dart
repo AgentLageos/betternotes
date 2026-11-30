@@ -1,10 +1,10 @@
-import 'package:betternotes/features/settings/components/about_settings.dart';
-import 'package:betternotes/features/settings/components/design_settings.dart';
-import 'package:betternotes/features/settings/components/developer_settings.dart';
-import 'package:betternotes/features/settings/components/document_settings.dart';
-import 'package:betternotes/features/settings/components/editor_settings.dart';
-import 'package:betternotes/features/settings/components/general_settings.dart';
-import 'package:betternotes/features/settings/components/storage_settings.dart';
+import 'package:frognotes/features/settings/components/about_settings.dart';
+import 'package:frognotes/features/settings/components/design_settings.dart';
+import 'package:frognotes/features/settings/components/developer_settings.dart';
+import 'package:frognotes/features/settings/components/document_settings.dart';
+import 'package:frognotes/features/settings/components/editor_settings.dart';
+import 'package:frognotes/features/settings/components/general_settings.dart';
+import 'package:frognotes/features/settings/components/storage_settings.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 

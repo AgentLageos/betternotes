@@ -1,22 +1,22 @@
 import 'dart:io';
-import 'package:betternotes/features/file_manager/components/file_manager_list.dart';
-import 'package:betternotes/core/providers/global_providers.dart';
+import 'package:frognotes/features/file_manager/components/file_manager_list.dart';
+import 'package:frognotes/core/providers/global_providers.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:path/path.dart' as path;
 
 import 'package:flutter/material.dart';
-import 'package:betternotes/features/file_manager/components/top_bar/file_manager_top_bar.dart';
-import 'package:betternotes/features/file_manager/components/top_bar/file_manager_top_bar_edit.dart';
-import 'package:betternotes/features/file_manager/components/top_bar/file_manager_move_bar.dart';
-import 'package:betternotes/features/file_manager/components/top_bar/file_manager_copy_bar.dart';
+import 'package:frognotes/features/file_manager/components/top_bar/file_manager_top_bar.dart';
+import 'package:frognotes/features/file_manager/components/top_bar/file_manager_top_bar_edit.dart';
+import 'package:frognotes/features/file_manager/components/top_bar/file_manager_move_bar.dart';
+import 'package:frognotes/features/file_manager/components/top_bar/file_manager_copy_bar.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:betternotes/l10n/app_localizations.dart';
-import 'package:betternotes/core/utils/pref_keys.dart';
-import 'package:betternotes/core/utils/file_export.dart';
-import 'package:betternotes/features/file_manager/components/pdf_import_banner.dart';
-import 'package:betternotes/features/file_manager/providers/pdf_import_notifier.dart';
+import 'package:frognotes/l10n/app_localizations.dart';
+import 'package:frognotes/core/utils/pref_keys.dart';
+import 'package:frognotes/core/utils/file_export.dart';
+import 'package:frognotes/features/file_manager/components/pdf_import_banner.dart';
+import 'package:frognotes/features/file_manager/providers/pdf_import_notifier.dart';
 
 
 class FileManager extends ConsumerStatefulWidget {
@@ -65,7 +65,7 @@ class _FileManagerState extends ConsumerState<FileManager> {
       dir = Directory(home);
     } else {
       final home = platformSettings.homeDirectory;
-      dir = Directory(path.join(home, 'betternotes'));
+      dir = Directory(path.join(home, 'frognotes'));
     }
 
     if (!(await dir.exists())) {

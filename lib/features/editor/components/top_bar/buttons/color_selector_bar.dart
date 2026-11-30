@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:betternotes/core/providers/global_providers.dart';
+import 'package:frognotes/core/providers/global_providers.dart';
 
 
 import '../../../../../core/components/color_picker.dart';
-import 'package:betternotes/core/utils/color_channels.dart';
+import 'package:frognotes/core/utils/color_channels.dart';
 
 class ColorSelectorBar extends ConsumerStatefulWidget {
   final double height;

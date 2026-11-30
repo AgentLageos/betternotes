@@ -1220,7 +1220,7 @@ abstract class AppLocalizations {
   /// No description provided for @open_failed_message.
   ///
   /// In en, this message translates to:
-  /// **'The note could not be opened. It may be damaged or saved by an older version of BetterNotes.\n\n{error}'**
+  /// **'The note could not be opened. It may be damaged or saved by an older version of FrogNotes.\n\n{error}'**
   String open_failed_message(String error);
 
   /// No description provided for @storage.
@@ -1238,7 +1238,7 @@ abstract class AppLocalizations {
   /// No description provided for @backup_explanation.
   ///
   /// In en, this message translates to:
-  /// **'Notes are stored inside the app. Uninstalling the app or clearing its data deletes them. A backup folder keeps a copy that is updated every time you save. Pick a folder on the device or in a cloud app; BetterNotes creates a \"BetterNotes backup\" folder in it.'**
+  /// **'Notes are stored inside the app. Uninstalling the app or clearing its data deletes them. A backup folder keeps a copy that is updated every time you save. Pick a folder on the device or in a cloud app; FrogNotes creates a \"FrogNotes backup\" folder in it.'**
   String get backup_explanation;
 
   /// No description provided for @backup_folder.

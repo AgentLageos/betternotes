@@ -1,4 +1,4 @@
-//! BetterNotes renderer (Phase 5).
+//! FrogNotes renderer (Phase 5).
 //!
 //! - [`engine`]: the renderer itself, independent of Flutter (page mirror, tiles, rasterization,
 //!   scheduling). Tested and benchmarked with plain `cargo test` / `cargo run --example`.

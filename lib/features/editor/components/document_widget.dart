@@ -4,8 +4,8 @@ import 'page_widget.dart';
 import 'page_widget_frame.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:betternotes/core/providers/global_providers.dart';
-import 'package:betternotes/core/utils/perf_log.dart';
+import 'package:frognotes/core/providers/global_providers.dart';
+import 'package:frognotes/core/utils/perf_log.dart';
 
 class DocumentWidget extends ConsumerStatefulWidget {
 

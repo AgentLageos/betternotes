@@ -1,4 +1,4 @@
-# Rust renderer (`bn_renderer`)
+# Rust renderer (`fn_renderer`)
 
 The crate in `rust/` turns strokes into **triangle meshes** that Flutter draws with
 `Canvas.drawVertices` (D15). It does not rasterize anything and knows nothing about Flutter:

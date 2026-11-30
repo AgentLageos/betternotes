@@ -1,26 +1,26 @@
 import 'dart:io';
 
-import 'package:betternotes/features/editor/components/top_bar/editor_top_bar_panel.dart';
-import 'package:betternotes/features/editor/models/page/document_model.dart';
-import 'package:betternotes/features/editor/models/page/image_model.dart';
-import 'package:betternotes/features/editor/models/page/page_model.dart';
+import 'package:frognotes/features/editor/components/top_bar/editor_top_bar_panel.dart';
+import 'package:frognotes/features/editor/models/page/document_model.dart';
+import 'package:frognotes/features/editor/models/page/image_model.dart';
+import 'package:frognotes/features/editor/models/page/page_model.dart';
 import 'package:flutter/material.dart';
 // for PointerDeviceKind
-import 'package:betternotes/features/file_manager/file_manager_screen.dart';
+import 'package:frognotes/features/file_manager/file_manager_screen.dart';
 import 'dart:ui' as ui;
 
 
-import 'package:betternotes/features/editor/components/top_bar/drop_down_menu_button.dart';
-import 'package:betternotes/features/editor/components/top_bar/page_setup_menu.dart';
+import 'package:frognotes/features/editor/components/top_bar/drop_down_menu_button.dart';
+import 'package:frognotes/features/editor/components/top_bar/page_setup_menu.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:betternotes/core/providers/global_providers.dart';
-import 'package:betternotes/core/backup/backup_notifier.dart';
+import 'package:frognotes/core/providers/global_providers.dart';
+import 'package:frognotes/core/backup/backup_notifier.dart';
 import 'package:image_picker/image_picker.dart';
 
 
 
-import 'package:betternotes/l10n/app_localizations.dart';
+import 'package:frognotes/l10n/app_localizations.dart';
 
 
 
@@ -69,7 +69,7 @@ class EditorTopBar extends ConsumerWidget implements PreferredSizeWidget {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
-                      'BetterNotes Alpha',//'DEMO',
+                      'FrogNotes Alpha',//'DEMO',
                       style: TextStyle(
                         color: Theme.of(context).colorScheme.onSecondary,
                         fontSize: 20,

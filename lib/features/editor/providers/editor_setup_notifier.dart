@@ -1,13 +1,13 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:betternotes/features/editor/models/page/page_model.dart';
-import 'package:betternotes/features/editor/models/tools/eraser_tool.dart';
-import 'package:betternotes/features/editor/models/tools/laser_tool.dart';
-import 'package:betternotes/features/editor/models/tools/pen_tool.dart';
-import 'package:betternotes/features/editor/models/tools/selection_tool.dart';
-import 'package:betternotes/features/editor/models/tools/tool.dart';
-import 'package:betternotes/features/editor/models/page/editor_setup.dart';
+import 'package:frognotes/features/editor/models/page/page_model.dart';
+import 'package:frognotes/features/editor/models/tools/eraser_tool.dart';
+import 'package:frognotes/features/editor/models/tools/laser_tool.dart';
+import 'package:frognotes/features/editor/models/tools/pen_tool.dart';
+import 'package:frognotes/features/editor/models/tools/selection_tool.dart';
+import 'package:frognotes/features/editor/models/tools/tool.dart';
+import 'package:frognotes/features/editor/models/page/editor_setup.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 

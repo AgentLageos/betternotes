@@ -1,4 +1,4 @@
-name: betternotes
+name: frognotes
 description: "A FLutter Hand Writing App."
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
@@ -54,7 +54,7 @@ dependencies:
   flutter_localizations:
     sdk: flutter
   intl: ^0.20.2
-  bn_renderer:
+  fn_renderer:
     path: rust_builder
   flutter_rust_bridge: 2.13.0
 

@@ -1,4 +1,4 @@
-import 'package:betternotes/core/utils/perf_log.dart';
+import 'package:frognotes/core/utils/perf_log.dart';
 import 'dart:async';
 import 'dart:math';
 import 'dart:ui';
@@ -6,27 +6,27 @@ import 'package:flutter/material.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:betternotes/features/editor/components/drawer_widget.dart';
-import 'package:betternotes/features/editor/components/laser_trail.dart';
-import 'package:betternotes/features/editor/editing/partial_erase.dart';
-import 'package:betternotes/features/editor/editing/lasso.dart';
-import 'package:betternotes/features/editor/models/tools/eraser_tool.dart';
-import 'package:betternotes/features/editor/models/tools/laser_tool.dart';
-import 'package:betternotes/features/editor/models/tools/selection_tool.dart';
-import 'package:betternotes/features/editor/models/tools/shape_tool.dart';
-import 'package:betternotes/features/editor/models/tools/pen_tool.dart';
-import 'package:betternotes/features/editor/models/tools/tool.dart';
-import 'package:betternotes/features/editor/models/page/image_model.dart';
+import 'package:frognotes/features/editor/components/drawer_widget.dart';
+import 'package:frognotes/features/editor/components/laser_trail.dart';
+import 'package:frognotes/features/editor/editing/partial_erase.dart';
+import 'package:frognotes/features/editor/editing/lasso.dart';
+import 'package:frognotes/features/editor/models/tools/eraser_tool.dart';
+import 'package:frognotes/features/editor/models/tools/laser_tool.dart';
+import 'package:frognotes/features/editor/models/tools/selection_tool.dart';
+import 'package:frognotes/features/editor/models/tools/shape_tool.dart';
+import 'package:frognotes/features/editor/models/tools/pen_tool.dart';
+import 'package:frognotes/features/editor/models/tools/tool.dart';
+import 'package:frognotes/features/editor/models/page/image_model.dart';
 
-import 'package:betternotes/features/editor/models/page/stroke.dart';
-import 'package:betternotes/features/editor/models/page/point.dart';
-import 'package:betternotes/core/providers/global_providers.dart';
-import 'package:betternotes/features/editor/components/selection_drawer.dart';
+import 'package:frognotes/features/editor/models/page/stroke.dart';
+import 'package:frognotes/features/editor/models/page/point.dart';
+import 'package:frognotes/core/providers/global_providers.dart';
+import 'package:frognotes/features/editor/components/selection_drawer.dart';
 
 import '../models/tools/line_tool.dart';
 import '../editing/line_curve.dart';
 import '../providers/document_notifier.dart';
-import 'package:betternotes/core/utils/id_generator.dart';
+import 'package:frognotes/core/utils/id_generator.dart';
 import '../rendering/page_tiles.dart';
 import '../rendering/dart_page_renderer.dart';
 

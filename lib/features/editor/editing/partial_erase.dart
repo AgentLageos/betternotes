@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 import 'dart:ui';
 
-import 'package:betternotes/core/utils/id_generator.dart';
+import 'package:frognotes/core/utils/id_generator.dart';
 
 import '../models/page/point.dart';
 import '../models/page/stroke.dart';

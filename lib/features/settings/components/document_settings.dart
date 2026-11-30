@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:betternotes/core/utils/build_color_tile.dart';
+import 'package:frognotes/core/utils/build_color_tile.dart';
 import '../../../core/providers/global_providers.dart';
 import '../../../l10n/app_localizations.dart';
 

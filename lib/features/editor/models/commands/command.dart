@@ -1,4 +1,4 @@
-import 'package:betternotes/core/utils/id_generator.dart';
+import 'package:frognotes/core/utils/id_generator.dart';
 
 abstract class Command {
   final int commandID;

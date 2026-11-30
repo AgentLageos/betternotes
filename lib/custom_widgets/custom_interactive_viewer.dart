@@ -8,11 +8,11 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show clampDouble;
 import 'package:flutter/physics.dart';
-import 'package:betternotes/core/utils/perf_log.dart';
+import 'package:frognotes/core/utils/perf_log.dart';
 import 'package:vector_math/vector_math_64.dart' show Matrix4, Quad, Vector3;
 
 import 'package:flutter/gestures.dart';
-import 'package:betternotes/custom_widgets/custom_gesture_detector.dart';
+import 'package:frognotes/custom_widgets/custom_gesture_detector.dart';
 import 'package:flutter/widgets.dart';
 
 // Examples can assume:

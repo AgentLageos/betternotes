@@ -1,8 +1,8 @@
 //! Renders sample stroke meshes (R8-01) to a PNG for a visual check:
 //! `cargo run --release --example mesh_preview -- out.png`
 //! Triangles are filled with tiny-skia (no anti-aliasing, to show the exact geometry).
-use bn_renderer::engine::geometry::Point;
-use bn_renderer::engine::mesh::{stroke_mesh, MeshParams};
+use fn_renderer::engine::geometry::Point;
+use fn_renderer::engine::mesh::{stroke_mesh, MeshParams};
 use tiny_skia::{FillRule, Paint, PathBuilder, Pixmap, Transform};
 
 fn main() {

@@ -1,12 +1,12 @@
 import 'dart:math';
 import 'dart:ui' as ui;
 
-import 'package:betternotes/core/utils/draw_strokes.dart';
+import 'package:frognotes/core/utils/draw_strokes.dart';
 import 'package:flutter/material.dart';
 
-import 'package:betternotes/features/editor/models/page/stroke.dart';
-import 'package:betternotes/features/editor/models/page/abstract_stroke.dart';
-import 'package:betternotes/features/editor/models/page/point.dart';
+import 'package:frognotes/features/editor/models/page/stroke.dart';
+import 'package:frognotes/features/editor/models/page/abstract_stroke.dart';
+import 'package:frognotes/features/editor/models/page/point.dart';
 
 /// One raster tile of the classic Dart renderer: the stroke pieces it covers and their rendered
 /// images (ink and background), painted by `PagePainter`.

@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:betternotes/l10n/app_localizations.dart';
+import 'package:frognotes/l10n/app_localizations.dart';
 
 class LanguageSettings extends StatefulWidget {
   const LanguageSettings({super.key});

@@ -589,7 +589,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String open_failed_message(String error) {
-    return 'Die Notiz konnte nicht geöffnet werden. Sie ist möglicherweise beschädigt oder wurde mit einer älteren Version von BetterNotes gespeichert.\n\n$error';
+    return 'Die Notiz konnte nicht geöffnet werden. Sie ist möglicherweise beschädigt oder wurde mit einer älteren Version von FrogNotes gespeichert.\n\n$error';
   }
 
   @override
@@ -599,7 +599,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get backup => 'Sicherung';
 
   @override
-  String get backup_explanation => 'Notizen werden in der App gespeichert. Wenn die App deinstalliert wird oder ihre Daten gelöscht werden, sind sie weg. Ein Sicherungsordner enthält eine Kopie, die bei jedem Speichern aktualisiert wird. Wähle einen Ordner auf dem Gerät oder in einer Cloud-App; BetterNotes legt darin den Ordner \"BetterNotes backup\" an.';
+  String get backup_explanation => 'Notizen werden in der App gespeichert. Wenn die App deinstalliert wird oder ihre Daten gelöscht werden, sind sie weg. Ein Sicherungsordner enthält eine Kopie, die bei jedem Speichern aktualisiert wird. Wähle einen Ordner auf dem Gerät oder in einer Cloud-App; FrogNotes legt darin den Ordner \"FrogNotes backup\" an.';
 
   @override
   String get backup_folder => 'Sicherungsordner';

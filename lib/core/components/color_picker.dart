@@ -3,7 +3,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 
 import '../../l10n/app_localizations.dart';
-import 'package:betternotes/core/utils/color_channels.dart';
+import 'package:frognotes/core/utils/color_channels.dart';
 
 Future<Color?> pickColor(BuildContext context, Color current) async {
   return showDialog<Color>(

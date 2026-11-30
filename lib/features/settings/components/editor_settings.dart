@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:betternotes/features/editor/components/top_bar/editor_top_bar_panel.dart';
-import 'package:betternotes/features/settings/components/tools_settings.dart';
-import 'package:betternotes/features/settings/models/settings.dart' show RendererChoice;
+import 'package:frognotes/features/editor/components/top_bar/editor_top_bar_panel.dart';
+import 'package:frognotes/features/settings/components/tools_settings.dart';
+import 'package:frognotes/features/settings/models/settings.dart' show RendererChoice;
 import '../../../core/providers/global_providers.dart';
 import '../../../l10n/app_localizations.dart';
 
