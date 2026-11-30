@@ -154,7 +154,8 @@ class _EditorState extends ConsumerState<Editor> with WidgetsBindingObserver {
                   ),
                 ),
               ),
-              Positioned(right: 16, bottom: 16, child: Text("currentPageIndex: $currentPage", style: TextStyle(fontSize: 24, color: Colors.blueGrey),),),
+              if (ref.watch(settingsProvider.select((s) => s.debugMode)))
+                Positioned(right: 16, bottom: 16, child: Text("currentPageIndex: $currentPage", style: TextStyle(fontSize: 24, color: Colors.blueGrey),),),
 
 
             ],

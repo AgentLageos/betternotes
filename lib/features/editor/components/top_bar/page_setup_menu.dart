@@ -1,15 +1,15 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:frognotes/core/providers/global_providers.dart';
 import 'package:frognotes/core/utils/build_color_tile.dart';
 import 'package:frognotes/features/editor/models/page/page_model.dart';
-import 'package:flutter/material.dart';
-
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:frognotes/core/providers/global_providers.dart';
-
+import 'package:frognotes/features/editor/models/page/page_preset.dart';
+import 'package:frognotes/features/settings/components/page_preset_widgets.dart';
 import 'package:frognotes/l10n/app_localizations.dart';
 
-
-
+/// Page setup of the open document: pick a preset, or set size, lines and color by hand
+/// ("Custom"), then apply it to the current page or to all pages.
 class PageSetupMenu extends ConsumerStatefulWidget {
   final void Function(String) onSelected;
 
@@ -28,18 +28,32 @@ class _PageSetupMenuState extends ConsumerState<PageSetupMenu> {
   late TextEditingController horiSpacingController;
   late Color newColor;
 
+  /// The chosen preset; null when the custom values are used.
+  PagePreset? selected;
+  bool customOpen = false;
+
+  late final List<PagePreset> presets = [
+    ...builtInPagePresets,
+    ...ref.read(editorSetupProvider)[0].pagePresets,
+  ];
+
+  PageModel get page {
+    final doc = ref.read(documentProvider(widget.docID));
+    return doc.currentPage ?? doc.defaultPage;
+  }
+
+  static String _num(double v) => v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toString();
+
   @override
   void initState() {
     super.initState();
-    // currentPageIndex is a position in the page list; look the page up by ID.
-    final doc = ref.read(documentProvider(widget.docID));
-    final page = doc.currentPage ?? doc.defaultPage;
-
-    heightController = TextEditingController(text: page.pageHeight.toString());
-    widthController = TextEditingController(text: page.pageWidth.toString());
-    vertSpacingController = TextEditingController();
-    horiSpacingController = TextEditingController();
-    newColor = page.pageColor;
+    final p = page;
+    heightController = TextEditingController(text: _num(p.pageHeight));
+    widthController = TextEditingController(text: _num(p.pageWidth));
+    vertSpacingController = TextEditingController(text: p.verticalSpaces.isNotEmpty ? _num(p.verticalSpaces.first) : '');
+    horiSpacingController = TextEditingController(text: p.horizontalSpaces.isNotEmpty ? _num(p.horizontalSpaces.first) : '');
+    newColor = p.pageColor;
+    selected = presets.where((preset) => preset.matches(p)).firstOrNull;
   }
 
   @override
@@ -51,174 +65,142 @@ class _PageSetupMenuState extends ConsumerState<PageSetupMenu> {
     super.dispose();
   }
 
+  /// The change to apply, or null (and a message) if the custom values are invalid.
+  PageModel Function(PageModel)? _change() {
+    final preset = selected;
+    if (preset != null) return preset.applyTo;
+
+    double? parse(TextEditingController c) => double.tryParse(c.text.replaceAll(',', '.'));
+    final height = parse(heightController);
+    final width = parse(widthController);
+    if (height == null || width == null || height < 20 || width < 20) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(AppLocalizations.of(context)!.invalid_input)));
+      return null;
+    }
+    final vert = parse(vertSpacingController) ?? 0;
+    final hori = parse(horiSpacingController) ?? 0;
+    final color = newColor;
+    return (PageModel p) {
+      // Keep the page's line color and width.
+      final lineColor = p.backgroundStrokes.isNotEmpty ? p.backgroundStrokes.first.color : Colors.grey;
+      final lineWidth = p.backgroundStrokes.isNotEmpty ? p.backgroundStrokes.first.width : 0.4;
+      return p
+          .copyWith(pageWidth: width, pageHeight: height, pageColor: color, horizontalSpaces: [hori], verticalSpaces: [vert])
+          .withBackgroundSpacing([hori], [vert], lineColor, lineWidth);
+    };
+  }
+
+  Future<void> _apply({required bool allPages}) async {
+    final change = _change();
+    if (change == null) return;
+    final notifier = ref.read(documentProvider(widget.docID).notifier);
+    final doc = ref.read(documentProvider(widget.docID));
+    Navigator.of(context).pop();
+    if (allPages) {
+      await notifier.applyPageSetupToAll(change, defaultPage: change(doc.defaultPage));
+    } else {
+      final current = doc.currentPage;
+      if (current != null) await notifier.applyPageSetup(current.pageID, change);
+    }
+  }
+
+  void _customEdited() {
+    if (selected != null) setState(() => selected = null);
+  }
+
   @override
   Widget build(BuildContext context) {
-    final doc = ref.read(documentProvider(widget.docID));
-    final page = doc.currentPage ?? doc.defaultPage;
     final text = AppLocalizations.of(context)!;
-
     final mq = MediaQuery.of(context);
-    final double dialogMaxHeight = mq.size.height * 0.9;
-    final double dialogMaxWidth = mq.size.width * 0.6;
+    final p = page;
+
+    Widget numberRow(String label, TextEditingController controller, String hint) => Padding(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: Row(
+            children: [
+              Expanded(child: Text(label)),
+              const SizedBox(width: 8),
+              Expanded(
+                child: TextField(
+                  controller: controller,
+                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  onChanged: (_) => _customEdited(),
+                  decoration: InputDecoration(hintText: hint, border: const OutlineInputBorder(), isDense: true),
+                ),
+              ),
+            ],
+          ),
+        );
 
     return MediaQuery.removeViewInsets(
       context: context,
       removeBottom: true,
       child: Dialog(
-        insetPadding: EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+        insetPadding: const EdgeInsets.all(24),
         clipBehavior: Clip.antiAlias,
         child: ConstrainedBox(
-          constraints: BoxConstraints(
-            maxHeight: dialogMaxHeight,
-            maxWidth: dialogMaxWidth,
-          ),
+          constraints: BoxConstraints(maxHeight: mq.size.height * 0.9, maxWidth: mq.size.width * 0.7),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               Container(
-                padding: EdgeInsets.all(16),
+                padding: const EdgeInsets.all(16),
                 alignment: Alignment.centerLeft,
-                child: Text(text.page_setup, style: TextStyle(fontSize: 20)),
+                child: Text(text.page_setup, style: const TextStyle(fontSize: 20)),
               ),
-              Divider(height: 1),
-
-
-              Expanded(
+              const Divider(height: 1),
+              Flexible(
                 child: SingleChildScrollView(
-                  padding: EdgeInsets.all(16),
+                  padding: const EdgeInsets.all(16),
                   child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(children: [Expanded(child: Text(text.page_size, style: TextStyle(fontSize: 16))),]),
-
-                      Row(
+                      PagePresetGrid(
+                        presets: presets,
+                        tileWidth: 120,
+                        isSelected: (preset) => identical(preset, selected),
+                        onTap: (preset) => setState(() => selected = preset),
+                      ),
+                      const SizedBox(height: 12),
+                      ExpansionTile(
+                        tilePadding: EdgeInsets.zero,
+                        title: Text(text.preset_size_custom),
+                        subtitle: selected == null ? Text(text.preset_custom_in_use) : null,
+                        initiallyExpanded: customOpen,
+                        onExpansionChanged: (v) => customOpen = v,
                         children: [
-                          Expanded(child: Text('    ${text.height}', style: TextStyle(fontSize: 16))),
-                          SizedBox(width: 4),
-                          Expanded(
-                            child: TextField(
-                              controller: heightController,
-                              keyboardType: TextInputType.number,
-                              decoration: InputDecoration(
-                                hintText: page.pageHeight.toString(),
-                                border: OutlineInputBorder(),
-                                isDense: true,
-                              ),
-                            ),
+                          numberRow(text.width, widthController, _num(p.pageWidth)),
+                          numberRow(text.height, heightController, _num(p.pageHeight)),
+                          numberRow(text.horizontal_space, horiSpacingController, '0'),
+                          numberRow(text.vertical_space, vertSpacingController, '0'),
+                          buildColorTile(
+                            context: context,
+                            label: text.background_color,
+                            color: newColor,
+                            onColorPicked: (color) {
+                              setState(() => newColor = color);
+                              _customEdited();
+                            },
                           ),
                         ],
                       ),
-
-                      Row(
-                        children: [
-                          Expanded(child: Text('    ${text.width}', style: TextStyle(fontSize: 16))),
-                          SizedBox(width: 4),
-                          Expanded(
-                            child: TextField(
-                              controller: widthController,
-                              keyboardType: TextInputType.number,
-                              decoration: InputDecoration(
-                                hintText: page.pageWidth.toString(),
-                                border: OutlineInputBorder(),
-                                isDense: true,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-
-                      ListTile(title: Text('')),
-                      Row(children: [Expanded(child: Text(text.background, style: TextStyle(fontSize: 16))),]),
-
-                      Row(
-                        children: [
-                          Expanded(child: Text(text.vertical_space, style: TextStyle(fontSize: 16))),
-                          SizedBox(width: 4),
-                          Expanded(
-                            child: TextField(
-                              controller: vertSpacingController,
-                              keyboardType: TextInputType.number,
-                              decoration: InputDecoration(
-                                hintText: '5',
-                                border: OutlineInputBorder(),
-                                isDense: true,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-
-                      Row(
-                        children: [
-                          Expanded(child: Text(text.horizontal_space, style: TextStyle(fontSize: 16))),
-                          SizedBox(width: 4),
-                          Expanded(
-                            child: TextField(
-                              controller: horiSpacingController,
-                              keyboardType: TextInputType.number,
-                              decoration: InputDecoration(
-                                hintText: '5',
-                                border: OutlineInputBorder(),
-                                isDense: true,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-
-                      // Color picker
-
-                      buildColorTile(context: context, label: text.background_color, color: newColor, onColorPicked: (color) { setState(() {
-                       newColor = color;
-                      });}),
-
-
-
-                      ListTile(title: Text('Info 2')),
                     ],
                   ),
                 ),
               ),
-
-              Divider(height: 1),
-
-
-              Column(
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: ElevatedButton(
-                          onPressed: () async {
-                            await _applyToAll(page);
-                          },
-                          child: Text(text.apply_to_all_pages),
-                        ),
-                      ),
-                    ],
-                  ),
-                  SizedBox(height: 8),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: ElevatedButton(
-                          onPressed: () {
-                            Navigator.of(context).pop();
-                          },
-                          child: Text(text.cancel),
-                        ),
-                      ),
-                      SizedBox(width: 8),
-                      Expanded(
-                        child: ElevatedButton(
-                          onPressed: () {
-                            _apply(page);
-                          },
-                          child: Text(text.apply),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
+              const Divider(height: 1),
+              Padding(
+                padding: const EdgeInsets.all(12),
+                child: Wrap(
+                  alignment: WrapAlignment.end,
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(text.cancel)),
+                    OutlinedButton(onPressed: () => _apply(allPages: true), child: Text(text.apply_to_all_pages)),
+                    FilledButton(onPressed: () => _apply(allPages: false), child: Text(text.apply_to_this_page)),
+                  ],
+                ),
               ),
             ],
           ),
@@ -226,57 +208,4 @@ class _PageSetupMenuState extends ConsumerState<PageSetupMenu> {
       ),
     );
   }
-
-  /// Applies the dialog values to all loaded pages. [page] is the current page.
-  Future<void> _applyToAll(PageModel page) async {
-    final notifier = ref.read(documentProvider(widget.docID).notifier);
-    final double? height = double.tryParse(heightController.text);
-    final double? width = double.tryParse(widthController.text);
-    double vert = double.tryParse(vertSpacingController.text) ?? 0;
-    double hori = double.tryParse(horiSpacingController.text) ?? 0;
-
-    if (height == null || width == null) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(AppLocalizations.of(context)!.invalid_input)),);
-      return;
-    }
-    await notifier.setAllPageSizes(width, height);
-
-    if (vert > 0 || hori > 0) {
-      await notifier.setAllBackgroundSpacing([hori], [vert], Colors.grey, 0.4);
-    }
-
-    if (newColor != page.pageColor) {
-      notifier.setAllPageColors(newColor);
-    }
-
-    if (!mounted) return;
-    Navigator.of(context).pop();
-  }
-
-  /// Applies the dialog values to the current page [page].
-  Future<void> _apply(PageModel page) async {
-    final notifier = ref.read(documentProvider(widget.docID).notifier);
-    final double? height = double.tryParse(heightController.text);
-    final double? width = double.tryParse(widthController.text);
-    double vert = double.tryParse(vertSpacingController.text) ?? 0;
-    double hori = double.tryParse(horiSpacingController.text) ?? 0;
-
-    if (height == null || width == null) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(AppLocalizations.of(context)!.invalid_input)),);
-      return;
-    }
-    await notifier.setPageSize(page.pageID, width, height);
-
-    if (vert > 0 || hori > 0) {
-      await notifier.setBackgroundSpacing(page.pageID, [hori], [vert], Colors.grey, 0.4);
-    }
-
-    if (newColor != page.pageColor) {
-      notifier.setPageColor(page.pageID, newColor);
-    }
-
-    if (!mounted) return;
-    Navigator.of(context).pop();
-  }
 }
-

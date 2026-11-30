@@ -93,6 +93,36 @@ class AppLocalizationsDe extends AppLocalizations {
   String get retrowave => 'Retrowelle';
 
   @override
+  String get theme_classic => 'Klassisch';
+
+  @override
+  String get theme_frog_green => 'Froschgrün';
+
+  @override
+  String get theme_paper => 'Papier';
+
+  @override
+  String get theme_lavender => 'Lavendel';
+
+  @override
+  String get theme_solarized_light => 'Solarized Hell';
+
+  @override
+  String get theme_nord => 'Nord';
+
+  @override
+  String get theme_solarized_dark => 'Solarized Dunkel';
+
+  @override
+  String get theme_midnight => 'Mitternacht';
+
+  @override
+  String get theme_dracula => 'Dracula';
+
+  @override
+  String get theme_high_contrast => 'Hoher Kontrast';
+
+  @override
   String get excellence => 'Exzellenz';
 
   @override
@@ -121,6 +151,51 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get undo_redo => 'Zurück/Vor';
+
+  @override
+  String get toolbar_customize => 'Werkzeugleiste anpassen';
+
+  @override
+  String get toolbar_hint => 'Bereiche am Griff ziehen, um sie zu verschieben, den Balken zwischen zwei Bereichen ziehen, um ihre Breite zu ändern. Einträge lange drücken, um sie zu verschieben, antippen, um sie zu bearbeiten.';
+
+  @override
+  String get toolbar_add_hint => 'Hinzufügen: in die Leiste ziehen oder antippen, um es hinten anzufügen';
+
+  @override
+  String get toolbar_drop_remove => 'Hier ablegen zum Entfernen';
+
+  @override
+  String get toolbar_reset => 'Zurücksetzen';
+
+  @override
+  String get toolbar_reset_confirm => 'Werkzeugleiste auf die Standardanordnung zurücksetzen? Werkzeuge, Breiten und Farben werden auch zurückgesetzt.';
+
+  @override
+  String get toolbar_pen => 'Stift';
+
+  @override
+  String get toolbar_eraser => 'Radierer';
+
+  @override
+  String get toolbar_selection => 'Auswahl';
+
+  @override
+  String get toolbar_shape => 'Form';
+
+  @override
+  String get toolbar_line => 'Linie';
+
+  @override
+  String get toolbar_laser => 'Laser';
+
+  @override
+  String get toolbar_new_width => 'Breite';
+
+  @override
+  String get toolbar_new_color => 'Farbe';
+
+  @override
+  String get toolbar_hidden_sections => 'Ausgeblendete Bereiche';
 
   @override
   String get document => 'Dokument';
@@ -666,4 +741,117 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get backup_existing_replace => 'Sicherung ersetzen';
+
+  @override
+  String get advanced => 'Erweitert';
+
+  @override
+  String get apply_to_this_page => 'Auf diese Seite anwenden';
+
+  @override
+  String get page_lines => 'Linien';
+
+  @override
+  String get page_lines_none => 'Blanko';
+
+  @override
+  String get page_lines_ruled => 'Liniert';
+
+  @override
+  String get page_lines_squared => 'Kariert';
+
+  @override
+  String get preset_blank => 'Blanko';
+
+  @override
+  String get preset_ruled => 'Liniert';
+
+  @override
+  String get preset_ruled_narrow => 'Liniert eng';
+
+  @override
+  String get preset_squared => 'Kariert';
+
+  @override
+  String get preset_squared_cream => 'Kariert creme';
+
+  @override
+  String get preset_blank_cream => 'Blanko creme';
+
+  @override
+  String get preset_squared_landscape => 'Kariert quer';
+
+  @override
+  String get preset_notebook => 'Notizheft';
+
+  @override
+  String get preset_letter_ruled => 'Letter liniert';
+
+  @override
+  String get preset_default_name => 'Meine Vorlage';
+
+  @override
+  String get preset_name => 'Name';
+
+  @override
+  String get preset_size_custom => 'Eigene';
+
+  @override
+  String get preset_line_spacing => 'Linienabstand';
+
+  @override
+  String get preset_line_width => 'Linienstärke';
+
+  @override
+  String get preset_edit_title => 'Seitenvorlage';
+
+  @override
+  String get preset_copy => 'Kopie';
+
+  @override
+  String get preset_edit => 'Bearbeiten';
+
+  @override
+  String get preset_duplicate => 'Duplizieren';
+
+  @override
+  String preset_delete_confirm(String name) {
+    return 'Die Vorlage „$name“ löschen?';
+  }
+
+  @override
+  String get preset_custom_title => 'Eigene Seitenvorlagen';
+
+  @override
+  String get preset_custom_hint => 'Eigene Seitengrößen, Linien und Farben';
+
+  @override
+  String get preset_new => 'Neue Vorlage';
+
+  @override
+  String get preset_none_yet => 'Noch keine eigenen Vorlagen. Erstelle eine oder beginne unten mit einer eingebauten Vorlage.';
+
+  @override
+  String get preset_start_from_builtin => 'Mit einer eingebauten Vorlage beginnen';
+
+  @override
+  String get preset_new_documents => 'Seite für neue Dokumente';
+
+  @override
+  String get preset_new_documents_hint => 'Tippe auf eine Vorlage, um sie für neue Dokumente zu verwenden. Lange drücken für weitere Optionen.';
+
+  @override
+  String get preset_current_custom => 'Die aktuelle Seite für neue Dokumente passt zu keiner Vorlage (sie wurde von Hand eingestellt).';
+
+  @override
+  String get preset_custom_in_use => 'Verwendet: die Werte unten';
+
+  @override
+  String get page_numbers => 'Seitenzahlen';
+
+  @override
+  String get show_page_numbers => 'Seitenzahlen anzeigen';
+
+  @override
+  String get page_number_color => 'Farbe der Seitenzahlen';
 }

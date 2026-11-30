@@ -263,6 +263,66 @@ abstract class AppLocalizations {
   /// **'Retrowave'**
   String get retrowave;
 
+  /// No description provided for @theme_classic.
+  ///
+  /// In en, this message translates to:
+  /// **'Classic'**
+  String get theme_classic;
+
+  /// No description provided for @theme_frog_green.
+  ///
+  /// In en, this message translates to:
+  /// **'Frog Green'**
+  String get theme_frog_green;
+
+  /// No description provided for @theme_paper.
+  ///
+  /// In en, this message translates to:
+  /// **'Paper'**
+  String get theme_paper;
+
+  /// No description provided for @theme_lavender.
+  ///
+  /// In en, this message translates to:
+  /// **'Lavender'**
+  String get theme_lavender;
+
+  /// No description provided for @theme_solarized_light.
+  ///
+  /// In en, this message translates to:
+  /// **'Solarized Light'**
+  String get theme_solarized_light;
+
+  /// No description provided for @theme_nord.
+  ///
+  /// In en, this message translates to:
+  /// **'Nord'**
+  String get theme_nord;
+
+  /// No description provided for @theme_solarized_dark.
+  ///
+  /// In en, this message translates to:
+  /// **'Solarized Dark'**
+  String get theme_solarized_dark;
+
+  /// No description provided for @theme_midnight.
+  ///
+  /// In en, this message translates to:
+  /// **'Midnight'**
+  String get theme_midnight;
+
+  /// No description provided for @theme_dracula.
+  ///
+  /// In en, this message translates to:
+  /// **'Dracula'**
+  String get theme_dracula;
+
+  /// No description provided for @theme_high_contrast.
+  ///
+  /// In en, this message translates to:
+  /// **'High Contrast'**
+  String get theme_high_contrast;
+
   /// No description provided for @excellence.
   ///
   /// In en, this message translates to:
@@ -322,6 +382,96 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Undo/Redo'**
   String get undo_redo;
+
+  /// No description provided for @toolbar_customize.
+  ///
+  /// In en, this message translates to:
+  /// **'Customize toolbar'**
+  String get toolbar_customize;
+
+  /// No description provided for @toolbar_hint.
+  ///
+  /// In en, this message translates to:
+  /// **'Drag a section by its handle to move it, drag the bar between two sections to resize them. Long-press an item to move it, tap it to edit it.'**
+  String get toolbar_hint;
+
+  /// No description provided for @toolbar_add_hint.
+  ///
+  /// In en, this message translates to:
+  /// **'Add: drag into the toolbar, or tap to add at the end'**
+  String get toolbar_add_hint;
+
+  /// No description provided for @toolbar_drop_remove.
+  ///
+  /// In en, this message translates to:
+  /// **'Drop here to remove'**
+  String get toolbar_drop_remove;
+
+  /// No description provided for @toolbar_reset.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset'**
+  String get toolbar_reset;
+
+  /// No description provided for @toolbar_reset_confirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset the toolbar to its default layout? Tools, widths and colors are reset too.'**
+  String get toolbar_reset_confirm;
+
+  /// No description provided for @toolbar_pen.
+  ///
+  /// In en, this message translates to:
+  /// **'Pen'**
+  String get toolbar_pen;
+
+  /// No description provided for @toolbar_eraser.
+  ///
+  /// In en, this message translates to:
+  /// **'Eraser'**
+  String get toolbar_eraser;
+
+  /// No description provided for @toolbar_selection.
+  ///
+  /// In en, this message translates to:
+  /// **'Selection'**
+  String get toolbar_selection;
+
+  /// No description provided for @toolbar_shape.
+  ///
+  /// In en, this message translates to:
+  /// **'Shape'**
+  String get toolbar_shape;
+
+  /// No description provided for @toolbar_line.
+  ///
+  /// In en, this message translates to:
+  /// **'Line'**
+  String get toolbar_line;
+
+  /// No description provided for @toolbar_laser.
+  ///
+  /// In en, this message translates to:
+  /// **'Laser'**
+  String get toolbar_laser;
+
+  /// No description provided for @toolbar_new_width.
+  ///
+  /// In en, this message translates to:
+  /// **'Width'**
+  String get toolbar_new_width;
+
+  /// No description provided for @toolbar_new_color.
+  ///
+  /// In en, this message translates to:
+  /// **'Color'**
+  String get toolbar_new_color;
+
+  /// No description provided for @toolbar_hidden_sections.
+  ///
+  /// In en, this message translates to:
+  /// **'Hidden sections'**
+  String get toolbar_hidden_sections;
 
   /// No description provided for @document.
   ///
@@ -1360,6 +1510,228 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Replace backup'**
   String get backup_existing_replace;
+
+  /// No description provided for @advanced.
+  ///
+  /// In en, this message translates to:
+  /// **'Advanced'**
+  String get advanced;
+
+  /// No description provided for @apply_to_this_page.
+  ///
+  /// In en, this message translates to:
+  /// **'Apply to this page'**
+  String get apply_to_this_page;
+
+  /// No description provided for @page_lines.
+  ///
+  /// In en, this message translates to:
+  /// **'Lines'**
+  String get page_lines;
+
+  /// No description provided for @page_lines_none.
+  ///
+  /// In en, this message translates to:
+  /// **'Blank'**
+  String get page_lines_none;
+
+  /// No description provided for @page_lines_ruled.
+  ///
+  /// In en, this message translates to:
+  /// **'Ruled'**
+  String get page_lines_ruled;
+
+  /// No description provided for @page_lines_squared.
+  ///
+  /// In en, this message translates to:
+  /// **'Squared'**
+  String get page_lines_squared;
+
+  /// No description provided for @preset_blank.
+  ///
+  /// In en, this message translates to:
+  /// **'Blank'**
+  String get preset_blank;
+
+  /// No description provided for @preset_ruled.
+  ///
+  /// In en, this message translates to:
+  /// **'Ruled'**
+  String get preset_ruled;
+
+  /// No description provided for @preset_ruled_narrow.
+  ///
+  /// In en, this message translates to:
+  /// **'Ruled narrow'**
+  String get preset_ruled_narrow;
+
+  /// No description provided for @preset_squared.
+  ///
+  /// In en, this message translates to:
+  /// **'Squared'**
+  String get preset_squared;
+
+  /// No description provided for @preset_squared_cream.
+  ///
+  /// In en, this message translates to:
+  /// **'Squared cream'**
+  String get preset_squared_cream;
+
+  /// No description provided for @preset_blank_cream.
+  ///
+  /// In en, this message translates to:
+  /// **'Blank cream'**
+  String get preset_blank_cream;
+
+  /// No description provided for @preset_squared_landscape.
+  ///
+  /// In en, this message translates to:
+  /// **'Squared landscape'**
+  String get preset_squared_landscape;
+
+  /// No description provided for @preset_notebook.
+  ///
+  /// In en, this message translates to:
+  /// **'Notebook'**
+  String get preset_notebook;
+
+  /// No description provided for @preset_letter_ruled.
+  ///
+  /// In en, this message translates to:
+  /// **'Letter ruled'**
+  String get preset_letter_ruled;
+
+  /// No description provided for @preset_default_name.
+  ///
+  /// In en, this message translates to:
+  /// **'My preset'**
+  String get preset_default_name;
+
+  /// No description provided for @preset_name.
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get preset_name;
+
+  /// No description provided for @preset_size_custom.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom'**
+  String get preset_size_custom;
+
+  /// No description provided for @preset_line_spacing.
+  ///
+  /// In en, this message translates to:
+  /// **'Line spacing'**
+  String get preset_line_spacing;
+
+  /// No description provided for @preset_line_width.
+  ///
+  /// In en, this message translates to:
+  /// **'Line width'**
+  String get preset_line_width;
+
+  /// No description provided for @preset_edit_title.
+  ///
+  /// In en, this message translates to:
+  /// **'Page preset'**
+  String get preset_edit_title;
+
+  /// No description provided for @preset_copy.
+  ///
+  /// In en, this message translates to:
+  /// **'copy'**
+  String get preset_copy;
+
+  /// No description provided for @preset_edit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit'**
+  String get preset_edit;
+
+  /// No description provided for @preset_duplicate.
+  ///
+  /// In en, this message translates to:
+  /// **'Duplicate'**
+  String get preset_duplicate;
+
+  /// No description provided for @preset_delete_confirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete the preset \"{name}\"?'**
+  String preset_delete_confirm(String name);
+
+  /// No description provided for @preset_custom_title.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom page presets'**
+  String get preset_custom_title;
+
+  /// No description provided for @preset_custom_hint.
+  ///
+  /// In en, this message translates to:
+  /// **'Your own page sizes, lines and colors'**
+  String get preset_custom_hint;
+
+  /// No description provided for @preset_new.
+  ///
+  /// In en, this message translates to:
+  /// **'New preset'**
+  String get preset_new;
+
+  /// No description provided for @preset_none_yet.
+  ///
+  /// In en, this message translates to:
+  /// **'No custom presets yet. Create one, or start from a built-in preset below.'**
+  String get preset_none_yet;
+
+  /// No description provided for @preset_start_from_builtin.
+  ///
+  /// In en, this message translates to:
+  /// **'Start from a built-in preset'**
+  String get preset_start_from_builtin;
+
+  /// No description provided for @preset_new_documents.
+  ///
+  /// In en, this message translates to:
+  /// **'Page for new documents'**
+  String get preset_new_documents;
+
+  /// No description provided for @preset_new_documents_hint.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap a preset to use it for new documents. Long-press for more options.'**
+  String get preset_new_documents_hint;
+
+  /// No description provided for @preset_current_custom.
+  ///
+  /// In en, this message translates to:
+  /// **'The current page for new documents doesn\'t match any preset (it was set up by hand).'**
+  String get preset_current_custom;
+
+  /// No description provided for @preset_custom_in_use.
+  ///
+  /// In en, this message translates to:
+  /// **'In use: the values below'**
+  String get preset_custom_in_use;
+
+  /// No description provided for @page_numbers.
+  ///
+  /// In en, this message translates to:
+  /// **'Page numbers'**
+  String get page_numbers;
+
+  /// No description provided for @show_page_numbers.
+  ///
+  /// In en, this message translates to:
+  /// **'Show page numbers'**
+  String get show_page_numbers;
+
+  /// No description provided for @page_number_color.
+  ///
+  /// In en, this message translates to:
+  /// **'Page number color'**
+  String get page_number_color;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {
