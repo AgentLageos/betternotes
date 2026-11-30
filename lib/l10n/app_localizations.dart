@@ -263,6 +263,66 @@ abstract class AppLocalizations {
   /// **'Retrowave'**
   String get retrowave;
 
+  /// No description provided for @theme_classic.
+  ///
+  /// In en, this message translates to:
+  /// **'Classic'**
+  String get theme_classic;
+
+  /// No description provided for @theme_frog_green.
+  ///
+  /// In en, this message translates to:
+  /// **'Frog Green'**
+  String get theme_frog_green;
+
+  /// No description provided for @theme_paper.
+  ///
+  /// In en, this message translates to:
+  /// **'Paper'**
+  String get theme_paper;
+
+  /// No description provided for @theme_lavender.
+  ///
+  /// In en, this message translates to:
+  /// **'Lavender'**
+  String get theme_lavender;
+
+  /// No description provided for @theme_solarized_light.
+  ///
+  /// In en, this message translates to:
+  /// **'Solarized Light'**
+  String get theme_solarized_light;
+
+  /// No description provided for @theme_nord.
+  ///
+  /// In en, this message translates to:
+  /// **'Nord'**
+  String get theme_nord;
+
+  /// No description provided for @theme_solarized_dark.
+  ///
+  /// In en, this message translates to:
+  /// **'Solarized Dark'**
+  String get theme_solarized_dark;
+
+  /// No description provided for @theme_midnight.
+  ///
+  /// In en, this message translates to:
+  /// **'Midnight'**
+  String get theme_midnight;
+
+  /// No description provided for @theme_dracula.
+  ///
+  /// In en, this message translates to:
+  /// **'Dracula'**
+  String get theme_dracula;
+
+  /// No description provided for @theme_high_contrast.
+  ///
+  /// In en, this message translates to:
+  /// **'High Contrast'**
+  String get theme_high_contrast;
+
   /// No description provided for @excellence.
   ///
   /// In en, this message translates to:

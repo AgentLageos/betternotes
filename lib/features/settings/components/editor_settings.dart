@@ -3,8 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:frognotes/features/editor/components/top_bar/editor_top_bar_panel.dart';
 import 'package:frognotes/features/settings/components/tools_settings.dart';
-import 'package:frognotes/features/settings/models/settings.dart' show RendererChoice;
 import '../../../core/providers/global_providers.dart';
+import 'package:frognotes/features/editor/providers/editor_setup_notifier.dart' show maxToolbarEntries;
 import '../../../l10n/app_localizations.dart';
 
 final editorIndex = 0;
@@ -21,7 +21,6 @@ class EditorSettings extends ConsumerWidget {
 
 
     final setup = ref.watch(editorSetupProvider)[0];
-    final renderer = ref.watch(settingsProvider.select((s) => s.renderer));
 
     final editorIndex = 0;
 
@@ -60,22 +59,6 @@ class EditorSettings extends ConsumerWidget {
         _NumberSettingRow(label: language.number_of_colors, initialValue: setup.colors.length, onChanged: (val) => ref.read(editorSetupProvider.notifier).setAmountOfColors(editorIndex, val)),
         const SizedBox(height: 12),
 
-        // Renderer choice (R11-02, D21): mesh by default, classic Dart renderer as fallback.
-        ListTile(
-          contentPadding: EdgeInsets.zero,
-          title: Text(language.renderer),
-          subtitle: Text(language.renderer_hint),
-        ),
-        SegmentedButton<RendererChoice>(
-          segments: [
-            ButtonSegment(value: RendererChoice.mesh, label: Text(language.renderer_mesh)),
-            ButtonSegment(value: RendererChoice.classic, label: Text(language.renderer_classic)),
-          ],
-          selected: {renderer},
-          onSelectionChanged: (selection) => ref.read(settingsProvider.notifier).setRenderer(selection.first),
-        ),
-        const SizedBox(height: 12),
-
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
           title: Text(language.selection_highlight),
@@ -89,43 +72,89 @@ class EditorSettings extends ConsumerWidget {
   }
 }
 
-class _NumberSettingRow extends StatelessWidget {
+/// Label with a `–  n  +` stepper. Applies instantly; the number can also be
+/// typed (applied on Enter or when the field loses focus). Clamped to [min]..[max].
+class _NumberSettingRow extends StatefulWidget {
   final String label;
   final int initialValue;
+  final int min;
+  final int max;
   final Function(int) onChanged;
 
   const _NumberSettingRow({
     required this.label,
     required this.initialValue,
+    this.min = 1,
+    this.max = maxToolbarEntries,
     required this.onChanged,
   });
 
   @override
-  Widget build(BuildContext context) {
-    final controller = TextEditingController(text: initialValue.toString());
+  State<_NumberSettingRow> createState() => _NumberSettingRowState();
+}
 
+class _NumberSettingRowState extends State<_NumberSettingRow> {
+  late final TextEditingController controller = TextEditingController(text: '${widget.initialValue}');
+  final FocusNode focusNode = FocusNode();
+
+  @override
+  void initState() {
+    super.initState();
+    focusNode.addListener(() {
+      if (!focusNode.hasFocus) _submit(controller.text);
+    });
+  }
+
+  @override
+  void didUpdateWidget(covariant _NumberSettingRow oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!focusNode.hasFocus && controller.text != '${widget.initialValue}') {
+      controller.text = '${widget.initialValue}';
+    }
+  }
+
+  @override
+  void dispose() {
+    controller.dispose();
+    focusNode.dispose();
+    super.dispose();
+  }
+
+  void _set(int value) {
+    value = value.clamp(widget.min, widget.max);
+    controller.text = '$value';
+    if (value != widget.initialValue) widget.onChanged(value);
+  }
+
+  void _submit(String text) {
+    final number = int.tryParse(text);
+    _set(number ?? widget.initialValue);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final value = widget.initialValue;
     return Row(
       children: [
-        Expanded(
-          child: Text(label),
+        Expanded(child: Text(widget.label)),
+        IconButton.outlined(
+          icon: const Icon(Icons.remove),
+          onPressed: value > widget.min ? () => _set(value - 1) : null,
         ),
         SizedBox(
-          width: 100,
+          width: 64,
           child: TextField(
             controller: controller,
+            focusNode: focusNode,
+            textAlign: TextAlign.center,
             keyboardType: TextInputType.number,
-            onSubmitted: (text) {
-              final number = int.tryParse(text);
-              if (number != null) {
-                onChanged(number);
-              }
-            },
-            decoration: InputDecoration(
-              isDense: true,
-              hintText: initialValue.toString(),
-              border: OutlineInputBorder(),
-            ),
+            onSubmitted: _submit,
+            decoration: const InputDecoration(isDense: true, border: InputBorder.none),
           ),
+        ),
+        IconButton.outlined(
+          icon: const Icon(Icons.add),
+          onPressed: value < widget.max ? () => _set(value + 1) : null,
         ),
       ],
     );

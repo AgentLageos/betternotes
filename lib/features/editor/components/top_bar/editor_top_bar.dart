@@ -5,6 +5,7 @@ import 'package:frognotes/features/editor/models/page/document_model.dart';
 import 'package:frognotes/features/editor/models/page/image_model.dart';
 import 'package:frognotes/features/editor/models/page/page_model.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 // for PointerDeviceKind
 import 'package:frognotes/features/file_manager/file_manager_screen.dart';
 import 'dart:ui' as ui;
@@ -52,8 +53,21 @@ class EditorTopBar extends ConsumerWidget implements PreferredSizeWidget {
 
 
 
-    return Container(
-      color: Theme.of(context).colorScheme.secondary,
+    final scheme = Theme.of(context).colorScheme;
+    // The tab strip is a slightly shifted shade of the primary color, so the
+    // tab (primary) stands out a little and merges into the bar below it.
+    final stripColor = Color.alphaBlend(
+      scheme.primary.computeLuminance() < 0.1
+          ? Colors.white.withValues(alpha: 0.10)
+          : Colors.black.withValues(alpha: 0.12),
+      scheme.primary,
+    );
+    final stripIsDark = stripColor.computeLuminance() < 0.4;
+
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: stripIsDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
+      child: Container(
+      color: stripColor,
       child: SafeArea(
         bottom: false,
         child: Column(
@@ -61,28 +75,29 @@ class EditorTopBar extends ConsumerWidget implements PreferredSizeWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
 
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: SizedBox(
-                height: height1,
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      'FrogNotes Alpha',//'DEMO',
-                      style: TextStyle(
-                        color: Theme.of(context).colorScheme.onSecondary,
-                        fontSize: 20,
-                      ),
+            // Tab strip. One tab for now; placeholder for multiple open documents.
+            SizedBox(
+              height: height1,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  const SizedBox(width: 8),
+                  Container(
+                    height: height1 - 4,
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: scheme.primary,
+                      borderRadius: const BorderRadius.vertical(top: Radius.circular(8)),
                     ),
-                  ],
-                ),
+                    child: Text(
+                      'FrogNotes Alpha',
+                      style: TextStyle(color: scheme.onPrimary, fontSize: 15),
+                    ),
+                  ),
+                ],
               ),
             ),
-
-
-
-
 
             // 2nd bar
             Container(
@@ -169,6 +184,7 @@ class EditorTopBar extends ConsumerWidget implements PreferredSizeWidget {
 
           ],
         ),
+      ),
       ),
     );
   }

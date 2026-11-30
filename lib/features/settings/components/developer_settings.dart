@@ -54,6 +54,26 @@ class _DeveloperSettingsState extends ConsumerState<DeveloperSettings> {
           },
         ),
 
+        // Renderer choice (R11-02, D21): mesh by default, classic Dart renderer as fallback.
+        ListTile(
+          title: Text(language.renderer),
+          subtitle: Text(language.renderer_hint),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: SegmentedButton<RendererChoice>(
+            segments: [
+              ButtonSegment(value: RendererChoice.mesh, label: Text(language.renderer_mesh)),
+              ButtonSegment(value: RendererChoice.classic, label: Text(language.renderer_classic)),
+            ],
+            selected: {settings.renderer},
+            onSelectionChanged: (selection) async {
+              await ref.read(settingsProvider.notifier).setRenderer(selection.first);
+            },
+          ),
+        ),
+        const SizedBox(height: 12),
+
 
         ListTile(
           title: Text(language.pdf_resolution),
