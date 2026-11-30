@@ -1,0 +1,52 @@
+# Unsigned iOS build as .ipa for sideloading (ROADMAP CI-08). Without a paid Apple account CI can't
+# sign it: a sideloading tool (Impactor, Sideloader, AltStore) signs it with a free Apple ID on
+# install, valid for 7 days. Not attached to releases. cargokit compiles rust/ in the CocoaPods build.
+# Only on manual runs (Actions -> ios -> Run workflow), separate from build.yml so it runs alone:
+# macOS runners often queue for a long time, and the job must not hold up merges.
+name: ios
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  # Keep in sync with build.yml, checks.yml and the local Flutter version (D18).
+  FLUTTER_VERSION: "3.50.1"
+
+jobs:
+  ios:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v5
+      # Output file name: the ref with "/" replaced.
+      - run: echo "OUT=frognotes-${GITHUB_REF_NAME//\//-}" >> "$GITHUB_ENV"
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust
+      - run: flutter pub get
+      - run: flutter build ios --release --no-codesign
+      # An .ipa is a zip with the app in Payload/.
+      - name: Archive
+        run: |
+          mkdir Payload
+          cp -R build/ios/iphoneos/Runner.app Payload/
+          zip -qry "${OUT}-ios-unsigned.ipa" Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: unsigned-ios-${{ env.OUT }}-${{ github.sha }}
+          path: ${{ env.OUT }}-ios-unsigned.ipa
+          if-no-files-found: error
