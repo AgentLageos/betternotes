@@ -25,13 +25,10 @@ final editorIndex = 0;
 class Editor extends ConsumerStatefulWidget {
 
 
-  const Editor({
-    super.key,
-    //required this.pathToFile,
+  const Editor({super.key, required this.docID});
 
-
-
-  });
+  /// The document this editor shows (one editor per document tab).
+  final int docID;
 
 
   @override
@@ -58,8 +55,7 @@ class _EditorState extends ConsumerState<Editor> with WidgetsBindingObserver {
   bool _isZooming = false;
   Timer? _zoomStabilityTimer;
 
-  /// The document this editor shows (set by the file manager before opening the editor).
-  late final int docID = ref.read(activeDocumentProvider)!;
+  int get docID => widget.docID;
 
   /// Width of the current page, for zooming. [DocumentModel.currentPageIndex] is a position in
   /// the page list, not in the loaded window, so the page is looked up by ID.

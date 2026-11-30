@@ -1,6 +1,6 @@
 # Editor UI
 
-The editor screen shows one document (`activeDocumentProvider`), lets the user zoom and scroll,
+The editor screen shows the document of one tab (`Editor(docID)`, see app-shell.md), lets the user zoom and scroll,
 routes pointer input to the selected tool and paints each page in two layers.
 
 ## Widget tree

@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:frognotes/features/file_manager/file_manager_screen.dart';
+import 'package:frognotes/features/tabs/app_shell.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -64,7 +64,7 @@ void main() async {
 }
 
 /// Root widget. Theme and language come from [settingsProvider] and change live.
-/// Navigation: plain [Navigator] everywhere (P4-05); the file manager is the start screen.
+/// Navigation: plain [Navigator] everywhere (P4-05); the start screen is the [AppShell] (tabs).
 class MyApp extends ConsumerWidget {
   const MyApp({super.key});
 
@@ -75,7 +75,7 @@ class MyApp extends ConsumerWidget {
     ref.read(editorSetupProvider);
     return MaterialApp(
       scaffoldMessengerKey: scaffoldMessengerKey,
-      home: const FileManager(),
+      home: const AppShell(),
       locale: settings.language,
       theme: settings.theme,
       supportedLocales: const [

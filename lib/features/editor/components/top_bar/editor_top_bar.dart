@@ -5,9 +5,7 @@ import 'package:frognotes/features/editor/models/page/document_model.dart';
 import 'package:frognotes/features/editor/models/page/image_model.dart';
 import 'package:frognotes/features/editor/models/page/page_model.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 // for PointerDeviceKind
-import 'package:frognotes/features/file_manager/file_manager_screen.dart';
 import 'dart:ui' as ui;
 
 
@@ -40,7 +38,6 @@ class EditorTopBar extends ConsumerWidget implements PreferredSizeWidget {
 
 
 
-  final height1 = 30.0;      //height of the upper container
   final height2 = 30.0;     //height of the middle container
   final height3 = 40.0;      //height of the lower container (toolbar)
 
@@ -53,51 +50,15 @@ class EditorTopBar extends ConsumerWidget implements PreferredSizeWidget {
 
 
 
-    final scheme = Theme.of(context).colorScheme;
-    // The tab strip is a slightly shifted shade of the primary color, so the
-    // tab (primary) stands out a little and merges into the bar below it.
-    final stripColor = Color.alphaBlend(
-      scheme.primary.computeLuminance() < 0.1
-          ? Colors.white.withValues(alpha: 0.10)
-          : Colors.black.withValues(alpha: 0.12),
-      scheme.primary,
-    );
-    final stripIsDark = stripColor.computeLuminance() < 0.4;
-
-    return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: stripIsDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
-      child: Container(
-      color: stripColor,
+    // The tab strip above this bar belongs to the app shell (tabs).
+    return Container(
+      color: Theme.of(context).colorScheme.primary,
       child: SafeArea(
         bottom: false,
         child: Column(
           mainAxisSize: MainAxisSize.min, // only as tall as needed
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-
-            // Tab strip. One tab for now; placeholder for multiple open documents.
-            SizedBox(
-              height: height1,
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  const SizedBox(width: 8),
-                  Container(
-                    height: height1 - 4,
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: scheme.primary,
-                      borderRadius: const BorderRadius.vertical(top: Radius.circular(8)),
-                    ),
-                    child: Text(
-                      'FrogNotes Alpha',
-                      style: TextStyle(color: scheme.onPrimary, fontSize: 15),
-                    ),
-                  ),
-                ],
-              ),
-            ),
 
             // 2nd bar
             Container(
@@ -109,16 +70,8 @@ class EditorTopBar extends ConsumerWidget implements PreferredSizeWidget {
                   const SizedBox(width: 8),
 
                   IconButton(
-                    onPressed: () async {
-                      await ref.read(openDocumentsProvider.notifier).close(docID);
-                      ref.read(backupProvider.notifier).backUpAfterSave();     //closing saves (P6-07)
-                      await ref.read(editorSetupProvider.notifier).saveToJson();
-                      print("editor_top_bar: currnetDir= ${ref.read(platformProvider).currentDirectory}");
-                      if (!context.mounted) return;
-                      Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const FileManager()),);
-                      WidgetsBinding.instance.addPostFrameCallback((_) {
-                      });
-                    },
+                    // Saves and closes the document; this tab shows its file manager again.
+                    onPressed: () => ref.read(tabsProvider.notifier).closeDocumentOf(docID),
                     icon: Icon(Icons.arrow_back, color: Theme.of(context).colorScheme.onPrimary,),
                     padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 4),
                   ),
@@ -184,7 +137,6 @@ class EditorTopBar extends ConsumerWidget implements PreferredSizeWidget {
 
           ],
         ),
-      ),
       ),
     );
   }
@@ -267,7 +219,7 @@ class EditorTopBar extends ConsumerWidget implements PreferredSizeWidget {
 
 
   @override
-  Size get preferredSize => Size.fromHeight(height1+height2+height3);
+  Size get preferredSize => Size.fromHeight(height2+height3);
 
 
 

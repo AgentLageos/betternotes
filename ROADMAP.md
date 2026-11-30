@@ -1377,3 +1377,24 @@ branch (`editor-tools/tap-to-edit`, project owner's choice).
   - Classic renderer (D21): see-through colour, no grain.
   - Tests: `pencil_strokes_are_overlap_free_and_kept_apart` (Rust), round trips with pencil ink,
     `mesh_pen_up_test.dart` (pencil drawn and stored).
+---
+
+## Tabs (from PLANNED_FEATURES / TODO.txt)
+
+Planned with the project owner 2026-11-30, branch `feature/tabs`. Each tab is a file manager or one
+open document (project owner's choice: a tab can show a file manager next to a tab with a
+document). Reopening the last tabs on start and reordering tabs come later.
+
+- [~] **TB-01** App shell and tab model. `lib/features/tabs/`: `tabsProvider` (`AppTab`: folder,
+  docID/path), `AppShell` (tab strip + active tab, all tabs kept built offstage), `TabStrip`.
+  `activeDocumentProvider` removed; `Editor(docID)`. The strip moved out of the editor top bar and
+  sits above both screens. System back: editor → its file manager; file manager as before.
+- [~] **TB-02** Several tabs: "+" (file manager tab in the last folder used), ✕ (saves; the last
+  tab is replaced by an empty file manager tab), own folder and own zoom/scroll per tab. A note
+  already open in a tab is shown there. Rename / move / delete of an open file (or a folder with
+  one) is blocked with a message; copy / export wait for running saves. Tools stay shared.
+  Tests: `tabs_test.dart`. To check on the tablet by the project owner.
+- [ ] **TB-03** Only a few documents loaded: setting for the number of loaded document tabs
+  (default 3, after measuring the memory of 3 open documents on the tablet: perf test document +
+  a PDF). The tab used longest ago is saved and closed but stays in the strip (path, current page,
+  zoom) and reopens on tap; a file moved or deleted meanwhile shows a message.

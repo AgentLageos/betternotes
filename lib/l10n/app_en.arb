@@ -328,5 +328,9 @@
   "page_numbers": "Page numbers",
   "show_page_numbers": "Show page numbers",
   "page_number_color": "Page number color",
-  "@preset_delete_confirm": {"placeholders": {"name": {"type": "String"}}}
+  "@preset_delete_confirm": {"placeholders": {"name": {"type": "String"}}},
+  "new_tab": "New tab",
+  "close_tab": "Close tab",
+  "file_open_in_tab": "\"{name}\" is open in a tab. Close it first.",
+  "@file_open_in_tab": {"placeholders": {"name": {"type": "String"}}}
 }
