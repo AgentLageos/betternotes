@@ -3,9 +3,9 @@
 //! Run: `cargo run --release --example level_stats`.
 use std::time::Instant;
 
-use bn_renderer::engine::geometry::Point;
-use bn_renderer::engine::mesh::stroke_mesh;
-use bn_renderer::engine::mesh_page::{params, tolerance, MeshPages, StrokeInput, LEVELS};
+use fn_renderer::engine::geometry::Point;
+use fn_renderer::engine::mesh::stroke_mesh;
+use fn_renderer::engine::mesh_page::{params, tolerance, MeshPages, StrokeInput, LEVELS};
 
 /// Small deterministic generator (xorshift), so the numbers are repeatable.
 struct Rng(u64);
@@ -68,7 +68,7 @@ fn main() {
     println!("one page: {} strokes, {} points", strokes.len(), points);
     println!("{:<6} {:>14} {:>12} {:>10}", "level", "tolerance mm", "vertices", "build ms");
     // Old single level (before R8-03) for comparison.
-    let old = bn_renderer::engine::mesh::MeshParams::for_tolerance(0.004);
+    let old = fn_renderer::engine::mesh::MeshParams::for_tolerance(0.004);
     let t = Instant::now();
     let v: usize = strokes.iter().map(|s| stroke_mesh(s, true, &old).vertex_count()).sum();
     println!("{:<6} {:>14.4} {:>12} {:>10.1}", "old", 0.004, v, t.elapsed().as_secs_f64() * 1000.0);

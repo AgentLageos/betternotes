@@ -48,7 +48,7 @@ class _AboutSettingsState extends State<AboutSettings> {
           onTap: () {
             showLicensePage(
               context: context,
-              applicationName: "BetterNotes",
+              applicationName: "FrogNotes",
               applicationVersion: version,
               applicationLegalese: "© 2026 Lageos",
             );

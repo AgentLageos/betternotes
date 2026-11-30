@@ -7,7 +7,7 @@ list(APPEND FLUTTER_PLUGIN_LIST
 )
 
 list(APPEND FLUTTER_FFI_PLUGIN_LIST
-  bn_renderer
+  fn_renderer
   jni
 )
 

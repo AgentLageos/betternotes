@@ -1,12 +1,12 @@
 
-import 'package:betternotes/core/utils/build_color_tile.dart';
-import 'package:betternotes/features/editor/models/page/page_model.dart';
+import 'package:frognotes/core/utils/build_color_tile.dart';
+import 'package:frognotes/features/editor/models/page/page_model.dart';
 import 'package:flutter/material.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:betternotes/core/providers/global_providers.dart';
+import 'package:frognotes/core/providers/global_providers.dart';
 
-import 'package:betternotes/l10n/app_localizations.dart';
+import 'package:frognotes/l10n/app_localizations.dart';
 
 
 

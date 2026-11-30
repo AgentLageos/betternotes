@@ -1,6 +1,6 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
-import 'package:betternotes/l10n/app_localizations.dart';
+import 'package:frognotes/l10n/app_localizations.dart';
 import 'package:path/path.dart' as p;
 
 class RenameButton extends StatelessWidget {

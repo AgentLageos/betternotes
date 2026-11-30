@@ -1,6 +1,6 @@
 # `.bnf` file format, version 2
 
-A `.bnf` file holds one BetterNotes document. It is an **append-only block store**: saving
+A `.bnf` file holds one FrogNotes document. It is an **append-only block store**: saving
 appends new blocks at the end and then switches a single pointer in the header to them. Old
 blocks stay in the file as garbage until the file is compacted.
 

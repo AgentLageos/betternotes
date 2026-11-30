@@ -30,7 +30,7 @@ jobs:
         with:
           fetch-depth: 0   # tags and history for the version checks
       # Output file name: the ref with "/" replaced (PR refs are "<n>/merge").
-      - run: echo "OUT=betternotes-${GITHUB_REF_NAME//\//-}" >> "$GITHUB_ENV"
+      - run: echo "OUT=frognotes-${GITHUB_REF_NAME//\//-}" >> "$GITHUB_ENV"
       # A v* tag must name the pubspec version without the build number: v0.1.0 for 0.1.0+2 (CI-05).
       # The build number is the Android versionCode; it must be higher than in the previous release,
       # or Android refuses the APK as an update.
@@ -114,7 +114,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       # Output file name: the ref with "/" replaced (PR refs are "<n>/merge").
-      - run: echo "OUT=betternotes-${GITHUB_REF_NAME//\//-}" >> "$GITHUB_ENV"
+      - run: echo "OUT=frognotes-${GITHUB_REF_NAME//\//-}" >> "$GITHUB_ENV"
       - name: Build packages
         run: |
           sudo apt-get update
@@ -130,11 +130,11 @@ jobs:
           workspaces: rust
       - run: flutter pub get
       - run: flutter build linux --release
-      # The bundle folder becomes betternotes/ in the archive: unpack and run betternotes/betternotes.
+      # The bundle folder becomes frognotes/ in the archive: unpack and run frognotes/frognotes.
       - name: Archive
         run: |
-          cp -r build/linux/x64/release/bundle betternotes
-          tar -czf "${OUT}-linux-x64.tar.gz" betternotes
+          cp -r build/linux/x64/release/bundle frognotes
+          tar -czf "${OUT}-linux-x64.tar.gz" frognotes
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ env.OUT }}-${{ github.sha }}-linux
@@ -151,7 +151,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       # Output file name: the ref with "/" replaced (PR refs are "<n>/merge").
-      - run: echo "OUT=betternotes-${GITHUB_REF_NAME//\//-}" >> "$GITHUB_ENV"
+      - run: echo "OUT=frognotes-${GITHUB_REF_NAME//\//-}" >> "$GITHUB_ENV"
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
@@ -163,12 +163,12 @@ jobs:
           workspaces: rust
       - run: flutter pub get
       - run: flutter build windows --release
-      # The release folder becomes betternotes/ in the archive: unzip and run betternotes\betternotes.exe.
+      # The release folder becomes frognotes/ in the archive: unzip and run frognotes\frognotes.exe.
       - name: Archive
         shell: pwsh
         run: |
-          Copy-Item -Recurse build/windows/x64/runner/Release betternotes
-          Compress-Archive -Path betternotes -DestinationPath "$env:OUT-windows-x64.zip"
+          Copy-Item -Recurse build/windows/x64/runner/Release frognotes
+          Compress-Archive -Path frognotes -DestinationPath "$env:OUT-windows-x64.zip"
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ env.OUT }}-${{ github.sha }}-windows
@@ -183,7 +183,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       # Output file name: the ref with "/" replaced (PR refs are "<n>/merge").
-      - run: echo "OUT=betternotes-${GITHUB_REF_NAME//\//-}" >> "$GITHUB_ENV"
+      - run: echo "OUT=frognotes-${GITHUB_REF_NAME//\//-}" >> "$GITHUB_ENV"
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
@@ -203,7 +203,7 @@ jobs:
           mkdir Payload
           cp -R build/ios/iphoneos/Runner.app Payload/
           zip -qry "${OUT}-ios-unsigned.ipa" Payload
-      # Named outside the release job's betternotes-<ref>-<sha>-* pattern.
+      # Named outside the release job's frognotes-<ref>-<sha>-* pattern.
       - uses: actions/upload-artifact@v4
         with:
           name: unsigned-ios-${{ env.OUT }}-${{ github.sha }}
@@ -221,7 +221,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          pattern: betternotes-${{ github.ref_name }}-${{ github.sha }}-*
+          pattern: frognotes-${{ github.ref_name }}-${{ github.sha }}-*
           merge-multiple: true
           path: dist
       - name: Create release
@@ -232,5 +232,5 @@ jobs:
           prerelease=""
           case "${GITHUB_REF_NAME}" in *-*) prerelease="--prerelease" ;; esac
           gh release create "${GITHUB_REF_NAME}" dist/* \
-            --repo "${GITHUB_REPOSITORY}" --title "BetterNotes ${GITHUB_REF_NAME}" \
+            --repo "${GITHUB_REPOSITORY}" --title "FrogNotes ${GITHUB_REF_NAME}" \
             --generate-notes --verify-tag ${prerelease}

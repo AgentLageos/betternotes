@@ -1,9 +1,9 @@
 import 'dart:math';
 import 'dart:ui';
 
-import 'package:betternotes/features/editor/editing/line_curve.dart';
-import 'package:betternotes/features/editor/models/page/stroke.dart';
-import 'package:betternotes/features/editor/models/tools/line_tool.dart';
+import 'package:frognotes/features/editor/editing/line_curve.dart';
+import 'package:frognotes/features/editor/models/page/stroke.dart';
+import 'package:frognotes/features/editor/models/tools/line_tool.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// ET-03: the curves of the line tool (points, handles, dragging).

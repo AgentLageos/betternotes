@@ -1,7 +1,7 @@
 import 'dart:async';
 
-import 'package:betternotes/core/bnf/bnf_repository.dart';
-import 'package:betternotes/core/utils/perf_log.dart';
+import 'package:frognotes/core/bnf/bnf_repository.dart';
+import 'package:frognotes/core/utils/perf_log.dart';
 
 import '../models/page/page_model.dart';
 import 'document_file.dart';

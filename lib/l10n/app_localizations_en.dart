@@ -589,7 +589,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String open_failed_message(String error) {
-    return 'The note could not be opened. It may be damaged or saved by an older version of BetterNotes.\n\n$error';
+    return 'The note could not be opened. It may be damaged or saved by an older version of FrogNotes.\n\n$error';
   }
 
   @override
@@ -599,7 +599,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get backup => 'Backup';
 
   @override
-  String get backup_explanation => 'Notes are stored inside the app. Uninstalling the app or clearing its data deletes them. A backup folder keeps a copy that is updated every time you save. Pick a folder on the device or in a cloud app; BetterNotes creates a \"BetterNotes backup\" folder in it.';
+  String get backup_explanation => 'Notes are stored inside the app. Uninstalling the app or clearing its data deletes them. A backup folder keeps a copy that is updated every time you save. Pick a folder on the device or in a cloud app; FrogNotes creates a \"FrogNotes backup\" folder in it.';
 
   @override
   String get backup_folder => 'Backup folder';

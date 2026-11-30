@@ -1,13 +1,13 @@
 
-import 'package:betternotes/core/utils/perf_log.dart';
+import 'package:frognotes/core/utils/perf_log.dart';
 import 'dart:ui' as ui;
 
-import 'package:betternotes/core/utils/draw_strokes.dart';
+import 'package:frognotes/core/utils/draw_strokes.dart';
 import 'package:flutter/foundation.dart' show setEquals;
 import 'package:flutter/material.dart';
 
-import 'package:betternotes/features/editor/models/page/stroke.dart';
-import 'package:betternotes/features/editor/models/page/point.dart';
+import 'package:frognotes/features/editor/models/page/stroke.dart';
+import 'package:frognotes/features/editor/models/page/point.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/providers/global_providers.dart';

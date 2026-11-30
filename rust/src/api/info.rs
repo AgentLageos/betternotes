@@ -1,6 +1,6 @@
 //! Basic information about the native library, used to check that Dart and Rust are wired up.
 
-/// Version of the `bn_renderer` crate, e.g. "0.1.0".
+/// Version of the `fn_renderer` crate, e.g. "0.1.0".
 #[flutter_rust_bridge::frb(sync)]
 pub fn renderer_version() -> String {
     env!("CARGO_PKG_VERSION").to_string()

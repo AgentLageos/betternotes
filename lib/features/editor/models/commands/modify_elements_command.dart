@@ -1,6 +1,6 @@
 import '../page/image_model.dart';
 import 'command.dart';
-import 'package:betternotes/features/editor/models/page/stroke.dart';
+import 'package:frognotes/features/editor/models/page/stroke.dart';
 
 
 class ModifyElementsCommand extends Command {

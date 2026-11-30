@@ -1,16 +1,16 @@
 import 'dart:io';
 import 'dart:math';
 
-import 'package:betternotes/core/bnf/bnf_repository.dart';
-import 'package:betternotes/features/editor/editing/partial_erase.dart';
-import 'package:betternotes/features/editor/data/document_file.dart';
-import 'package:betternotes/features/editor/models/page/document_model.dart';
-import 'package:betternotes/features/editor/models/page/page_model.dart';
-import 'package:betternotes/features/editor/models/page/point.dart';
-import 'package:betternotes/features/editor/models/page/stroke.dart';
-import 'package:betternotes/features/editor/rendering/mesh_page_renderer.dart' show meshRendererEnabledProvider;
-import 'package:betternotes/features/editor/rendering/tile_renderer.dart';
-import 'package:betternotes/core/providers/global_providers.dart';
+import 'package:frognotes/core/bnf/bnf_repository.dart';
+import 'package:frognotes/features/editor/editing/partial_erase.dart';
+import 'package:frognotes/features/editor/data/document_file.dart';
+import 'package:frognotes/features/editor/models/page/document_model.dart';
+import 'package:frognotes/features/editor/models/page/page_model.dart';
+import 'package:frognotes/features/editor/models/page/point.dart';
+import 'package:frognotes/features/editor/models/page/stroke.dart';
+import 'package:frognotes/features/editor/rendering/mesh_page_renderer.dart' show meshRendererEnabledProvider;
+import 'package:frognotes/features/editor/rendering/tile_renderer.dart';
+import 'package:frognotes/core/providers/global_providers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';

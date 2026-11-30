@@ -1,7 +1,7 @@
 import 'dart:io';
 
-import 'package:betternotes/core/backup/backup_sync.dart';
-import 'package:betternotes/core/backup/backup_target.dart';
+import 'package:frognotes/core/backup/backup_sync.dart';
+import 'package:frognotes/core/backup/backup_target.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 
