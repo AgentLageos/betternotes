@@ -11,8 +11,10 @@ on:
   pull_request:
     paths: [".github/workflows/build.yml"]
 
+# Manual runs get their own group, so they don't cancel (or get cancelled by) the push build of the
+# same branch.
 concurrency:
-  group: build-${{ github.ref }}
+  group: build-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: true
 
 permissions:
@@ -178,7 +180,10 @@ jobs:
   # Unsigned iOS build as .ipa for sideloading (ROADMAP CI-08). Without a paid Apple account CI can't
   # sign it: a sideloading tool (Impactor, Sideloader, AltStore) signs it with a free Apple ID on
   # install, valid for 7 days. Not attached to releases. cargokit compiles rust/ in the CocoaPods build.
+  # Only on manual runs (Actions -> build -> Run workflow): macOS runners often queue for a long time,
+  # and the job must not hold up merges. On push and PR runs it is skipped, which counts as passed.
   ios:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v5
