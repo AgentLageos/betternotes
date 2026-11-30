@@ -1,6 +1,6 @@
-import 'package:betternotes/features/editor/editing/partial_erase.dart';
-import 'package:betternotes/features/editor/models/page/point.dart';
-import 'package:betternotes/features/editor/models/page/stroke.dart';
+import 'package:frognotes/features/editor/editing/partial_erase.dart';
+import 'package:frognotes/features/editor/models/page/point.dart';
+import 'package:frognotes/features/editor/models/page/stroke.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 

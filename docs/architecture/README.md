@@ -1,6 +1,6 @@
 # Architecture
 
-How BetterNotes is put together. These pages describe the code **as it is**; the reasons behind
+How FrogNotes is put together. These pages describe the code **as it is**; the reasons behind
 decisions are in `ROADMAP.md` (decisions D1–D22) and `docs/renderer-design.md` (renderer
 history and measurements). The `.bnf` file layout is in `docs/bnf-format.md`.
 
@@ -9,7 +9,7 @@ Diagrams are [Mermaid](https://mermaid.js.org/) and render on GitHub and in most
 | Page | What it covers |
 |---|---|
 | [Overview](#overview) (this page) | Layers, folders, who talks to whom |
-| [Rust renderer](rust-renderer.md) | The `bn_renderer` crate: page mirror, stroke meshes, chunks, detail levels, threads |
+| [Rust renderer](rust-renderer.md) | The `fn_renderer` crate: page mirror, stroke meshes, chunks, detail levels, threads |
 | [Dart ↔ Rust bridge](rust-bridge.md) | The `flutter_rust_bridge` API, data types, call sequences (open page, draw, erase, zoom), build |
 | [Documents and storage](documents-and-storage.md) | Riverpod providers, document lifecycle, lazy loading, undo/redo, saving, `.bnf` repository |
 | [Editor UI](editor-ui.md) | Editor widget tree, input routing per tool, the two paint layers, the classic renderer |
@@ -49,7 +49,7 @@ flowchart TB
         DPR["DartPageRenderer<br/>(classic fallback, raster tiles)"]
     end
 
-    subgraph RUST["Rust crate bn_renderer (rust/src)"]
+    subgraph RUST["Rust crate fn_renderer (rust/src)"]
         API["api::mesh<br/>(bridge functions)"]
         ENG["engine::mesh_page · mesh · dash · marker"]
     end

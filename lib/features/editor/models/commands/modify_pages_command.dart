@@ -1,5 +1,5 @@
 import 'command.dart';
-import 'package:betternotes/features/editor/models/page/page_model.dart';
+import 'package:frognotes/features/editor/models/page/page_model.dart';
 
 
 class ModifyPagesCommand extends Command {

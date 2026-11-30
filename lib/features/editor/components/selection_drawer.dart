@@ -2,7 +2,7 @@
 import 'package:flutter/material.dart';
 
 
-import 'package:betternotes/features/editor/models/page/stroke.dart';
+import 'package:frognotes/features/editor/models/page/stroke.dart';
 import 'dart:core';
 
 

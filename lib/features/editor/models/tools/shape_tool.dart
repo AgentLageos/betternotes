@@ -1,5 +1,5 @@
 
-import 'package:betternotes/features/editor/models/tools/tool.dart';
+import 'package:frognotes/features/editor/models/tools/tool.dart';
 import 'package:flutter/material.dart';
 
 

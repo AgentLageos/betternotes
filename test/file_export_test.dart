@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:betternotes/core/utils/file_export.dart';
+import 'package:frognotes/core/utils/file_export.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 

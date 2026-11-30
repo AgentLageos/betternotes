@@ -1,6 +1,6 @@
 import 'dart:typed_data';
 
-import 'package:betternotes/core/bnf/bnf_repository.dart';
+import 'package:frognotes/core/bnf/bnf_repository.dart';
 import 'package:flutter/foundation.dart' show compute;
 
 import '../models/page/document_model.dart';

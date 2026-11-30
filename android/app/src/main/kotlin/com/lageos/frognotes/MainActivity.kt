@@ -1,4 +1,4 @@
-package com.lageos.betternotes
+package com.lageos.frognotes
 
 import android.content.Intent
 import android.net.Uri
@@ -15,7 +15,7 @@ import java.io.IOException
 class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "betternotes/export")
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "frognotes/export")
             .setMethodCallHandler { call, result ->
                 when (call.method) {
                     "exportToTree" -> {
@@ -26,7 +26,7 @@ class MainActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             }
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "betternotes/backup")
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "frognotes/backup")
             .setMethodCallHandler { call, result ->
                 val treeUri = Uri.parse(call.argument<String>("treeUri")!!)
                 fun id(name: String) = docUri(treeUri, call.argument<String>(name)!!)

@@ -12,8 +12,8 @@ sequenceDiagram
     participant APP as MyApp
     participant S as settingsProvider / editorSetupProvider
 
-    M->>RL: RustLib.init() (loads bn_renderer, runs init_app)
-    M->>SP: loadStartupConfig(): homeDirectory, currentDirectory<br/>(default: app documents dir / betternotes)
+    M->>RL: RustLib.init() (loads fn_renderer, runs init_app)
+    M->>SP: loadStartupConfig(): homeDirectory, currentDirectory<br/>(default: app documents dir / frognotes)
     M->>APP: runApp(ProviderScope(platformProvider override))
     APP->>S: watch settings (theme, locale), read editor setup
     S->>S: load config/config.json, config/editor_setup.json<br/>from the home directory (async, state updates when done)
@@ -115,10 +115,10 @@ flowchart TD
     IDLE --> MIR["mirrorToBackup(target, rootID, notesFolder)<br/>copy new/changed, delete removed"]
     MIR --> T{"BackupTarget"}
     T -- desktop --> DIR["DirectoryBackupTarget (dart:io)"]
-    T -- Android --> SAF["SafBackupTarget<br/>method channel betternotes/backup<br/>(Kotlin copies files, contents never cross the channel)"]
+    T -- Android --> SAF["SafBackupTarget<br/>method channel frognotes/backup<br/>(Kotlin copies files, contents never cross the channel)"]
 ```
 
-Safety rules (from `backup_sync.dart`): the backup goes into its own subfolder `BetterNotes backup`
-marked with `.betternotes-backup`; mirroring refuses to run without the marker; an existing backup
+Safety rules (from `backup_sync.dart`): the backup goes into its own subfolder `FrogNotes backup`
+marked with `.frognotes-backup`; mirroring refuses to run without the marker; an existing backup
 is reported when a folder is picked so the user can restore or replace it instead of a fresh
 install wiping it; files are written under a temporary name and replaced only when complete.

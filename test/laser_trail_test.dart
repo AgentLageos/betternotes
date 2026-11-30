@@ -1,6 +1,6 @@
-import 'package:betternotes/features/editor/components/laser_trail.dart';
-import 'package:betternotes/features/editor/models/page/point.dart';
-import 'package:betternotes/features/editor/models/tools/laser_tool.dart';
+import 'package:frognotes/features/editor/components/laser_trail.dart';
+import 'package:frognotes/features/editor/models/page/point.dart';
+import 'package:frognotes/features/editor/models/tools/laser_tool.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 

@@ -1,6 +1,6 @@
 {
-    "name": "betternotes",
-    "short_name": "betternotes",
+    "name": "FrogNotes",
+    "short_name": "FrogNotes",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",

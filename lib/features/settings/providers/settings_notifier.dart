@@ -1,6 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
-import 'package:betternotes/features/settings/models/settings.dart';
+import 'package:frognotes/features/settings/models/settings.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 

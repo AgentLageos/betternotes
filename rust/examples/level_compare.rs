@@ -1,7 +1,7 @@
 //! Temporary: renders a patch of handwriting at two detail levels, magnified, to compare shapes.
-use bn_renderer::engine::geometry::Point;
-use bn_renderer::engine::mesh::stroke_mesh;
-use bn_renderer::engine::mesh_page::params;
+use fn_renderer::engine::geometry::Point;
+use fn_renderer::engine::mesh::stroke_mesh;
+use fn_renderer::engine::mesh_page::params;
 use tiny_skia::{FillRule, Paint, PathBuilder, Pixmap, Transform};
 
 /// Small deterministic generator (xorshift), so the numbers are repeatable.

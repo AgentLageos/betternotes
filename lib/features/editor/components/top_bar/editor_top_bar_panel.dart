@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:betternotes/features/editor/components/top_bar/buttons/color_selector_bar.dart';
-import 'package:betternotes/features/editor/components/top_bar/buttons/width_selector_bar.dart';
-import 'package:betternotes/features/editor/components/top_bar/buttons/tool_selector_bar.dart';
+import 'package:frognotes/features/editor/components/top_bar/buttons/color_selector_bar.dart';
+import 'package:frognotes/features/editor/components/top_bar/buttons/width_selector_bar.dart';
+import 'package:frognotes/features/editor/components/top_bar/buttons/tool_selector_bar.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:betternotes/core/providers/global_providers.dart';
+import 'package:frognotes/core/providers/global_providers.dart';
 import '../../models/page/editor_setup.dart';
 
 

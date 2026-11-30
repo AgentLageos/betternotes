@@ -1,17 +1,17 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:betternotes/features/file_manager/file_manager_screen.dart';
+import 'package:frognotes/features/file_manager/file_manager_screen.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:flutter_localizations/flutter_localizations.dart';
-import 'package:betternotes/l10n/app_localizations.dart';
+import 'package:frognotes/l10n/app_localizations.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:path/path.dart' as p;
-import 'package:betternotes/core/utils/pref_keys.dart';
-import 'package:betternotes/src/rust/api/info.dart';
-import 'package:betternotes/src/rust/frb_generated.dart';
+import 'package:frognotes/core/utils/pref_keys.dart';
+import 'package:frognotes/src/rust/api/info.dart';
+import 'package:frognotes/src/rust/frb_generated.dart';
 
 import 'core/backup/backup_notifier.dart' show scaffoldMessengerKey;
 import 'core/providers/global_providers.dart';
@@ -37,7 +37,7 @@ Future<StartupConfig> loadStartupConfig() async {
   final homeDir = prefs.getString(PrefKeys.homeDirectory)
       ?? (await getApplicationDocumentsDirectory()).path;
   final currentDir = prefs.getString(PrefKeys.currentDirectory)
-      ?? p.join(homeDir, 'betternotes');
+      ?? p.join(homeDir, 'frognotes');
 
   await prefs.setString(PrefKeys.homeDirectory, homeDir);
   await prefs.setString(PrefKeys.currentDirectory, currentDir);
@@ -50,7 +50,7 @@ Future<StartupConfig> loadStartupConfig() async {
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await RustLib.init();          //loads the Rust library (bn_renderer: meshes for the mesh renderer)
+  await RustLib.init();          //loads the Rust library (fn_renderer: meshes for the mesh renderer)
   print('main: Rust library ${rendererVersion()}');
   final config = await loadStartupConfig();
   runApp(

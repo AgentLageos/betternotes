@@ -3,19 +3,19 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/gestures.dart';
 
-import 'package:betternotes/custom_widgets/custom_interactive_viewer.dart';
-import 'package:betternotes/features/editor/components/top_bar/editor_top_bar.dart';
+import 'package:frognotes/custom_widgets/custom_interactive_viewer.dart';
+import 'package:frognotes/features/editor/components/top_bar/editor_top_bar.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:betternotes/features/editor/models/tools/tool.dart';
+import 'package:frognotes/features/editor/models/tools/tool.dart';
 import 'components/document_widget.dart';
 
 
 
 
-import 'package:betternotes/core/providers/global_providers.dart';
-import 'package:betternotes/features/editor/rendering/mesh_page_renderer.dart';
-import 'package:betternotes/core/utils/perf_log.dart';
+import 'package:frognotes/core/providers/global_providers.dart';
+import 'package:frognotes/features/editor/rendering/mesh_page_renderer.dart';
+import 'package:frognotes/core/utils/perf_log.dart';
 
 
 

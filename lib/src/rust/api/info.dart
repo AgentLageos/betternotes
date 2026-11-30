@@ -6,5 +6,5 @@
 import '../frb_generated.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-/// Version of the `bn_renderer` crate, e.g. "0.1.0".
+/// Version of the `fn_renderer` crate, e.g. "0.1.0".
 String rendererVersion() => RustLib.instance.api.crateApiInfoRendererVersion();

@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'page_model.dart';
 import '../commands/command.dart';
-import 'package:betternotes/core/utils/id_generator.dart';
+import 'package:frognotes/core/utils/id_generator.dart';
 
 
 /// One open document. Immutable (D1): all fields are final, lists are unmodifiable, changes go

@@ -5,7 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 
 
-import 'package:betternotes/features/editor/editor_screen.dart';
+import 'package:frognotes/features/editor/editor_screen.dart';
 
 import '../../../core/providers/global_providers.dart';
 import '../../../l10n/app_localizations.dart';
