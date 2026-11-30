@@ -1,0 +1,147 @@
+# Editor UI
+
+The editor screen shows one document (`activeDocumentProvider`), lets the user zoom and scroll,
+routes pointer input to the selected tool and paints each page in two layers.
+
+## Widget tree
+
+```mermaid
+flowchart TD
+    ED["Editor (editor_screen.dart)<br/>zoom/scroll limits, current page, detail level"]
+    ED --> TB["EditorTopBar<br/>tool / colour / width bars, page setup,<br/>undo/redo, save, back (close)"]
+    ED --> L["Listener: counts pointers, finger vs. stylus"]
+    L --> GD["GestureDetector: double-tap zoom"]
+    GD --> CIV["CustomInteractiveViewer<br/>(fork of InteractiveViewer)<br/>CustomTransformationController"]
+    CIV --> DW["DocumentWidget<br/>watches documentProvider(docID)"]
+    DW --> SPC["spacer: placeholderHeight"]
+    DW --> F["PageWidgetFrame (12 px padding) × loaded pages"]
+    F --> PW["PageWidget (page_widget.dart)<br/>pointer handling, tool logic,<br/>active / pending / erased / selected strokes"]
+    PW --> BG["page Container (colour, shadow)"]
+    PW --> PL["Listener (pointer down/move/up)"]
+    PL --> DRW["DrawerWidget (drawer_widget.dart)"]
+    DRW --> RB1["RepaintBoundary → PagePainter<br/>(page layer)"]
+    DRW --> RB2["RepaintBoundary → LivePainter<br/>(live layer)"]
+    PL --> SD["SelectionDrawer<br/>lasso outline, handles, selection menu"]
+    PW --> ER["eraser circle overlay"]
+```
+
+## Zoom, scroll and the current page
+
+`Editor` listens to the transformation controller:
+
+```mermaid
+flowchart LR
+    T["transform changed<br/>(pan / pinch / double-tap)"] --> A["_onTransformationChanged"]
+    T --> B["_updateDetailLevel"]
+    A --> C["clamp x: centre the page if it fits,<br/>else keep within the side margins;<br/>y ≤ 0"]
+    A --> D{"zoom settled (200 ms)<br/>and ≤ 1 pointer?"}
+    D -- yes --> E["page under the screen middle<br/>from pageHeights"]
+    E -- changed --> F["DocumentNotifier.setCurrentPageIndex<br/>(moves the loaded window)"]
+    B --> G["MeshPageRenderer.levelForScale<br/>→ setLevel(docID, level)"]
+```
+
+Page coordinates are millimetres; the viewer's matrix maps them to logical pixels. Painters never
+convert units themselves.
+
+## Input routing
+
+`PageWidget` receives raw pointer events for its page (`Listener`, opaque hit test). The stylus
+always draws; a finger draws only if the tool has `finger` enabled and it is the only pointer,
+otherwise fingers pan and zoom through the viewer.
+
+```mermaid
+flowchart TD
+    E["pointer down / move"] --> CO{"open line curve<br/>under the touch?"}
+    CO -- yes --> CH["drag handle / commit curve"]
+    CO -- no --> SA{"selection active?"}
+    SA -- "yes (down)" --> SS["handleSelectionStart:<br/>move / rotate / scale handle, menu, or deselect"]
+    SA -- no --> K{"stylus, or finger tool<br/>with one pointer?"}
+    K -- no --> X["ignored here (viewer pans/zooms)"]
+    K -- yes --> TOOL{"selected tool (editorSetupProvider)"}
+    TOOL -- PenTool --> PEN["append point to activeStrokes<br/>pen / fountain (pressure) / marker / pencil"]
+    TOOL -- ShapeTool --> SH["rebuild shape stroke from start point<br/>(line, rect, circle, polygons)"]
+    TOOL -- LineTool --> LN["straight line, or LineCurve (sine, zigzag, dashed)"]
+    TOOL -- EraserTool --> EZ["hit test along the path (Dart)<br/>whole strokes → erasedStrokes<br/>partial → cut pieces"]
+    TOOL -- SelectionTool --> SL["lasso points → selectionStrokes;<br/>active selection: move / rotate / scale"]
+    TOOL -- LaserTool --> LS["LaserTrail.addPoint (fades, never saved)"]
+    PEN --> LC["LiveStrokes.changed()<br/>(repaints live layer only)"]
+    SH --> LC
+    LN --> LC
+    SL --> LC
+    EZ --> SST["setState (page layer must hide strokes)"]
+```
+
+On pointer up the tool's result is committed through `DocumentNotifier.modifyElements` (one undo
+step):
+
+| Tool | Committed at pen-up |
+|---|---|
+| Pen, shape, line | `activeStrokes` → `pendingStrokes` (still painted live) → `modifyElements(add)`; pending strokes are dropped once the renderer shows them. |
+| Line curve | Stays open with handles; committed as a shape stroke on a touch next to it or a tool switch. |
+| Eraser | `modifyElements(remove erasedStrokes, images)`; partial eraser also adds the cut pieces at their stroke's position. |
+| Selection (lasso) | Strokes/images inside the lasso (`Lasso.inside`) become the selection; they are hidden on the page and drawn live. Move/rotate are a matrix until pen-up, then applied to the points; delete/copy/colour come from the selection menu. |
+| Laser | Nothing; the trail fades in `LaserTrail`. |
+
+Tools, colours and widths live in `editorSetupProvider` (`EditorSetup`: `tools`, `colors`,
+`widths` and the selected indexes), stored in `config/editor_setup.json`. The geometry helpers in
+`lib/features/editor/editing/` (`Lasso`, `partial_erase.dart`, `LineCurve`) are pure and tested on
+their own.
+
+## Painting: two layers
+
+```mermaid
+flowchart TB
+    subgraph DrawerWidget
+        direction TB
+        subgraph PageLayer["RepaintBoundary: PagePainter — repaints when page, meshes/tiles or erased strokes change"]
+            P1["background line pattern"] --> P2["background image (PDF page), images"]
+            P2 --> P3["markers: page markers + live markers,<br/>one layer per colour (no darker overlaps)"]
+            P3 --> P4["ink"]
+        end
+        subgraph LiveLayer["RepaintBoundary: LivePainter — repaints on every pen move"]
+            L1["selection being edited<br/>(with its transform, highlight, images)"] --> L2["live strokes: being drawn, pending<br/>(committed, not yet rendered), erase pieces<br/>— markers skipped, the page layer draws them"]
+            L2 --> L3["laser trail"] --> L4["line curve handles"]
+        end
+    end
+    PageLayer --> LiveLayer
+```
+
+- Pen moves call `LiveStrokes.changed()` instead of `setState`: neither `PageWidget` nor the page
+  layer rebuilds (R9-03).
+- With the mesh renderer, `PagePainter` gets the page's `PageMeshes` (a `Listenable`) and repaints
+  when new meshes arrive; `LivePainter` calls `MeshPageRenderer.paintStroke`, which builds each
+  live stroke's mesh with `meshStroke` and caches it until its points change.
+- `DrawerWidget._updateHidden` sends the IDs of erased / selected strokes to Rust
+  (`setHidden`) so the page meshes leave them out while the live layer draws them (or nothing).
+- Markers are the exception to "live strokes go on top": they belong *under* the ink, so with the
+  mesh renderer the page layer draws live markers too (it listens to `LiveStrokes.markerChanges`).
+
+## Classic Dart renderer (fallback)
+
+Selected in **Settings → Editor → Renderer**. Same `PageRenderer` interface and the same two
+painters; only where the page picture comes from differs.
+
+```mermaid
+flowchart LR
+    DN["DocumentNotifier"] -->|"showPage / updateStrokes / …"| DPR["DartPageRenderer"]
+    DPR --> TR["TileRenderer<br/>queue, pool of 5 jobs"]
+    TR -->|"Isolate.run"| ISO["initialize_tiles.dart<br/>stroke outlines per 20 mm tile"]
+    ISO --> RAS["rasterize on the UI isolate<br/>(Picture.toImage, scale 20 px/mm)"]
+    RAS --> PT["pageTilesProvider<br/>PageKey → PageTiles(grid, version)"]
+    PT --> PP["PagePainter draws tile images;<br/>tiles touched by erased strokes are cleared<br/>and their other strokes drawn directly"]
+```
+
+It is frozen at the current tools (D21): documents must open, display and edit correctly, but new
+visual features (markers' merged look, pencil grain, …) may be mesh-only.
+
+## Where to look
+
+| Question | File |
+|---|---|
+| Zoom limits, current page detection | `lib/features/editor/editor_screen.dart` |
+| What a pointer event does for a tool | `PageWidgetState._pointerMove` / `_pointerUp` in `components/page_widget.dart` |
+| What is painted and in which order | `PagePainter`, `LivePainter` in `components/drawer_widget.dart` |
+| Selection outline and menu | `components/selection_drawer.dart` |
+| Tool settings models | `models/tools/*.dart`, `models/page/editor_setup.dart` |
+| Top bar menus (tools, colours, widths, page setup) | `components/top_bar/` |
+| Laser fade | `components/laser_trail.dart` |
