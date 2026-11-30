@@ -19,19 +19,36 @@ class ToolButton extends ConsumerWidget {   //widget for displaying tools
 
   final int toolIndex;
 
-  const ToolButton({super.key, required this.toolIndex});
+  /// Shown instead of the toolbar's tool at [toolIndex] (e.g. in the palette of
+  /// the toolbar customization page).
+  final Tool? tool;
+
+  /// Selected tools are filled with the primary color.
+  final bool selected;
+
+  /// Icon size; null uses the surrounding icon theme.
+  final double? iconSize;
+
+  const ToolButton({super.key, required this.toolIndex, this.selected = false, this.iconSize}) : tool = null;
+
+  const ToolButton.forTool(Tool this.tool, {super.key, this.selected = false, this.iconSize}) : toolIndex = -1;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final button = _build(context, ref);
+    if (iconSize == null) return button;
+    return IconTheme.merge(data: IconThemeData(size: iconSize), child: button);
+  }
+
+  Widget _build(BuildContext context, WidgetRef ref) {
+    final scheme = Theme.of(context).colorScheme;
+    final backgroundColor = selected ? scheme.primary : scheme.primary.withValues(alpha: 0.25);
+    final iconColor = selected ? scheme.onPrimary : scheme.onSurface;
 
 
-    final backgroundColor = Theme.of(context).colorScheme.primary.withValues(alpha: 0.4);
-    final iconColor = Theme.of(context).colorScheme.onSurface;
 
 
-
-
-    Tool tool = ref.watch(editorSetupProvider)[editorIndex].tools[toolIndex];
+    Tool tool = this.tool ?? ref.watch(editorSetupProvider)[editorIndex].tools[toolIndex];
 
     if(tool is PenTool) {
 

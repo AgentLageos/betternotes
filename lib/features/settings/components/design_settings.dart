@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/providers/global_providers.dart';
+import '../models/theme_presets.dart';
 
 import '../../../l10n/app_localizations.dart';
 import 'package:frognotes/core/utils/color_channels.dart';
@@ -17,11 +18,13 @@ class DesignSettings extends ConsumerStatefulWidget {
 }
 
 class _DesignSettingsState extends ConsumerState<DesignSettings> {
+  bool showThemes = false;
   bool showAdvanced = false;
 
   @override
   Widget build(BuildContext context) {
     final settings = ref.watch(settingsProvider);
+    final activePreset = ref.read(settingsProvider.notifier).activePreset;
 
     final language = AppLocalizations.of(context)!;
 
@@ -55,33 +58,26 @@ class _DesignSettingsState extends ConsumerState<DesignSettings> {
         const SizedBox(height: 16),
 
         ExpansionTile(
-        title: Text(language.color_themes),
-        initiallyExpanded: showAdvanced,
-        onExpansionChanged: (expanded) {
-        setState(() {
-        showAdvanced = expanded;
-        });
-        },
-        children: [
-          ListTile(
-            title: Text(language.relaxing_blue, style: TextStyle(color: Theme.of(context).colorScheme.onSurface),),
-            onTap: () async {
-              await ref.read(settingsProvider.notifier).setColors(primary: Colors.blue, onPrimary: Colors.white, secondary: Colors.blue, onSecondary: Colors.white, surface: Colors.white, onSurface: Colors.black, error: Colors.red, onError: Colors.pinkAccent);
-            },
-          ),
-          ListTile(
-            title: Text(language.retrowave, style: TextStyle(color: Theme.of(context).colorScheme.onSurface),),
-            onTap: () async {
-              await ref.read(settingsProvider.notifier).setColors(primary: Color(0xFFCD5672), onPrimary: Color(0xFF2D4DEF), secondary: Color(0xFFDE7C4B), onSecondary: Color(0xFFFFFF99), surface: Color(0xFF700052), onSurface: Colors.tealAccent, error: Colors.red, onError: Colors.pinkAccent);
-            },
-          ),
-          ListTile(
-            title: Text(language.enter_matrix, style: TextStyle(color: Theme.of(context).colorScheme.onSurface),),
-            onTap: () async {
-              await ref.read(settingsProvider.notifier).setColors(primary: Colors.grey.shade800, onPrimary: Colors.green, secondary: Colors.grey.shade800, onSecondary: Colors.greenAccent, surface: Colors.black54, onSurface: Colors.lightGreen, error: Colors.red, onError: Colors.pinkAccent);
-            },
-          )
-        ]),
+          title: Text(language.color_themes),
+          initiallyExpanded: showThemes,
+          onExpansionChanged: (expanded) {
+            setState(() {
+              showThemes = expanded;
+            });
+          },
+          childrenPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          children: [
+            for (final preset in themePresets)
+              _ThemePresetTile(
+                preset: preset,
+                label: preset.label(language),
+                selected: identical(preset, activePreset),
+                onTap: () async {
+                  await ref.read(settingsProvider.notifier).applyPreset(preset);
+                },
+              ),
+          ],
+        ),
 
         const SizedBox(height: 16),
 
@@ -153,7 +149,7 @@ class _DesignSettingsState extends ConsumerState<DesignSettings> {
             buildColorTile(
               context: context,
               label: language.on_error_color,
-              color: settings.error,
+              color: settings.onError,
               onColorPicked: (color) async {
                 await ref.read(settingsProvider.notifier).setOnErrorColor(color);
               },
@@ -379,3 +375,76 @@ Future<Color?> pickRGBColor(BuildContext context, Color current, String message)
 }
 
 
+/// One row in the theme list, painted in the theme's own colors.
+class _ThemePresetTile extends StatelessWidget {
+  const _ThemePresetTile({
+    required this.preset,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final ThemePreset preset;
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final outline = preset.onSurface.withValues(alpha: 0.25);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Material(
+        color: preset.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+          side: BorderSide(
+            color: selected ? preset.primary : outline,
+            width: selected ? 2.5 : 1,
+          ),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Row(
+            children: [
+              // Primary-colored strip, like the app's top bar.
+              Container(width: 10, height: 52, color: preset.primary),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Text(
+                  label,
+                  style: TextStyle(
+                    color: preset.onSurface,
+                    fontWeight: selected ? FontWeight.bold : FontWeight.w500,
+                  ),
+                ),
+              ),
+              _dot(preset.primary, outline),
+              const SizedBox(width: 6),
+              _dot(preset.secondary, outline),
+              const SizedBox(width: 12),
+              SizedBox(
+                width: 28,
+                child: selected
+                    ? Icon(Icons.check_circle, color: preset.primary, size: 22)
+                    : null,
+              ),
+              const SizedBox(width: 8),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _dot(Color color, Color outline) => Container(
+        width: 18,
+        height: 18,
+        decoration: BoxDecoration(
+          color: color,
+          shape: BoxShape.circle,
+          border: Border.all(color: outline, width: 1),
+        ),
+      );
+}

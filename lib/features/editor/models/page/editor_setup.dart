@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 
 import '../tools/tool.dart';
 import '../tools/shape_tool.dart';
+import 'page_preset.dart';
 
 
 
@@ -30,6 +31,9 @@ class EditorSetup {
 
   final PageModel defaultPage;
 
+  /// The user's own page presets (the built-in ones are in [builtInPagePresets]).
+  final List<PagePreset> pagePresets;
+
 
   EditorSetup({
     List<int>? selectorPools,
@@ -45,6 +49,7 @@ class EditorSetup {
     double? eraserWidth,
     List<double>? spaces,
     PageModel? defaultPage,
+    List<PagePreset>? pagePresets,
   }) : selectorPools = selectorPools ?? [0,1,2,3],
         tools = tools ?? [PenTool(), EraserTool(), SelectionTool(), ShapeTool(), LaserTool()],
         widths = widths ?? [0.4, 1.2, 4.0],
@@ -57,7 +62,8 @@ class EditorSetup {
         colorIndex = colorIndex ?? 0,
         spaces = spaces ?? [0.4, 0.25, 0.25,0.1],
         eraserWidth = eraserWidth ?? 4.0,
-        defaultPage = defaultPage ?? PageModel(pageWidth: 210, pageHeight: 297, pageColor: Colors.white)
+        defaultPage = defaultPage ?? PageModel(pageWidth: 210, pageHeight: 297, pageColor: Colors.white),
+        pagePresets = List.unmodifiable(pagePresets ?? const <PagePreset>[])
 
   ;
 
@@ -75,8 +81,7 @@ class EditorSetup {
     double? eraserWidth,
     List<double>? spaces,
     PageModel? defaultPage,
-
-
+    List<PagePreset>? pagePresets,
   }) {
     return EditorSetup(
       selectorPools: selectorPools ?? this.selectorPools,
@@ -92,6 +97,7 @@ class EditorSetup {
       eraserWidth: eraserWidth ?? this.eraserWidth,
       spaces: spaces ?? this.spaces,
       defaultPage: defaultPage ?? this.defaultPage,
+      pagePresets: pagePresets ?? this.pagePresets,
     );
   }
 }

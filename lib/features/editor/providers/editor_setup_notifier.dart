@@ -8,6 +8,8 @@ import 'package:frognotes/features/editor/models/tools/pen_tool.dart';
 import 'package:frognotes/features/editor/models/tools/selection_tool.dart';
 import 'package:frognotes/features/editor/models/tools/tool.dart';
 import 'package:frognotes/features/editor/models/page/editor_setup.dart';
+import 'package:frognotes/features/editor/models/page/toolbar_layout.dart';
+import 'package:frognotes/features/editor/models/page/page_preset.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -135,87 +137,54 @@ class EditorSetupNotifier extends Notifier<List<EditorSetup>> {
 
 
 
-  Future<void> setAmountOfColors(int editorIndex, int amount)async {
+  /// Applies a change to one editor setup (see [ToolbarLayout] for the toolbar
+  /// operations), replaces the state and saves it. With [save] false the change is
+  /// only shown (e.g. while a section border is dragged); save at the end.
+  void updateSetup(int editorIndex, EditorSetup Function(EditorSetup setup) change, {bool save = true}) {
     if (editorIndex < 0 || editorIndex >= state.length) return;
-    if (amount<1) {amount = 1;}
-    List<Color> colors = state[editorIndex].colors;
-    int colorIndex = state[editorIndex].colorIndex;
-    if (amount>colors.length) {
-      colors.addAll(List.filled(amount-colors.length, Colors.black));
+    final updated = change(state[editorIndex]);
+    if (!identical(updated, state[editorIndex])) {
+      final newList = [...state];
+      newList[editorIndex] = updated;
+      state = newList;
     }
-    else {
-      colors.removeRange(amount, colors.length);
-      if (state[editorIndex].colorIndex>amount-1){
-        colorIndex = amount-1;
-      }
-
-    }
-    state[editorIndex] = state[editorIndex].copyWith(colors: colors, colorIndex: colorIndex);
-
-
-    await saveToJson();
-
+    if (save) saveToJson();
   }
 
-  Future<void> setAmountOfWidths(int editorIndex, int amount)async {
-    if (editorIndex < 0 || editorIndex >= state.length) return;
-    if (amount<1) {amount = 1;}
-    List<double> widths = state[editorIndex].widths;
-    int widthIndex = state[editorIndex].widthIndex;
-    if (amount>widths.length) {
-      widths.addAll(List.filled(amount-widths.length, 1.0));
-    }
-    else {
-      widths.removeRange(amount, widths.length);
-      if (state[editorIndex].widthIndex>amount-1){
-        widthIndex = amount-1;
+  void setSpaces(int editorIndex, List<double> spaces) =>
+      updateSetup(editorIndex, (s) => s.copyWith(spaces: [...spaces]));
 
-      }
+  void setTools(int editorIndex, List<Tool> tools) => updateSetup(
+      editorIndex, (s) => s.copyWith(tools: [...tools], toolIndex: s.toolIndex.clamp(0, tools.length - 1)));
 
-    }
-    state[editorIndex] = state[editorIndex].copyWith(widths: widths, widthIndex: widthIndex);
+  void setTool(int editorIndex, int toolIndex, Tool tool) =>
+      updateSetup(editorIndex, (s) => s.replaceTool(toolIndex, tool));
+
+  void setWidth(int editorIndex, int index, double width) =>
+      updateSetup(editorIndex, (s) => s.replaceWidth(index, width));
+
+  void setColor(int editorIndex, int index, Color color) =>
+      updateSetup(editorIndex, (s) => s.replaceColor(index, color));
 
 
-    await saveToJson();
+  /// Makes [preset] the page setup of new documents.
+  void applyPresetToDefaultPage(int editorIndex, PagePreset preset) =>
+      updateSetup(editorIndex, (s) => s.copyWith(defaultPage: preset.applyTo(s.defaultPage)));
 
-  }
+  /// Adds a custom preset, or replaces the one with the same ID.
+  void savePagePreset(int editorIndex, PagePreset preset) => updateSetup(editorIndex, (s) {
+        final list = [...s.pagePresets];
+        final i = list.indexWhere((p) => p.id == preset.id);
+        if (i == -1) {
+          list.add(preset);
+        } else {
+          list[i] = preset;
+        }
+        return s.copyWith(pagePresets: list);
+      });
 
-
-  void setSpaces(int editorIndex, List<double> spaces){
-    final newList = [...state];
-    newList[editorIndex] = state[editorIndex].copyWith(spaces: spaces);
-    state = newList;
-    saveToJson();
-  }
-
-  void setTools(int editorIndex, List<Tool> tools) {
-
-    int toolIndex = state[editorIndex].toolIndex;
-    if (toolIndex>tools.length-1){
-      toolIndex = tools.length-1;
-    }
-
-
-    final newList = [...state]; // shallow copy of the list
-    newList[editorIndex] = state[editorIndex].copyWith(tools: tools, toolIndex: toolIndex);
-    state = newList; //new  reference
-    saveToJson();
-  }
-
-  void setTool(int editorIndex, int toolIndex, Tool tool) {
-
-    if (state[editorIndex].tools.length-1<toolIndex) return;
-
-    List<Tool> newTools = state[editorIndex].tools;
-    newTools[toolIndex] = tool;
-
-
-    final newList = [...state]; // flat copy
-    newList[editorIndex] = state[editorIndex].copyWith(tools: newTools);
-    state = newList; // new reference
-    saveToJson();
-  }
-
+  void deletePagePreset(int editorIndex, String id) =>
+      updateSetup(editorIndex, (s) => s.copyWith(pagePresets: s.pagePresets.where((p) => p.id != id).toList()));
 
   void setDefaultPage({required int editorIndex, Color? pageColor, double? pageWidth, double? pageHeight, double? verticalSpace, double? horizontalSpace, Color? backgroundStrokeColor, double? backgroundStrokeWidth}) {
 
@@ -269,25 +238,25 @@ class EditorSetupNotifier extends Notifier<List<EditorSetup>> {
 
     final preset = [EditorSetup()];
 
-    List<Tool> tools = [PenTool(), EraserTool(), SelectionTool(), LineTool(), ShapeTool(), LaserTool()];
+    List<Tool> tools = ToolbarDefaults.tools;
 
     final jsonData = {
       'setups': preset.map((setup) {
         return {
 
-          'selectorPools': [0,1,2,3],
+          'selectorPools': ToolbarDefaults.selectorPools,
           'toolsOld': [0,1,2,3,4,8,8,8],
           'tools': tools.map((tool) => tool.toJson()).toList(),
           'toolIndex': 0,
-          'widths': [0.4, 1.2, 4.0],
+          'widths': ToolbarDefaults.widths,
           'widthIndex': 0,
-          'colors': [Colors.black.toARGB32(), Colors.blue.toARGB32(), Colors.red.toARGB32(), Colors.green.toARGB32(), Colors.yellow.toARGB32()],
+          'colors': ToolbarDefaults.colors.map((c) => c.toARGB32()).toList(),
           'colorIndex' : 0,
           'eraserWidth' :4.0,
           'selectionShape' : 0,
           'selectionMode' : false,
           'selectionColor' :  Colors.blue.toARGB32(),
-          'spaces' : [0.325, 0.25, 0.3,0.125],
+          'spaces' : ToolbarDefaults.spaces,
           'defaultPage' : PageModel(pageHeight: 297, pageWidth: 210, pageColor: Colors.white).toJson(),
         };
       }).toList(),
@@ -312,7 +281,30 @@ class EditorSetupNotifier extends Notifier<List<EditorSetup>> {
 
 
 
+  Future<void>? _saving;
+  bool _saveAgain = false;
+
+  /// Writes the setups to the config file. Calls during a running write are
+  /// merged into one more write afterwards, so writes never overlap.
   Future<void> saveToJson() async {
+    if (_saving != null) {
+      _saveAgain = true;
+      return _saving;
+    }
+    _saving = () async {
+      do {
+        _saveAgain = false;
+        await _writeJson();
+      } while (_saveAgain);
+    }();
+    try {
+      await _saving;
+    } finally {
+      _saving = null;
+    }
+  }
+
+  Future<void> _writeJson() async {
 
     final jsonData = {
       //'currentDocIndex': currentDocIndex,
@@ -333,6 +325,7 @@ class EditorSetupNotifier extends Notifier<List<EditorSetup>> {
           'selectionColor' :  setup.selectionColor.toARGB32(),
           'spaces' : setup.spaces,
           'defaultPage' : setup.defaultPage.toJson(),
+          'pagePresets' : setup.pagePresets.map((p) => p.toJson()).toList(),
         };
       }).toList(),
     };
@@ -385,6 +378,10 @@ class EditorSetupNotifier extends Notifier<List<EditorSetup>> {
           selectionColor: Color(setupJson['selectionColor']),
           spaces: (setupJson['spaces'] as List).map((s) => (s as num).toDouble()).toList(),
           defaultPage: await PageModel.fromJson(setupJson['defaultPage']),
+          pagePresets: [
+            for (final p in (setupJson['pagePresets'] as List? ?? const []))
+              PagePreset.fromJson(Map<String, dynamic>.from(p)),
+          ],
         );
       }),
     );
