@@ -1,7 +1,7 @@
 
 import 'package:flutter/widgets.dart';
-import 'package:betternotes/core/utils/id_generator.dart';
-import 'package:betternotes/features/editor/models/page/point.dart';
+import 'package:frognotes/core/utils/id_generator.dart';
+import 'package:frognotes/features/editor/models/page/point.dart';
 
 import 'dart:typed_data';
 import 'dart:ui';

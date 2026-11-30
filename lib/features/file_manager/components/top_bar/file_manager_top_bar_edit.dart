@@ -1,7 +1,7 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
-import 'package:betternotes/features/file_manager/components/buttons/delete_button.dart';
-import 'package:betternotes/features/file_manager/components/buttons/rename_button.dart';
+import 'package:frognotes/features/file_manager/components/buttons/delete_button.dart';
+import 'package:frognotes/features/file_manager/components/buttons/rename_button.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../../l10n/app_localizations.dart';
 

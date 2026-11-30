@@ -2,17 +2,17 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 
-import 'package:betternotes/features/editor/components/top_bar/buttons/tool_button.dart';
-import 'package:betternotes/features/editor/models/tools/eraser_tool.dart';
-import 'package:betternotes/features/editor/models/tools/laser_tool.dart';
-import 'package:betternotes/features/editor/models/tools/pen_tool.dart';
-import 'package:betternotes/features/editor/models/tools/selection_tool.dart';
+import 'package:frognotes/features/editor/components/top_bar/buttons/tool_button.dart';
+import 'package:frognotes/features/editor/models/tools/eraser_tool.dart';
+import 'package:frognotes/features/editor/models/tools/laser_tool.dart';
+import 'package:frognotes/features/editor/models/tools/pen_tool.dart';
+import 'package:frognotes/features/editor/models/tools/selection_tool.dart';
 import '../../../models/tools/line_tool.dart';
-import 'package:betternotes/features/editor/models/tools/shape_tool.dart';
-import 'package:betternotes/features/editor/models/tools/tool.dart';
+import 'package:frognotes/features/editor/models/tools/shape_tool.dart';
+import 'package:frognotes/features/editor/models/tools/tool.dart';
 import '../../../../../l10n/app_localizations.dart';
-import 'package:betternotes/core/providers/global_providers.dart';
-import 'package:betternotes/core/components/color_picker.dart';
+import 'package:frognotes/core/providers/global_providers.dart';
+import 'package:frognotes/core/components/color_picker.dart';
 
 
 

@@ -1,10 +1,10 @@
 import 'dart:io';
 
-import 'package:betternotes/core/providers/global_providers.dart';
-import 'package:betternotes/features/editor/data/document_file.dart';
-import 'package:betternotes/features/editor/models/page/document_model.dart';
-import 'package:betternotes/features/editor/models/page/page_model.dart';
-import 'package:betternotes/features/editor/rendering/mesh_page_renderer.dart' show meshRendererEnabledProvider;
+import 'package:frognotes/core/providers/global_providers.dart';
+import 'package:frognotes/features/editor/data/document_file.dart';
+import 'package:frognotes/features/editor/models/page/document_model.dart';
+import 'package:frognotes/features/editor/models/page/page_model.dart';
+import 'package:frognotes/features/editor/rendering/mesh_page_renderer.dart' show meshRendererEnabledProvider;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;

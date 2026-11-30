@@ -1,6 +1,6 @@
 import 'dart:io';
-import 'package:betternotes/features/editor/data/document_file.dart';
-import 'package:betternotes/features/editor/models/page/document_model.dart';
+import 'package:frognotes/features/editor/data/document_file.dart';
+import 'package:frognotes/features/editor/models/page/document_model.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../../l10n/app_localizations.dart';

@@ -1,7 +1,7 @@
-import 'package:betternotes/features/editor/models/page/point.dart';
-import 'package:betternotes/features/editor/models/page/stroke.dart';
-import 'package:betternotes/features/editor/models/page/tile.dart';
-import 'package:betternotes/features/editor/rendering/page_renderer.dart';
+import 'package:frognotes/features/editor/models/page/point.dart';
+import 'package:frognotes/features/editor/models/page/stroke.dart';
+import 'package:frognotes/features/editor/models/page/tile.dart';
+import 'package:frognotes/features/editor/rendering/page_renderer.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 

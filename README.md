@@ -1,4 +1,4 @@
-# BetterNotes
+# FrogNotes
 
 A small hand-writing application for note management, focusing on usability and customization.
 
@@ -13,7 +13,7 @@ A small hand-writing application for note management, focusing on usability and 
 1. Make sure you have [Flutter](https://docs.flutter.dev/get-started/install) installed.
 2. Clone the repository:
    ```bash
-   git clone https://github.com/AgentLageos/betternotes.git
+   git clone https://github.com/AgentLageos/frognotes.git
    ```
 3. Install dependencies:
    ```bash

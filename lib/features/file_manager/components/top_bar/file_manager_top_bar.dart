@@ -1,11 +1,11 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:betternotes/features/settings/settings.dart';
+import 'package:frognotes/features/settings/settings.dart';
 
 
-import 'package:betternotes/features/file_manager/components/buttons/create_new_file_button.dart';
-import 'package:betternotes/features/file_manager/components/buttons/create_new_folder_button.dart';
+import 'package:frognotes/features/file_manager/components/buttons/create_new_file_button.dart';
+import 'package:frognotes/features/file_manager/components/buttons/create_new_folder_button.dart';
 
 
 

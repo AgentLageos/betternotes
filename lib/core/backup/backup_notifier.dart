@@ -24,7 +24,7 @@ class BackupState {
   /// backup.
   final String? folder;
 
-  /// The backup folder inside it (`BetterNotes backup`, see `backup_sync.dart`).
+  /// The backup folder inside it (`FrogNotes backup`, see `backup_sync.dart`).
   final String? rootID;
   final String? folderName;
   final DateTime? lastBackup;
@@ -89,7 +89,7 @@ class BackupNotifier extends Notifier<BackupState> {
     );
   }
 
-  String get notesFolder => p.join(ref.read(platformProvider).homeDirectory, 'betternotes');
+  String get notesFolder => p.join(ref.read(platformProvider).homeDirectory, 'frognotes');
 
   static BackupTarget _target(String folder) =>
       folder.startsWith('content://') ? SafBackupTarget(folder) : DirectoryBackupTarget(folder);

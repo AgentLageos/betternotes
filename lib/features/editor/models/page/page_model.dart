@@ -1,11 +1,11 @@
 import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
-import 'package:betternotes/features/editor/models/page/point.dart';
+import 'package:frognotes/features/editor/models/page/point.dart';
 import 'package:flutter/material.dart';
 import 'image_model.dart';
 import 'stroke.dart';
-import 'package:betternotes/core/utils/id_generator.dart';
+import 'package:frognotes/core/utils/id_generator.dart';
 
 
 

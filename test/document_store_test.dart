@@ -1,12 +1,12 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:betternotes/features/editor/data/document_file.dart';
-import 'package:betternotes/features/editor/data/document_store.dart';
-import 'package:betternotes/features/editor/models/page/document_model.dart';
-import 'package:betternotes/features/editor/models/page/page_model.dart';
-import 'package:betternotes/features/editor/models/page/point.dart';
-import 'package:betternotes/features/editor/models/page/stroke.dart';
+import 'package:frognotes/features/editor/data/document_file.dart';
+import 'package:frognotes/features/editor/data/document_store.dart';
+import 'package:frognotes/features/editor/models/page/document_model.dart';
+import 'package:frognotes/features/editor/models/page/page_model.dart';
+import 'package:frognotes/features/editor/models/page/point.dart';
+import 'package:frognotes/features/editor/models/page/stroke.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;

@@ -1,11 +1,11 @@
-import 'package:betternotes/core/components/color_picker.dart';
+import 'package:frognotes/core/components/color_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/providers/global_providers.dart';
 
 import '../../../l10n/app_localizations.dart';
-import 'package:betternotes/core/utils/color_channels.dart';
+import 'package:frognotes/core/utils/color_channels.dart';
 
 
 

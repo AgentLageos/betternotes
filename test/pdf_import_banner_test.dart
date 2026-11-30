@@ -1,6 +1,6 @@
-import 'package:betternotes/features/file_manager/components/pdf_import_banner.dart';
-import 'package:betternotes/features/file_manager/providers/pdf_import_notifier.dart';
-import 'package:betternotes/l10n/app_localizations.dart';
+import 'package:frognotes/features/file_manager/components/pdf_import_banner.dart';
+import 'package:frognotes/features/file_manager/providers/pdf_import_notifier.dart';
+import 'package:frognotes/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';

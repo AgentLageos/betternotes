@@ -1,8 +1,8 @@
 
-import 'package:betternotes/features/editor/models/page/platform.dart';
+import 'package:frognotes/features/editor/models/page/platform.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:betternotes/core/utils/pref_keys.dart';
+import 'package:frognotes/core/utils/pref_keys.dart';
 
 
 

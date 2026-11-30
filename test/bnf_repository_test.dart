@@ -1,7 +1,7 @@
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:betternotes/core/bnf/bnf_repository.dart';
+import 'package:frognotes/core/bnf/bnf_repository.dart';
 import 'package:path/path.dart' as p;
 import 'package:flutter_test/flutter_test.dart';
 

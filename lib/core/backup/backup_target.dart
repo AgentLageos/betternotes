@@ -22,7 +22,7 @@ class BackupEntry {
 ///
 /// - Desktop: [DirectoryBackupTarget], plain `dart:io`.
 /// - Android: [SafBackupTarget], a folder picked through the Storage Access Framework; the work
-///   runs in Kotlin (`MainActivity`, channel `betternotes/backup`). File contents never cross the
+///   runs in Kotlin (`MainActivity`, channel `frognotes/backup`). File contents never cross the
 ///   channel: Kotlin copies between the app's file paths and the documents.
 abstract class BackupTarget {
   /// The folder the user picked.
@@ -121,7 +121,7 @@ class SafBackupTarget implements BackupTarget {
 
   final String treeUri;
 
-  static const _channel = MethodChannel('betternotes/backup');
+  static const _channel = MethodChannel('frognotes/backup');
 
   /// Keeps read / write access to [treeUri] across restarts (`takePersistableUriPermission`).
   static Future<void> persistPermission(String treeUri) =>

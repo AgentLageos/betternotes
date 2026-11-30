@@ -1,10 +1,10 @@
 import 'dart:io';
 
-import 'package:betternotes/core/providers/global_providers.dart';
-import 'package:betternotes/core/providers/platform_notifier.dart';
-import 'package:betternotes/core/utils/pref_keys.dart';
-import 'package:betternotes/features/file_manager/file_manager_screen.dart';
-import 'package:betternotes/main.dart';
+import 'package:frognotes/core/providers/global_providers.dart';
+import 'package:frognotes/core/providers/platform_notifier.dart';
+import 'package:frognotes/core/utils/pref_keys.dart';
+import 'package:frognotes/features/file_manager/file_manager_screen.dart';
+import 'package:frognotes/main.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
@@ -20,7 +20,7 @@ void main() {
   tearDown(() async => home.delete(recursive: true));
 
   testWidgets('app starts and the file manager lists the files', (tester) async {
-    final notes = p.join(home.path, 'betternotes');
+    final notes = p.join(home.path, 'frognotes');
     SharedPreferences.setMockInitialValues({PrefKeys.homeDirectory: home.path});
 
     late StartupConfig config;
