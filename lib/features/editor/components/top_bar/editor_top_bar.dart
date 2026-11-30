@@ -189,9 +189,12 @@ class EditorTopBar extends ConsumerWidget implements PreferredSizeWidget {
         final bytes = File(pickedFile.path).readAsBytesSync();
 
         {
-          final codec = await ui.instantiateImageCodec(bytes);
-          final frame = await codec.getNextFrame();
-          final imageDecoded = frame.image;
+          // Only the size is read here (no decoded picture is kept, see DecodedImages).
+          final buffer = await ui.ImmutableBuffer.fromUint8List(bytes);
+          final descriptor = await ui.ImageDescriptor.encoded(buffer);
+          final aspect = descriptor.height / descriptor.width;
+          descriptor.dispose();
+          buffer.dispose();
 
           // Insert into the current page. Look it up by ID after the awaits: `pages` only holds
           // the loaded window around the current page, so its positions say nothing about which
@@ -206,7 +209,7 @@ class EditorTopBar extends ConsumerWidget implements PreferredSizeWidget {
           }
           final page = doc.pages[pageIndex];
           //imageDecoded.width.toDouble()/100
-          await ref.read(documentProvider(docID).notifier).modifyElements(pageID, [], [ImageModel(height: imageDecoded.height/imageDecoded.width*page.pageWidth*0.8, width: page.pageWidth*0.8, position: Offset(page.pageWidth*0.1,page.pageHeight*0.1), image: frame.image, rotation: 0, encodedBytes: bytes)], [], []);
+          await ref.read(documentProvider(docID).notifier).modifyElements(pageID, [], [ImageModel(height: aspect*page.pageWidth*0.8, width: page.pageWidth*0.8, position: Offset(page.pageWidth*0.1,page.pageHeight*0.1), rotation: 0, encodedBytes: bytes)], [], []);
 
 
         }

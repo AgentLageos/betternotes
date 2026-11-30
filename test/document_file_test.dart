@@ -21,6 +21,24 @@ Future<ui.Image> solidImage(int width, int height, Color color) {
   return recorder.endRecording().toImage(width, height);
 }
 
+/// PNG bytes of a [width] × [height] picture in [color].
+Future<Uint8List> solidPng(int width, int height, Color color) async {
+  final image = await solidImage(width, height, color);
+  final bytes = (await image.toByteData(format: ui.ImageByteFormat.png))!.buffer.asUint8List();
+  image.dispose();
+  return bytes;
+}
+
+/// Pixel size of encoded image [bytes] (without decoding the picture).
+Future<(int, int)> pngSize(Uint8List bytes) async {
+  final buffer = await ui.ImmutableBuffer.fromUint8List(bytes);
+  final descriptor = await ui.ImageDescriptor.encoded(buffer);
+  final size = (descriptor.width, descriptor.height);
+  descriptor.dispose();
+  buffer.dispose();
+  return size;
+}
+
 Stroke stroke(double x, {StrokeType type = StrokeType.normal, StrokeKind kind = StrokeKind.freehand, StrokeInk ink = StrokeInk.pen, StrokeDash? dash}) => Stroke(
       color: const Color(0xFF112233),
       width: 1.5,
@@ -57,10 +75,9 @@ void main() {
 
   testWidgets('page with strokes and images survives save -> load', (tester) async {
     await tester.runAsync(() async {
-      final picture = await solidImage(8, 4, Colors.red);
-      final image = ImageModel(height: 20, width: 40, position: const Offset(5, 6), rotation: 0.5, image: picture);
+      final image = ImageModel(height: 20, width: 40, position: const Offset(5, 6), rotation: 0.5, encodedBytes: await solidPng(8, 4, Colors.red));
       final copy = image.copy(); // same picture -> must be stored once
-      final background = ImageModel(height: 297, width: 210, position: Offset.zero, rotation: 0, image: await solidImage(2, 3, Colors.blue));
+      final background = ImageModel(height: 297, width: 210, position: Offset.zero, rotation: 0, encodedBytes: await solidPng(2, 3, Colors.blue));
 
       final page = PageModel(
         pageWidth: 210,
@@ -103,8 +120,9 @@ void main() {
       expectSameStrokes(p0.backgroundStrokes, page.backgroundStrokes);
       expect([for (final i in p0.images) (i.imageID, i.position, i.width, i.height, i.rotation)],
           [for (final i in page.images) (i.imageID, i.position, i.width, i.height, i.rotation)]);
-      expect((p0.images[0].image.width, p0.images[0].image.height), (8, 4));
-      expect(p0.backgroundImage!.image.height, 3);
+      expect(await pngSize(p0.images[0].bytes), (8, 4));
+      expect((await pngSize(p0.backgroundImage!.bytes)).$2, 3);
+      expect(p0.images[0].pictureID, image.pictureID);
       expect(loaded[1].backgroundImage, isNull);
       expect(loaded[1].images, isEmpty);
 
@@ -116,9 +134,8 @@ void main() {
 
   testWidgets('original encoded bytes are stored as they are', (tester) async {
     await tester.runAsync(() async {
-      final picture = await solidImage(3, 3, Colors.green);
-      final png = (await picture.toByteData(format: ui.ImageByteFormat.png))!.buffer.asUint8List();
-      final model = ImageModel(height: 1, width: 1, position: Offset.zero, rotation: 0, image: picture, encodedBytes: png);
+      final png = await solidPng(3, 3, Colors.green);
+      final model = ImageModel(height: 1, width: 1, position: Offset.zero, rotation: 0, encodedBytes: png);
       final encoded = await model.encode();
       expect(identical(encoded.image, png), isTrue);
       expect(encoded.blockID, ImageModel.contentID(png));
