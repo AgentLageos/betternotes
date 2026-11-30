@@ -1750,6 +1750,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'\"{name}\" is open in a tab. Close it first.'**
   String file_open_in_tab(String name);
+
+  /// No description provided for @loaded_document_tabs.
+  ///
+  /// In en, this message translates to:
+  /// **'Loaded document tabs'**
+  String get loaded_document_tabs;
+
+  /// No description provided for @loaded_document_tabs_hint.
+  ///
+  /// In en, this message translates to:
+  /// **'Documents kept in memory. Beyond that, the tab used longest ago is saved and reloads when you open it again.'**
+  String get loaded_document_tabs_hint;
+
+  /// No description provided for @file_gone.
+  ///
+  /// In en, this message translates to:
+  /// **'\"{name}\" was moved or deleted.'**
+  String file_gone(String name);
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

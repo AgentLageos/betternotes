@@ -52,9 +52,12 @@ class AppShell extends ConsumerWidget {
                       offstage: tab.id != active.id,
                       child: TickerMode(
                         enabled: tab.id == active.id,
-                        child: tab.isDocument
-                            ? Editor(key: ValueKey(('doc', tab.docID)), docID: tab.docID!)
-                            : FileManager(key: const ValueKey('files'), tabID: tab.id),
+                        child: tab.isLoaded
+                            ? Editor(key: ValueKey(('doc', tab.docID)), docID: tab.docID!, tabID: tab.id)
+                            : tab.isDocument
+                                // unloaded (TB-03): opened again when shown
+                                ? const Scaffold(body: Center(child: CircularProgressIndicator()))
+                                : FileManager(key: const ValueKey('files'), tabID: tab.id),
                       ),
                     ),
                 ],

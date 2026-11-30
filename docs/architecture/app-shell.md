@@ -30,7 +30,9 @@ manager again in the same folder. "+" adds a file manager tab in the last folder
 tab (saving its document). There is always at least one tab.
 
 All tabs stay built (inactive ones offstage, tickers off), so each keeps its folder, selection,
-zoom and scroll. `tabsProvider` only maps tabs to docIDs; documents are opened and closed through
+zoom and scroll. Only the "loaded document tabs" setting (default 5) keep their document open: beyond
+it the document tab used longest ago is saved and unloaded (`AppTab.docID` null, `docPath` kept);
+shown again, it reopens at its page and zoom (`TabView`). `tabsProvider` only maps tabs to docIDs; documents are opened and closed through
 `openDocumentsProvider`, so the PDF import's temporary document is never a tab. A note that is open
 in a tab already is shown there instead of being opened twice; renaming, moving or deleting a file
 that is open in a tab (or a folder containing one) is blocked (`blockedByOpenTab`); copy and export

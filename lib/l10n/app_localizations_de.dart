@@ -865,4 +865,15 @@ class AppLocalizationsDe extends AppLocalizations {
   String file_open_in_tab(String name) {
     return '„$name“ ist in einem Tab geöffnet. Bitte zuerst schließen.';
   }
+
+  @override
+  String get loaded_document_tabs => 'Geladene Dokument-Tabs';
+
+  @override
+  String get loaded_document_tabs_hint => 'Dokumente, die im Speicher bleiben. Darüber hinaus wird der am längsten nicht benutzte Tab gespeichert und beim nächsten Öffnen neu geladen.';
+
+  @override
+  String file_gone(String name) {
+    return '„$name“ wurde verschoben oder gelöscht.';
+  }
 }
