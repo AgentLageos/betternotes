@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:frognotes/core/providers/global_providers.dart';
+import 'package:frognotes/features/editor/components/top_bar/buttons/width_selector_bar.dart' show ColorDot;
 
 
 import '../../../../../core/components/color_picker.dart';
@@ -24,56 +25,30 @@ class ColorSelectorBar extends ConsumerStatefulWidget {
 }
 
 class _ColorSelectorBarState extends ConsumerState<ColorSelectorBar> {
-  List<Color> colors = [
-    Colors.black,
-  ];
-
   final int editorIndex = 0;
 
-  int selectedIndex = 0;
-
-  @override
-  void initState() {
-    super.initState();
-
-
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      setState(() {
-        selectedIndex =ref.read(editorSetupProvider.select((editors) => editors[editorIndex].colorIndex));
-        colors = ref.read(editorSetupProvider.select((editors) => editors[editorIndex].colors));
-
-      });
-    });
-  }
-
   /// A tap on the selected colour opens its picker, any other tap selects (long press always edits).
-  void _onTap(int index) {
+  void _onTap(int index, int selectedIndex, List<Color> colors) {
     if (index == selectedIndex) {
-      _editColor(index);
+      _editColor(index, selectedIndex, colors);
       return;
     }
-    setState(() {
-      selectedIndex = index;
-    });
     widget.onColorSelected(colors[index]);
-
     ref.read(editorSetupProvider.notifier).setColorIndex(editorIndex, index);
   }
 
-  Future<void> _editColor(int index) async {
+  Future<void> _editColor(int index, int selectedIndex, List<Color> colors) async {
     final picked = await pickColor(context, colors[index]);
     if (picked != null) {
-      setState(() {
-        colors[index] = picked;
-      });
-      if (index == selectedIndex) {
-        widget.onColorSelected(picked);
-      }
+      ref.read(editorSetupProvider.notifier).setColor(editorIndex, index, picked);
+      if (index == selectedIndex) widget.onColorSelected(picked);
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final colors = ref.watch(editorSetupProvider.select((e) => e[editorIndex].colors));
+    final selectedIndex = ref.watch(editorSetupProvider.select((e) => e[editorIndex].colorIndex));
     return Container(
       height: widget.height,
       alignment: Alignment.centerLeft,
@@ -81,26 +56,15 @@ class _ColorSelectorBarState extends ConsumerState<ColorSelectorBar> {
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: 10),
         itemCount: colors.length,
-        separatorBuilder: (_, _) => const SizedBox(width: 12),
+        separatorBuilder: (_, _) => const SizedBox(width: 10),
         itemBuilder: (context, index) {
           final color = colors[index];
           final isSelected = index == selectedIndex;
 
           return GestureDetector(
-            onTap: () => _onTap(index),
-            onLongPress: () => _editColor(index),
-            child: Container(
-              width: 36,
-              height: 36,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: color,
-                border: Border.all(
-                  color: isSelected ? Theme.of(context).colorScheme.onSurface : Colors.transparent,
-                  width: 3,
-                ),
-              ),
-            ),
+            onTap: () => _onTap(index, selectedIndex, colors),
+            onLongPress: () => _editColor(index, selectedIndex, colors),
+            child: Center(child: ColorDot(color: color, selected: isSelected)),
           );
         },
       ),

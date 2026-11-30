@@ -161,6 +161,20 @@ class SettingsNotifier extends Notifier<Settings> {
     await file.writeAsString(jsonEncode(config), flush: true,);
   }
 
+  Future<void> setShowPageNumbers(bool value) async {
+    state = state.copyWith(showPageNumbers: value);
+    final config = await loadConfig();
+    config['showPageNumbers'] = value;
+    await file.writeAsString(jsonEncode(config), flush: true,);
+  }
+
+  Future<void> setPageNumberColor(Color color) async {
+    state = state.copyWith(pageNumberColor: color);
+    final config = await loadConfig();
+    config['pageNumberColor'] = color.toARGB32();
+    await file.writeAsString(jsonEncode(config), flush: true,);
+  }
+
   Future<void> setSelectionHighlight(bool value) async {
     state = state.copyWith(selectionHighlight: value);
     final config = await loadConfig();
@@ -297,6 +311,8 @@ class SettingsNotifier extends Notifier<Settings> {
       debugMode: config['debugMode'],
       renderer: RendererChoice.fromConfig(config['renderer']),
       selectionHighlight: config['selectionHighlight'] != false,
+      showPageNumbers: config['showPageNumbers'] != false,
+      pageNumberColor: config['pageNumberColor'] is int ? Color(config['pageNumberColor']) : null,
       coarseOverview: config['coarseOverview'] == true,
       pdfPixelsPerPoint: Settings.pdfResolutions.contains(config['pdfPixelsPerPoint'])
           ? config['pdfPixelsPerPoint'] as int

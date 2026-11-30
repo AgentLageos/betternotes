@@ -20,31 +20,127 @@ class StrokeWidthSelectorBar extends ConsumerStatefulWidget {
 }
 
 class _StrokeWidthSelectorBarState extends ConsumerState<StrokeWidthSelectorBar> {
-  List<double> strokeWidths = [0.4, 1.0, 2.0, 4.0, 8.0, 10.0];
-  int selectedIndex = 0;
   final editorIndex = 0;
 
-  @override
-  void initState() {
-    super.initState();
-
-
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      setState(() {
-        selectedIndex =ref.read(editorSetupProvider.select((editors) => editors[editorIndex].widthIndex));
-        strokeWidths = ref.read(editorSetupProvider.select((editors) => editors[editorIndex].widths));
-      });
-    });
+  Future<void> _pickStrokeWidth(int index) async {
+    final setup = ref.read(editorSetupProvider)[editorIndex];
+    final picked = await showStrokeWidthDialog(context, setup.widths[index]);
+    if (picked != null) {
+      ref.read(editorSetupProvider.notifier).setWidth(editorIndex, index, picked);
+      if (index == setup.widthIndex) widget.onStrokeWidthSelected(picked);
+    }
   }
 
-  Future<void> _pickStrokeWidth(int index) async {
+  /// A tap on the selected width opens its picker, any other tap selects (long press always edits).
+  void _onTap(int index, int selectedIndex, List<double> strokeWidths) {
+    if (index == selectedIndex) {
+      _pickStrokeWidth(index);
+      return;
+    }
+    widget.onStrokeWidthSelected(strokeWidths[index]);
+    ref.read(editorSetupProvider.notifier).setWidthIndex(editorIndex, index);
+  }
 
+  @override
+  Widget build(BuildContext context) {
+    final strokeWidths = ref.watch(editorSetupProvider.select((e) => e[editorIndex].widths));
+    final selectedIndex = ref.watch(editorSetupProvider.select((e) => e[editorIndex].widthIndex));
+
+    return Container(
+      height: widget.height,
+      alignment: Alignment.centerLeft,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        itemCount: strokeWidths.length,
+        separatorBuilder: (_, _) => const SizedBox(width: 10),
+        itemBuilder: (context, index) {
+          final isSelected = index == selectedIndex;
+          return GestureDetector(
+            onTap: () => _onTap(index, selectedIndex, strokeWidths),
+            onLongPress: () => _pickStrokeWidth(index),
+            child: Center(child: StrokeWidthDot(width: strokeWidths[index], selected: isSelected)),
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// Size of the width, color and tool items in the editor toolbar. The bar is
+/// 40 high, so this leaves a margin of 4 above and below.
+const double toolbarItemSize = 32;
+
+/// A width shown as a dot of matching size; selected widths sit on a circle in
+/// the primary color.
+class StrokeWidthDot extends StatelessWidget {
+  const StrokeWidthDot({super.key, required this.width, this.selected = false, this.size = toolbarItemSize});
+
+  final double width;
+  final bool selected;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final dot = (3 + 1.6 * width).clamp(3.0, size * 0.75);
+    return Container(
+      width: size,
+      height: size,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: selected ? scheme.primary : Colors.transparent,
+      ),
+      child: Container(
+        width: dot,
+        height: dot,
+        decoration: BoxDecoration(color: selected ? scheme.onPrimary : scheme.onSurface, shape: BoxShape.circle),
+      ),
+    );
+  }
+}
+
+/// A color dot; selected colors get a ring in the primary color with a small gap,
+/// so even black on a dark ring stays recognizable.
+class ColorDot extends StatelessWidget {
+  const ColorDot({super.key, required this.color, this.selected = false, this.size = toolbarItemSize});
+
+  final Color color;
+  final bool selected;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final ring = size / 14;     // ~2.3 at the toolbar size; the dot is ~22
+    return Container(
+      width: size,
+      height: size,
+      padding: EdgeInsets.all(ring * 1.2),
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        border: Border.all(color: selected ? scheme.primary : Colors.transparent, width: ring),
+      ),
+      child: Container(
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: color,
+          border: Border.all(color: scheme.onSurface.withValues(alpha: 0.25)),
+        ),
+      ),
+    );
+  }
+}
+
+/// Dialog with a slider for a pen width; returns the new width or null.
+Future<double?> showStrokeWidthDialog(BuildContext context, double initial) async {
     final text = AppLocalizations.of(context)!;
 
-    double tempWidth = strokeWidths[index];
+    double tempWidth = initial.clamp(0.2, 10.0);
 
 
-    double? picked = await showDialog<double>(
+    return showDialog<double>(
       context: context,
       builder: (context) {
         return AlertDialog(
@@ -92,77 +188,6 @@ class _StrokeWidthSelectorBarState extends ConsumerState<StrokeWidthSelectorBar>
       },
     );
 
-    if (picked != null) {
-      setState(() {
-        strokeWidths[index] = picked;
-      });
-      if (index == selectedIndex) {
-        widget.onStrokeWidthSelected(picked);
-      }
-    }
-  }
-
-
-
-
-  /// A tap on the selected width opens its picker, any other tap selects (long press always edits).
-  void _onTap(int index) {
-    if (index == selectedIndex) {
-      _pickStrokeWidth(index);
-      return;
-    }
-    setState(() {
-      selectedIndex = index;
-    });
-    widget.onStrokeWidthSelected(strokeWidths[index]);
-
-    ref.read(editorSetupProvider.notifier).setWidthIndex(editorIndex, index);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-
-
-    return Container(
-      height: widget.height,
-      alignment: Alignment.centerLeft,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 10),
-        itemCount: strokeWidths.length,
-        separatorBuilder: (_, _) => const SizedBox(width: 12),
-        itemBuilder: (context, index) {
-          final isSelected = index == selectedIndex;
-          final strokeWidth = strokeWidths[index];
-          final radius = 3+3*strokeWidth;
-          return GestureDetector(
-            onTap: () => _onTap(index),
-            onLongPress: () => _pickStrokeWidth(index),
-            child: Container(
-              width: 40,
-              height: 40,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: isSelected ? Theme.of(context).colorScheme.onSurface : Colors.transparent,
-                  width: 3,
-                ),
-              ),
-              child: Container(
-                width: radius,
-                height: radius,
-                decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.onSurface,
-                  shape: BoxShape.circle,
-                ),
-              ),
-            ),
-          );
-        },
-      ),
-    );
-  }
 }
 
 class StrokeWidthPreviewPainter extends CustomPainter {       //for previewing the width in the pop up window
