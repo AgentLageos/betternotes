@@ -153,6 +153,51 @@ class AppLocalizationsEn extends AppLocalizations {
   String get undo_redo => 'Undo/Redo';
 
   @override
+  String get toolbar_customize => 'Customize toolbar';
+
+  @override
+  String get toolbar_hint => 'Drag a section by its handle to move it, drag the bar between two sections to resize them. Long-press an item to move it, tap it to edit it.';
+
+  @override
+  String get toolbar_add_hint => 'Add: drag into the toolbar, or tap to add at the end';
+
+  @override
+  String get toolbar_drop_remove => 'Drop here to remove';
+
+  @override
+  String get toolbar_reset => 'Reset';
+
+  @override
+  String get toolbar_reset_confirm => 'Reset the toolbar to its default layout? Tools, widths and colors are reset too.';
+
+  @override
+  String get toolbar_pen => 'Pen';
+
+  @override
+  String get toolbar_eraser => 'Eraser';
+
+  @override
+  String get toolbar_selection => 'Selection';
+
+  @override
+  String get toolbar_shape => 'Shape';
+
+  @override
+  String get toolbar_line => 'Line';
+
+  @override
+  String get toolbar_laser => 'Laser';
+
+  @override
+  String get toolbar_new_width => 'Width';
+
+  @override
+  String get toolbar_new_color => 'Color';
+
+  @override
+  String get toolbar_hidden_sections => 'Hidden sections';
+
+  @override
   String get document => 'Document';
 
   @override
@@ -696,4 +741,117 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get backup_existing_replace => 'Replace backup';
+
+  @override
+  String get advanced => 'Advanced';
+
+  @override
+  String get apply_to_this_page => 'Apply to this page';
+
+  @override
+  String get page_lines => 'Lines';
+
+  @override
+  String get page_lines_none => 'Blank';
+
+  @override
+  String get page_lines_ruled => 'Ruled';
+
+  @override
+  String get page_lines_squared => 'Squared';
+
+  @override
+  String get preset_blank => 'Blank';
+
+  @override
+  String get preset_ruled => 'Ruled';
+
+  @override
+  String get preset_ruled_narrow => 'Ruled narrow';
+
+  @override
+  String get preset_squared => 'Squared';
+
+  @override
+  String get preset_squared_cream => 'Squared cream';
+
+  @override
+  String get preset_blank_cream => 'Blank cream';
+
+  @override
+  String get preset_squared_landscape => 'Squared landscape';
+
+  @override
+  String get preset_notebook => 'Notebook';
+
+  @override
+  String get preset_letter_ruled => 'Letter ruled';
+
+  @override
+  String get preset_default_name => 'My preset';
+
+  @override
+  String get preset_name => 'Name';
+
+  @override
+  String get preset_size_custom => 'Custom';
+
+  @override
+  String get preset_line_spacing => 'Line spacing';
+
+  @override
+  String get preset_line_width => 'Line width';
+
+  @override
+  String get preset_edit_title => 'Page preset';
+
+  @override
+  String get preset_copy => 'copy';
+
+  @override
+  String get preset_edit => 'Edit';
+
+  @override
+  String get preset_duplicate => 'Duplicate';
+
+  @override
+  String preset_delete_confirm(String name) {
+    return 'Delete the preset \"$name\"?';
+  }
+
+  @override
+  String get preset_custom_title => 'Custom page presets';
+
+  @override
+  String get preset_custom_hint => 'Your own page sizes, lines and colors';
+
+  @override
+  String get preset_new => 'New preset';
+
+  @override
+  String get preset_none_yet => 'No custom presets yet. Create one, or start from a built-in preset below.';
+
+  @override
+  String get preset_start_from_builtin => 'Start from a built-in preset';
+
+  @override
+  String get preset_new_documents => 'Page for new documents';
+
+  @override
+  String get preset_new_documents_hint => 'Tap a preset to use it for new documents. Long-press for more options.';
+
+  @override
+  String get preset_current_custom => 'The current page for new documents doesn\'t match any preset (it was set up by hand).';
+
+  @override
+  String get preset_custom_in_use => 'In use: the values below';
+
+  @override
+  String get page_numbers => 'Page numbers';
+
+  @override
+  String get show_page_numbers => 'Show page numbers';
+
+  @override
+  String get page_number_color => 'Page number color';
 }

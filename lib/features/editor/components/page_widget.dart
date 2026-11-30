@@ -330,8 +330,12 @@ class PageWidgetState extends ConsumerState<PageWidget> {
                       DrawerWidget(pageID: pageID, docID: docID, live: _live, erasedStrokes: erasedStrokes, erasedImages: selectionActive ? erasedImages : const []),
                       //VVV  displaying selection outline and selection menu   VVV
                       SelectionDrawer(repaint: _live, controlColor: _selectionControlColor, applyColor: penColor, width: pageWidth, height: pageHeight, selectionStrokes: selectionStrokes, selectionActive: selectionActive, selectionOperation: selectionOperation, selectionColor: selectionColor, deleteSelection: () { deleteSelection(); }, copySelection: () { copySelection();}, colorSelection: () { colorSelection(ref); },),
-                      if (settings.debugMode) Positioned(right: 16, bottom: 16, child: Text("$pageID    ${pageIndex + 1}", style: TextStyle(fontSize: 12, color: Colors.grey.shade700),),)       //displaying pagenumber and pageid, NEEDS TO BE HERE SO STYLUS IS RECOGNIZED OVER TEXT AND DOESNT GET OVERLAYED WHILE ERASING
-                      else Positioned(right: 16, bottom: 16, child: Text("${pageIndex + 1}", style: TextStyle(fontSize: 12, color: Colors.grey.shade700),),),
+                      //displaying pagenumber (and pageid in debug mode), NEEDS TO BE HERE SO STYLUS IS RECOGNIZED OVER TEXT AND DOESNT GET OVERLAYED WHILE ERASING
+                      if (settings.debugMode || ref.watch(settingsProvider.select((s) => s.showPageNumbers)))
+                        Positioned(right: 16, bottom: 16, child: Text(
+                          settings.debugMode ? "$pageID    ${pageIndex + 1}" : "${pageIndex + 1}",
+                          style: TextStyle(fontSize: 12, color: ref.watch(settingsProvider.select((s) => s.pageNumberColor))),
+                        ),),
                       // Loading indicator until the Dart renderer has tiles (the mesh renderer is fast enough without).
                       if(usesDartRenderer && ref.watch(pageTilesProvider.select((m) => m[(docID: docID, pageID: pageID)]?.isEmpty ?? true)))   Positioned.fill(
                         child: IgnorePointer(

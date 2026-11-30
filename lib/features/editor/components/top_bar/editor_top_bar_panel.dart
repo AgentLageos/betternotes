@@ -20,7 +20,7 @@ class EditorTopBarPanel extends ConsumerWidget implements PreferredSizeWidget {
   /// The document shown in the editor; null for the preview in the settings.
   final int? docID;
 
-  final height3 = 30.0;      //height of the lower container
+  final height3 = 40.0;      //height of the lower container (toolbar)
 
   final editorIndex = 0;
 
@@ -255,76 +255,46 @@ class PenButton extends StatelessWidget {   //widget for displaying colored butt
   }
 }
 
-class UndoButton extends StatelessWidget {   //widget for displaying colored button for color picker
+class UndoButton extends StatelessWidget {
   final VoidCallback? onPressed;
-  final String snackBarText;
 
-
-
-  const UndoButton({
-    super.key,
-    this.onPressed,
-    this.snackBarText = '',
-  });
+  const UndoButton({super.key, this.onPressed});
 
   @override
-  Widget build(BuildContext context) {
-
-    return ElevatedButton(
-      onPressed: onPressed ??
-              () {
-            if (snackBarText.isNotEmpty) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text(snackBarText)),
-              );
-            }
-          },
-      style: ElevatedButton.styleFrom(
-        backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.4),
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-        minimumSize: const Size(0, 20),
-        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        shape: const CircleBorder(),
-      ),
-      child: Icon(
-        Icons.undo,
-        color: Theme.of(context).colorScheme.onSurface,
-      ),
-    );
-  }
+  Widget build(BuildContext context) => _ToolbarRoundButton(icon: Icons.undo, onPressed: onPressed);
 }
 
-class RedoButton extends StatelessWidget {   //widget for displaying colored button for color picker
+class RedoButton extends StatelessWidget {
   final VoidCallback? onPressed;
-  final String snackBarText;
 
-  const RedoButton({
-    super.key,
-    this.onPressed,
-    this.snackBarText = '',
-  });
+  const RedoButton({super.key, this.onPressed});
+
+  @override
+  Widget build(BuildContext context) => _ToolbarRoundButton(icon: Icons.redo, onPressed: onPressed);
+}
+
+/// Round toolbar button in the same size and tint as the tool buttons.
+class _ToolbarRoundButton extends StatelessWidget {
+  const _ToolbarRoundButton({required this.icon, this.onPressed});
+
+  final IconData icon;
+  final VoidCallback? onPressed;
 
   @override
   Widget build(BuildContext context) {
-    return ElevatedButton(
-      onPressed: onPressed ??
-              () {
-            if (snackBarText.isNotEmpty) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text(snackBarText)),
-              );
-            }
-          },
-      style: ElevatedButton.styleFrom(
-        backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.4),
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-        minimumSize: const Size(0, 20),
-        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+    final scheme = Theme.of(context).colorScheme;
+    return Center(
+      child: Material(
+        color: scheme.primary.withValues(alpha: 0.25),
         shape: const CircleBorder(),
-      ),
-      child: Icon(
-        Icons.redo,
-        color: Theme.of(context).colorScheme.onSurface,
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onPressed,
+          child: SizedBox.square(
+            dimension: toolbarItemSize,
+            child: Icon(icon, size: 21, color: scheme.onSurface),
+          ),
+        ),
       ),
     );
   }

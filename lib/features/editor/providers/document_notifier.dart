@@ -409,6 +409,84 @@ class DocumentNotifier extends Notifier<DocumentModel> {
 
   void setDefaultPage(PageModel newDefaultPage) => state = state.copyWith(defaultPage: newDefaultPage);
 
+  /// Applies a page setup [change] (size, color, background; e.g. [PagePreset.applyTo]) to the
+  /// loaded page [pageID] and renders it again.
+  Future<void> applyPageSetup(int pageID, PageModel Function(PageModel page) change) async {
+    if (state.loadedPage(pageID) == null) {
+      final page = await _currentPage(pageID);
+      if (page == null || !ref.mounted) return;
+      if (state.loadedPage(pageID) == null) {
+        await _changeStoredPages([pageID], change);
+        return;
+      }
+    }
+    _changeLoadedPages((p) => p.pageID == pageID ? change(p) : p);
+    await _rerender(pageID);
+  }
+
+  /// Applies a page setup [change] to every page of the document: the loaded ones in memory,
+  /// the others in the file. [change] must give the same result when applied twice (a page that
+  /// enters the loaded window meanwhile gets it again). [defaultPage], if given, becomes the
+  /// page that new pages of this document copy.
+  Future<void> applyPageSetupToAll(PageModel Function(PageModel page) change, {PageModel? defaultPage}) async {
+    // Placeholders in the window are being loaded: wait for them, so they are changed in memory.
+    if (state.pages.any((p) => p.isTemp)) {
+      await loadWindowPages();
+      if (!ref.mounted) return;
+    }
+    if (defaultPage != null) state = state.copyWith(defaultPage: defaultPage);
+
+    final loadedIDs = [for (final p in state.pages) if (!p.isTemp) p.pageID];
+    _changeLoadedPages(change);
+    for (final id in loadedIDs) {
+      await _rerender(id);
+      if (!ref.mounted) return;
+    }
+
+    final stored = [for (final id in state.pageList) if (!loadedIDs.contains(id)) id];
+    const batch = 20;     // keeps memory low for long documents
+    for (var i = 0; i < stored.length; i += batch) {
+      await _changeStoredPages(stored.sublist(i, min(i + batch, stored.length)), change);
+      if (!ref.mounted) return;
+    }
+  }
+
+  /// Applies [change] to pages outside the loaded window by rewriting them in the file, and
+  /// keeps [DocumentModel.pageHeights] / [DocumentModel.pageWidths] in sync. Pages that entered
+  /// the window meanwhile are changed in memory as well.
+  Future<void> _changeStoredPages(List<int> pageIDs, PageModel Function(PageModel page) change) async {
+    final pages = await _store.loadPages(pageIDs);
+    if (!ref.mounted || pages.isEmpty) return;
+    final changed = [for (final p in pages) change(p)];
+    final heights = [...state.pageHeights];
+    final widths = [...state.pageWidths];
+    for (final page in changed) {
+      final index = state.pageList.indexOf(page.pageID);
+      if (index != -1 && index < heights.length) heights[index] = page.pageHeight;
+      if (index != -1 && index < widths.length) widths[index] = page.pageWidth;
+    }
+    state = state.copyWith(pageHeights: heights, pageWidths: widths);
+    await saveDoc(changed);
+    if (!ref.mounted) return;
+
+    for (final page in changed) {
+      if (state.loadedPage(page.pageID) == null) continue;
+      _changeLoadedPages((p) => p.pageID == page.pageID ? change(p) : p);
+      await _rerender(page.pageID);
+      if (!ref.mounted) return;
+    }
+  }
+
+  /// Renders a loaded page again after a page setup change (size and background).
+  Future<void> _rerender(int pageID) async {
+    final page = state.loadedPage(pageID);
+    if (page == null) return;
+    await _renderer.resizePage(_key(pageID), page);
+    if (!ref.mounted) return;
+    final current = state.loadedPage(pageID);
+    if (current != null) await _renderer.updateBackground(_key(pageID), current);
+  }
+
   // ============================================================
   // Undo / redo
   // ============================================================

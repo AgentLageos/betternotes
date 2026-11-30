@@ -19,6 +19,7 @@ class Settings {
   //general
   final Locale language;  //language of app
   final bool showPageNumbers; //displaying a number in he bottom right of pages, when enabled
+  final Color pageNumberColor;
 
   //Design
   final bool darkMode; //   0==auto; 1==bright; 2==dark
@@ -71,6 +72,7 @@ class Settings {
     Color? onError,
     Locale? language,
     bool? showPageNumbers,
+    Color? pageNumberColor,
     bool? debugMode,
     RendererChoice? renderer,
     bool? selectionHighlight,
@@ -91,6 +93,7 @@ class Settings {
         onError = onError ?? Colors.white,
         language = language ?? const Locale('en'),
         showPageNumbers = showPageNumbers ?? true,
+        pageNumberColor = pageNumberColor ?? const Color(0xFF616161),
         debugMode = debugMode ?? false,
         renderer = renderer ?? RendererChoice.mesh,
         selectionHighlight = selectionHighlight ?? true,
@@ -116,6 +119,7 @@ class Settings {
     Color? onError,
     Locale? language,
     bool? showPageNumbers,
+    Color? pageNumberColor,
     bool? debugMode,
     RendererChoice? renderer,
     bool? selectionHighlight,
@@ -140,6 +144,7 @@ class Settings {
       onError: onError ?? this.onError,
       language: language ?? this.language,
       showPageNumbers: showPageNumbers ?? this.showPageNumbers,
+      pageNumberColor: pageNumberColor ?? this.pageNumberColor,
       debugMode: debugMode ?? this.debugMode,
       renderer: renderer ?? this.renderer,
       selectionHighlight: selectionHighlight ?? this.selectionHighlight,

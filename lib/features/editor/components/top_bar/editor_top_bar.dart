@@ -42,7 +42,7 @@ class EditorTopBar extends ConsumerWidget implements PreferredSizeWidget {
 
   final height1 = 30.0;      //height of the upper container
   final height2 = 30.0;     //height of the middle container
-  final height3 = 30.0;      //height of the lower container
+  final height3 = 40.0;      //height of the lower container (toolbar)
 
 
   @override
