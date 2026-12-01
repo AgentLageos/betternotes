@@ -54,6 +54,12 @@ class Settings {
   static const pdfResolutions = [2, 3, 4, 6];
   static const defaultPdfPixelsPerPoint = 6;
 
+  /// How many document tabs keep their document loaded (TB-03); the tab used longest ago is saved
+  /// and unloaded beyond that. Default 5 (project owner 2026-11-30, after measuring on the tablet).
+  final int loadedDocumentTabs;
+  static const loadedDocumentTabsChoices = [1, 2, 3, 4, 5, 6, 8, 10];
+  static const defaultLoadedDocumentTabs = 5;
+
 
 
 
@@ -78,6 +84,7 @@ class Settings {
     bool? selectionHighlight,
     bool? coarseOverview,
     int? pdfPixelsPerPoint,
+    int? loadedDocumentTabs,
     ThemeData? theme,
     bool? restartRequest,
   }) : darkMode = darkMode ?? false,
@@ -99,6 +106,7 @@ class Settings {
         selectionHighlight = selectionHighlight ?? true,
         coarseOverview = coarseOverview ?? false,
         pdfPixelsPerPoint = pdfPixelsPerPoint ?? defaultPdfPixelsPerPoint,
+        loadedDocumentTabs = loadedDocumentTabs ?? defaultLoadedDocumentTabs,
         theme = theme ?? ThemeData(colorScheme: ColorScheme.fromSeed(seedColor: Colors.blue ,brightness: Brightness.light,)),
         restartRequest = restartRequest ?? false
   ;
@@ -125,6 +133,7 @@ class Settings {
     bool? selectionHighlight,
     bool? coarseOverview,
     int? pdfPixelsPerPoint,
+    int? loadedDocumentTabs,
     ThemeData? theme,
     bool? restartRequest,
 
@@ -150,6 +159,7 @@ class Settings {
       selectionHighlight: selectionHighlight ?? this.selectionHighlight,
       coarseOverview: coarseOverview ?? this.coarseOverview,
       pdfPixelsPerPoint: pdfPixelsPerPoint ?? this.pdfPixelsPerPoint,
+      loadedDocumentTabs: loadedDocumentTabs ?? this.loadedDocumentTabs,
       theme: theme ?? this.theme,
       restartRequest: restartRequest ?? this.restartRequest,
 

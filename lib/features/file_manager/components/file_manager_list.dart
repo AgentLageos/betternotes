@@ -1,11 +1,9 @@
-import 'dart:async';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 
 
-import 'package:frognotes/features/editor/editor_screen.dart';
 
 import '../../../core/providers/global_providers.dart';
 import '../../../l10n/app_localizations.dart';
@@ -28,9 +26,13 @@ class FileManagerList extends ConsumerWidget implements PreferredSizeWidget {
 
   final Directory currentDir;
 
+  /// The tab a note opens in.
+  final int tabID;
+
   final height1 = 40.0;      //height of the upper container
 
   const FileManagerList({super.key,
+    required this.tabID,
     required this.onCancelSelection,
     required this.onToggleSelection,
     required this.files,
@@ -77,33 +79,20 @@ class FileManagerList extends ConsumerWidget implements PreferredSizeWidget {
               if (blockedByPdfImport(context, ref)) return;
               final stringFile = f.path;
 
-              Navigator.push(context, MaterialPageRoute(builder: (_) => const LoadingPage()),);
+              // Opening turns this tab into the editor, so this file manager (and its context)
+              // is gone afterwards; the navigator is kept to close the loading page.
+              final navigator = Navigator.of(context);
+              navigator.push(MaterialPageRoute(builder: (_) => const LoadingPage()),);
 
-              final int? docID;
               try {
-                docID = await ref.read(openDocumentsProvider.notifier).open(stringFile);
+                await ref.read(tabsProvider.notifier).openDocument(tabID, stringFile);    //false: the file is gone
               } catch (e) {
                 print("file_manager_list: open failed: $e");
-                if (context.mounted) {
-                  Navigator.pop(context);       //close the loading page
-                  await _showOpenErrorDialog(context, e);
-                }
+                navigator.pop();       //close the loading page
+                if (context.mounted) await _showOpenErrorDialog(context, e);
                 return;
               }
-              if (docID != null) {
-                ref.read(activeDocumentProvider.notifier).set(docID);
-                unawaited(ref.read(documentProvider(docID).notifier).loadWindowPages());    //pages load while the editor opens
-              }
-
-              if (!context.mounted) return;
-              if (docID == null) {
-                Navigator.pop(context);         //close the loading page, the file is gone
-                return;
-              }
-              Navigator.pushReplacement(
-                context,
-                MaterialPageRoute(builder: (context) => Editor()),
-              );
+              navigator.pop();         //close the loading page
 
             } else if (f.path.toLowerCase().endsWith('.pdf')) {
               if (blockedByPdfImport(context, ref)) return;      //one import at a time

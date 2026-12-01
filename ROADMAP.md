@@ -1185,6 +1185,21 @@ thread; R7-05 passes with **~8k-vertex chunks**.
 
 ---
 
+## Memory (found 2026-11-30 while measuring for tabs)
+
+- [x] **M-01** Decoded images were never freed. `ImageModel` held a decoded `ui.Image`; pages
+  leaving the loaded window dropped it without `dispose()`, and Dart's GC doesn't see the picture
+  size, so it stayed in (GPU) memory, even after closing the document. Tablet, 369-page PDF
+  note (slides, 2200×1650 px per page): graphics memory 143 → 565 → 974 MB after scrolling ~30 /
+  ~60 pages. A throwaway check confirmed it (60 pictures dropped: 948 MB still held after 15 s;
+  60 pictures disposed: back to 180 MB right away).
+  Fix (option A, decided with the project owner): `ImageModel` keeps only the file bytes;
+  `DecodedImages` holds the decoded pictures: pinned per document for its loaded pages (decoded
+  ahead), a 64 MB reserve of other pictures (least recently used freed first), `release` on
+  close. Painters look pictures up per paint. The PDF import and "insert image" no longer decode
+  (the import used to decode every page). After the fix, same scroll: 143 → 214 → 214 MB; after
+  closing 158 MB (start 112 MB). Tests: `decoded_images_test.dart`, image round trips.
+
 ## Phase 6: Project and platform
 
 - [ ] **P6-01** One settings store. Today settings are split between SharedPreferences and JSON
@@ -1377,3 +1392,30 @@ branch (`editor-tools/tap-to-edit`, project owner's choice).
   - Classic renderer (D21): see-through colour, no grain.
   - Tests: `pencil_strokes_are_overlap_free_and_kept_apart` (Rust), round trips with pencil ink,
     `mesh_pen_up_test.dart` (pencil drawn and stored).
+---
+
+## Tabs (from PLANNED_FEATURES / TODO.txt)
+
+Planned with the project owner 2026-11-30, branch `feature/tabs`. Each tab is a file manager or one
+open document (project owner's choice: a tab can show a file manager next to a tab with a
+document). Reopening the last tabs on start and reordering tabs come later.
+
+- [~] **TB-01** App shell and tab model. `lib/features/tabs/`: `tabsProvider` (`AppTab`: folder,
+  docID/path), `AppShell` (tab strip + active tab, all tabs kept built offstage), `TabStrip`.
+  `activeDocumentProvider` removed; `Editor(docID)`. The strip moved out of the editor top bar and
+  sits above both screens. System back: editor → its file manager; file manager as before.
+- [~] **TB-02** Several tabs: "+" (file manager tab in the last folder used), ✕ (saves; the last
+  tab is replaced by an empty file manager tab), own folder and own zoom/scroll per tab. A note
+  already open in a tab is shown there. Rename / move / delete of an open file (or a folder with
+  one) is blocked with a message; copy / export wait for running saves. Tools stay shared.
+  Tests: `tabs_test.dart`. To check on the tablet by the project owner.
+- [~] **TB-03** Only a few documents loaded: setting "Loaded document tabs" (general settings,
+  1–10, **default 5**, project owner 2026-11-30). Beyond it the document tab used longest ago (never
+  the active one) is saved and closed but stays in the strip; shown again, it reopens at its page
+  and zoom/scroll (editor hands its matrix to `tabsProvider` when disposed). A file moved or
+  deleted meanwhile: message, the tab shows its file manager. Lowering the setting unloads at once.
+  Measured on the tablet 2026-11-30 before deciding the default: dense perf test documents cost
+  ~70–90 MB each when opened, ~150 MB after use; a PDF note only its loaded pages after M-01
+  (it leaked ~14 MB per page scrolled past before). Checked on the tablet: 6th document unloads
+  the first, switching back restores slides 15/16 at the same scroll position.
+  Tests: `tabs_test.dart` (limit, reload at the page, file gone, lowering the setting).

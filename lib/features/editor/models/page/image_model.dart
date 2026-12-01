@@ -1,51 +1,52 @@
-import 'dart:ui' as ui;
-
 import 'package:archive/archive.dart';
 import 'package:flutter/widgets.dart';
 import 'package:frognotes/core/utils/id_generator.dart';
 import 'dart:typed_data';
 
 
-/// Encoded form (PNG, JPEG, ...) of a [ui.Image], computed at most once and shared by all copies of an
-/// [ImageModel] (they all point to the same image).
-class _EncodedImage {
-  _EncodedImage(this.bytes);
+/// The file bytes (PNG, JPEG, ...) of an image and their content ID, shared by all copies of an
+/// [ImageModel] (they all show the same picture). The ID is computed at most once.
+class _ImageContent {
+  _ImageContent(this.bytes, [this._id]);
 
-  Uint8List? bytes;
+  final Uint8List bytes;
+  int? _id;
+
+  int get id => _id ??= ImageModel.contentID(bytes);
 }
 
 /// An image placed on a page. Immutable (D1): changes produce a new model via [copyWith].
+///
+/// Holds only the encoded file bytes, not the decoded picture: decoded pictures take a lot of
+/// (GPU) memory and are managed by `DecodedImages`, which frees them when no loaded page needs
+/// them any more.
 class ImageModel {
   final double width;
   final double height;
   final Offset position;
   final double rotation;
-  final ui.Image image;
   final int imageID;
-  final _EncodedImage _encoded;
+  final _ImageContent _content;
 
-  /// [encodedBytes]: the file bytes (PNG, JPEG, ...) [image] was decoded from, if known.
-  /// They are stored as they are, so the image isn't re-encoded on save.
+  /// [encodedBytes]: the image file's bytes (PNG, JPEG, ...). They are stored as they are, so the
+  /// image is never re-encoded on save.
   ImageModel({
     required this.height,
     required this.width,
     required this.position,
     required this.rotation,
-    required this.image,
-    //required this.path,
+    required Uint8List encodedBytes,
     int? imageID,
-    Uint8List? encodedBytes,
-  }) : imageID = imageID ?? IdGenerator.next(), _encoded = _EncodedImage(encodedBytes);
+  }) : imageID = imageID ?? IdGenerator.next(), _content = _ImageContent(encodedBytes);
 
   ImageModel._shared({
     required this.height,
     required this.width,
     required this.position,
     required this.rotation,
-    required this.image,
     required this.imageID,
-    required _EncodedImage encoded,
-  }) : _encoded = encoded;
+    required _ImageContent content,
+  }) : _content = content;
 
   ImageModel copyWith({
     double? height,
@@ -59,9 +60,8 @@ class ImageModel {
       width: width ?? this.width,
       position: position ?? this.position,
       rotation: rotation ?? this.rotation,
-      image: image,
       imageID: imageID ?? this.imageID,
-      encoded: _encoded,
+      content: _content,
     );
   }
 
@@ -75,15 +75,17 @@ class ImageModel {
       height: height,
       width: width,
       rotation: rotation,
-      image: image,
       imageID: IdGenerator.next(),
-      encoded: _encoded,
+      content: _content,
     );
   }
 
+  /// The image file's bytes.
+  Uint8List get bytes => _content.bytes;
 
-
-
+  /// Identifies the picture (not the placement): equal for all images showing the same bytes
+  /// ([contentID] of [bytes]). Also the ID of its image block in a `.bnf` file.
+  int get pictureID => _content.id;
 
   Map<String, dynamic> toJson() {
     return {
@@ -96,17 +98,8 @@ class ImageModel {
     };
   }
 
-  /// Encoded bytes of [image]: the bytes it was decoded from, or a PNG encoded on the first
-  /// call and cached.
-  Future<Uint8List> encodedBytes() async {
-    final cached = _encoded.bytes;
-    if (cached != null) return cached;
-    final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
-    if (byteData == null) {
-      throw Exception('Image could not be converted');
-    }
-    return _encoded.bytes = byteData.buffer.asUint8List();
-  }
+  /// The image file's bytes (kept for callers that encode pages).
+  Future<Uint8List> encodedBytes() async => bytes;
 
   /// ID of the image block holding [encoded] in a `.bnf` file: a 53-bit FNV-1a hash of the content,
   /// so the same picture is stored only once per file. (53 bits: exact integers on the web too.)
@@ -123,8 +116,8 @@ class ImageModel {
   /// Encodes the placement of this image plus a reference to its image block.
   /// Returns the bytes for the page record and the image block (ID + encoded image) to store with it.
   Future<({Uint8List bytes, int blockID, Uint8List image})> encode() async {
-    final encoded = await encodedBytes();
-    final blockID = contentID(encoded);
+    final encoded = bytes;
+    final blockID = pictureID;
     final data = ByteData(56)
       ..setFloat64(0, width, Endian.little)
       ..setFloat64(8, height, Endian.little)
@@ -147,16 +140,13 @@ class ImageModel {
     if (encoded == null) {
       throw Exception('Image block $blockID is missing');
     }
-    final codec = await ui.instantiateImageCodec(encoded);
-    final frame = await codec.getNextFrame();
-    return ImageModel(
+    return ImageModel._shared(
       width: data.getFloat64(0, Endian.little),
       height: data.getFloat64(8, Endian.little),
       position: Offset(data.getFloat64(16, Endian.little), data.getFloat64(24, Endian.little)),
       rotation: data.getFloat64(32, Endian.little),
-      image: frame.image,
       imageID: data.getUint64(40, Endian.little),
-      encodedBytes: encoded,
+      content: _ImageContent(encoded, blockID),
     );
   }
 
@@ -181,11 +171,6 @@ class ImageModel {
 
     final bytes = png.content;
 
-    final codec = await ui.instantiateImageCodec(bytes);
-    final frame = await codec.getNextFrame();
-    final uiImage = frame.image;
-
-
     return ImageModel(
       width: json['width']?.toDouble() ?? 0.0,
       height: json['height']?.toDouble() ?? 0.0,
@@ -194,7 +179,7 @@ class ImageModel {
         json['dy']?.toDouble() ?? 0.0,
       ),
       rotation: json['rotation']?.toDouble() ?? 0.0,
-      image: uiImage,
+      encodedBytes: bytes,
       imageID: imageID,
     );
   }

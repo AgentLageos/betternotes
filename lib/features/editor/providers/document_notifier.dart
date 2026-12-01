@@ -1,3 +1,4 @@
+import '../rendering/decoded_images.dart';
 import 'dart:async';
 import 'dart:math' show min;
 
@@ -47,8 +48,18 @@ class DocumentNotifier extends Notifier<DocumentModel> {
     final opened = ref.read(openDocumentsProvider.notifier).takeOpened(docID);
     _store = opened.store;
     print("document_notifier: doc $docID uses the ${switch (renderer) { MeshPageRenderer() => 'mesh', _ => 'Dart' }} renderer");
+    // The decoded pictures of the loaded pages' images are kept; others are freed (DecodedImages).
+    _pinImages(opened.document.pages);
+    listenSelf((previous, next) {
+      if (!identical(previous?.pages, next.pages)) _pinImages(next.pages);
+    });
+    ref.onDispose(() => DecodedImages.instance.release(docID));
     return opened.document;
   }
+
+  void _pinImages(List<PageModel> pages) => DecodedImages.instance.pin(docID, [
+        for (final page in pages) ...[?page.backgroundImage, ...page.images],
+      ]);
 
   PageKey _key(int pageID) => (docID: docID, pageID: pageID);
 

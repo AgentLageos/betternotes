@@ -17,23 +17,43 @@ sequenceDiagram
     M->>APP: runApp(ProviderScope(platformProvider override))
     APP->>S: watch settings (theme, locale), read editor setup
     S->>S: load config/config.json, config/editor_setup.json<br/>from the home directory (async, state updates when done)
-    APP->>APP: MaterialApp(home: FileManager)
+    APP->>APP: MaterialApp(home: AppShell)
 ```
 
-Navigation uses plain `Navigator` (P4-05):
+## Tabs
+
+`lib/features/tabs/`. The start screen is `AppShell`: the tab strip (`TabStrip`) and below it the
+active tab. Each tab (`AppTab` in `tabsProvider`) is either a file manager (its own folder) or one
+open document. Opening a note in a file manager tab turns that tab into the editor; the editor's
+back arrow (and the system back button) saves and closes the document, and the tab shows its file
+manager again in the same folder. "+" adds a file manager tab in the last folder used; ✕ closes a
+tab (saving its document). There is always at least one tab.
+
+All tabs stay built (inactive ones offstage, tickers off), so each keeps its folder, selection,
+zoom and scroll. Only the "loaded document tabs" setting (default 5) keep their document open: beyond
+it the document tab used longest ago is saved and unloaded (`AppTab.docID` null, `docPath` kept);
+shown again, it reopens at its page and zoom (`TabView`). `tabsProvider` only maps tabs to docIDs; documents are opened and closed through
+`openDocumentsProvider`, so the PDF import's temporary document is never a tab. A note that is open
+in a tab already is shown there instead of being opened twice; renaming, moving or deleting a file
+that is open in a tab (or a folder containing one) is blocked (`blockedByOpenTab`); copy and export
+wait until no open document is being saved (`whileFilesIdle`).
 
 ```mermaid
 flowchart LR
-    FM["FileManager<br/>(start screen)"] -- "tap .bnf → LoadingPage → open → pushReplacement" --> ED["Editor"]
-    ED -- "back: close document, backup, save editor setup → pushReplacement" --> FM
-    FM -- "settings icon → push" --> SET["SettingsPage"]
+    FM["file manager tab"] -- "tap .bnf → LoadingPage → tabs.openDocument" --> ED["document tab (Editor)"]
+    ED -- "back: close document, backup, save editor setup" --> FM
+    FM -- "settings icon → push" --> SET["SettingsPage (over the shell)"]
     SET -- pop --> FM
 ```
 
+Navigation uses plain `Navigator` (P4-05) for pages above the shell (settings, loading page,
+dialogs).
+
 ## File manager
 
-`lib/features/file_manager/`. Browses the notes folder (`platformProvider.currentDirectory`
-below `homeDirectory`) with plain `dart:io`.
+`lib/features/file_manager/`. Browses the folder of its tab with plain `dart:io`. The last folder
+used is kept in `platformProvider.currentDirectory` (and prefs): new tabs start there, and on
+Android the first tab starts there.
 
 ```mermaid
 flowchart TD
@@ -41,7 +61,7 @@ flowchart TD
     FMS --> TOP["top bars:<br/>FileManagerTopBar (browse)<br/>…TopBarEdit (selection)<br/>…MoveBar / …CopyBar"]
     FMS --> LIST["FileManagerList<br/>folders, .bnf notes, .pdf files"]
     FMS --> BAN["PdfImportBanner"]
-    LIST -- ".bnf" --> OPEN["openDocumentsProvider.open(path)<br/>activeDocumentProvider = docID"]
+    LIST -- ".bnf" --> OPEN["tabsProvider.openDocument(tabID, path)<br/>→ openDocumentsProvider.open(path)"]
     LIST -- ".pdf" --> IMP["pdfImportProvider.start(path)"]
     LIST -- folder --> NAV["_loadDir"]
     TOP --> NEW["CreateNewFile (createDocumentFile)<br/>CreateNewFolder, Rename, Delete"]

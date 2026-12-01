@@ -1,6 +1,6 @@
 # Editor UI
 
-The editor screen shows one document (`activeDocumentProvider`), lets the user zoom and scroll,
+The editor screen shows the document of one tab (`Editor(docID)`, see app-shell.md), lets the user zoom and scroll,
 routes pointer input to the selected tool and paints each page in two layers.
 
 ## Widget tree
@@ -94,7 +94,7 @@ flowchart TB
     subgraph DrawerWidget
         direction TB
         subgraph PageLayer["RepaintBoundary: PagePainter — repaints when page, meshes/tiles or erased strokes change"]
-            P1["background line pattern"] --> P2["background image (PDF page), images"]
+            P1["background line pattern"] --> P2["background image (PDF page), images<br/>(decoded pictures from DecodedImages)"]
             P2 --> P3["markers: page markers + live markers,<br/>one layer per colour (no darker overlaps)"]
             P3 --> P4["ink"]
         end
@@ -106,6 +106,13 @@ flowchart TB
     PageLayer --> LiveLayer
 ```
 
+- Images (PDF page backgrounds too) keep only their file bytes (`ImageModel.bytes`). The decoded
+  pictures live in `DecodedImages` (`rendering/decoded_images.dart`): each open document pins the
+  images of its loaded pages (decoded ahead, kept); pictures of pages that left the window stay
+  in a 64 MB reserve for scrolling back, then are freed with `dispose()`; closing a document frees
+  its pictures. Painters look pictures up on every paint and repaint when one is ready.
+  Dropped pictures without `dispose()` were never freed (Dart's GC doesn't see their size):
+  ~14 MB per PDF page scrolled past, measured on the tablet 2026-11-30.
 - Pen moves call `LiveStrokes.changed()` instead of `setState`: neither `PageWidget` nor the page
   layer rebuilds (R9-03).
 - With the mesh renderer, `PagePainter` gets the page's `PageMeshes` (a `Listenable`) and repaints

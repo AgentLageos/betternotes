@@ -190,6 +190,13 @@ class SettingsNotifier extends Notifier<Settings> {
     await file.writeAsString(jsonEncode(config), flush: true,);
   }
 
+  Future<void> setLoadedDocumentTabs(int value) async {
+    state = state.copyWith(loadedDocumentTabs: value);
+    final config = await loadConfig();
+    config['loadedDocumentTabs'] = value;
+    await file.writeAsString(jsonEncode(config), flush: true,);
+  }
+
   Future<void> setPdfPixelsPerPoint(int value) async {
     state = state.copyWith(pdfPixelsPerPoint: value);
     final config = await loadConfig();
@@ -317,6 +324,9 @@ class SettingsNotifier extends Notifier<Settings> {
       pdfPixelsPerPoint: Settings.pdfResolutions.contains(config['pdfPixelsPerPoint'])
           ? config['pdfPixelsPerPoint'] as int
           : Settings.defaultPdfPixelsPerPoint,
+      loadedDocumentTabs: Settings.loadedDocumentTabsChoices.contains(config['loadedDocumentTabs'])
+          ? config['loadedDocumentTabs'] as int
+          : Settings.defaultLoadedDocumentTabs,
       theme: ThemeData(colorScheme: ColorScheme(
         brightness: brightness,
         primary: Color(config['primary']),

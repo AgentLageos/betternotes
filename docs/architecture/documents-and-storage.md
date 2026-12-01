@@ -20,7 +20,7 @@ flowchart TB
     end
     subgraph docs["Documents (lib/features/editor/providers)"]
         OD["openDocumentsProvider<br/>List&lt;docID&gt;"]
-        AD["activeDocumentProvider<br/>docID shown in the editor"]
+        AD["tabsProvider (lib/features/tabs)<br/>which tab shows which docID"]
         DP["documentProvider(docID)<br/>DocumentNotifier → DocumentModel<br/>(autoDispose family)"]
     end
     subgraph render["Renderers (lib/features/editor/rendering)"]
@@ -141,21 +141,21 @@ sequenceDiagram
     participant R as PageRenderer
     participant ED as Editor
 
-    FM->>OD: open(path)
+    FM->>OD: open(path) (through tabsProvider.openDocument)
     OD->>DS: DocumentStore.open(path)
     DS->>BR: BnfRepository.open (header, root, metadata, index)
     OD->>OD: read metadata, drop listed-but-missing pages
     OD->>DS: loadPages(first lazyLoadRange + 1 pages)
     OD->>OD: DocumentModel, _opened[docID], keep provider alive
     OD-->>FM: docID
-    FM->>FM: activeDocumentProvider = docID, push Editor
+    FM->>FM: the tab now shows docID: Editor(docID)
     ED->>DN: watch documentProvider(docID) → build() takes the opened document
     Note over ED,DN: editing, scrolling (see below)
-    ED->>OD: close(docID) (back button)
+    ED->>OD: close(docID) (back button / closing the tab, through tabsProvider)
     OD->>DN: closeStore() → save() + store.close(keep pageList)
     DS->>BR: compact if ≥ 10 % reclaimable, close file
     OD->>R: closeDocument(docID)
-    OD->>OD: drop keep-alive, remove docID, clear active document
+    OD->>OD: drop keep-alive, remove docID
 ```
 
 ## Lazy loading
