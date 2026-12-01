@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../l10n/app_localizations.dart';
+import '../models/settings.dart';
 
 class GeneralSettings extends ConsumerWidget {
   GeneralSettings({super.key});
@@ -61,6 +62,20 @@ class GeneralSettings extends ConsumerWidget {
 
 
 
+
+        ListTile(
+          title: Text(language.loaded_document_tabs),
+          subtitle: Text(language.loaded_document_tabs_hint),
+          trailing: DropdownButton<int>(
+            value: ref.watch(settingsProvider.select((s) => s.loadedDocumentTabs)),
+            items: [
+              for (final n in Settings.loadedDocumentTabsChoices) DropdownMenuItem(value: n, child: Text('$n')),
+            ],
+            onChanged: (value) {
+              if (value != null) ref.read(settingsProvider.notifier).setLoadedDocumentTabs(value);
+            },
+          ),
+        ),
       ],
     );
   }

@@ -16,6 +16,7 @@ import '../models/page/image_model.dart';
 import '../models/page/tile.dart';
 import '../rendering/page_tiles.dart';
 import '../rendering/mesh_page_renderer.dart';
+import '../rendering/decoded_images.dart';
 import '../rendering/pencil_grain.dart';
 import 'laser_trail.dart';
 import '../editing/line_curve.dart';
@@ -186,6 +187,13 @@ class DrawerWidgetState extends ConsumerState<DrawerWidget> {
 }
 
 
+/// Draws [image] with its decoded picture, if that is ready (else nothing; the page repaints when it
+/// is, see [DecodedImages]). The picture is looked up on every paint and never kept.
+void _drawImage(Canvas canvas, ImageModel image) {
+  final pixels = DecodedImages.instance.image(image);
+  if (pixels != null) _drawRotated(canvas, pixels, image.position, image.width, image.height, image.rotation);
+}
+
 /// Draws [image] into the rectangle at [position] with [width] × [height], rotated about its centre.
 void _drawRotated(Canvas canvas, ui.Image image, Offset position, double width, double height, double rotation) {
   final src = Rect.fromLTWH(0, 0, image.width.toDouble(), image.height.toDouble());
@@ -244,7 +252,8 @@ class PagePainter extends CustomPainter {
     required this.debugMode,
   }) : _liveMarkers = live?.markers() ?? const [],
        // the grain: pencil chunks drawn plain until their texture is ready (ET-04)
-       super(repaint: Listenable.merge([meshes, live?.markerChanges, if (meshes != null) PencilGrain.instance]));
+       // decoded images: pages repaint when a picture is ready
+       super(repaint: Listenable.merge([meshes, live?.markerChanges, if (meshes != null) PencilGrain.instance, DecodedImages.instance]));
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -320,13 +329,10 @@ class PagePainter extends CustomPainter {
   /// its centre.
   void _paintImages(Canvas canvas) {
     final background = page.backgroundImage;
-    final backgroundPixels = background?.image;
-    if (background != null && backgroundPixels != null) {
-      _drawRotated(canvas, backgroundPixels, background.position, background.width, background.height, background.rotation);
-    }
+    if (background != null) _drawImage(canvas, background);
     for (final image in page.images) {
       if (hiddenImageIDs.contains(image.imageID)) continue;
-      _drawRotated(canvas, image.image, image.position, image.width, image.height, image.rotation);
+      _drawImage(canvas, image);
     }
   }
 
@@ -389,7 +395,7 @@ class LivePainter extends CustomPainter {
   final int docID;
 
   LivePainter({required this.live, this.meshRenderer, required this.docID})
-      : super(repaint: Listenable.merge([live, if (meshRenderer != null) PencilGrain.instance]));
+      : super(repaint: Listenable.merge([live, if (meshRenderer != null) PencilGrain.instance, DecodedImages.instance]));
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -469,7 +475,7 @@ class LivePainter extends CustomPainter {
   /// layer of [highlightOpacity], so overlapping copies don't add up.
   void _paintSelection(Canvas canvas, LiveSelection selection) {
     for (final image in selection.images) {
-      _drawRotated(canvas, image.image, image.position, image.width, image.height, image.rotation);
+      _drawImage(canvas, image);
     }
     if (selection.strokes.isEmpty) return;
     canvas.save();

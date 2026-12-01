@@ -1,9 +1,11 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:frognotes/core/providers/global_providers.dart';
 import 'package:frognotes/l10n/app_localizations.dart';
 import 'package:path/path.dart' as p;
 
-class RenameButton extends StatelessWidget {
+class RenameButton extends ConsumerWidget {
   final Function(Directory) onLoadDir;
   final dynamic currentDir;
   final FileSystemEntity entity;
@@ -21,12 +23,12 @@ class RenameButton extends StatelessWidget {
 
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     return IconButton(
       color: Theme.of(context).colorScheme.onPrimary,
       icon: Icon(Icons.drive_file_rename_outline),
       onPressed: () async {
-
+        if (blockedByOpenTab(context, ref, [entity])) return;
         final existingNames = await _getExistingDocumentNames();
         if (!context.mounted) return;
         _showRenameDialog(context, existingNames);

@@ -854,4 +854,26 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get page_number_color => 'Page number color';
+
+  @override
+  String get new_tab => 'New tab';
+
+  @override
+  String get close_tab => 'Close tab';
+
+  @override
+  String file_open_in_tab(String name) {
+    return '\"$name\" is open in a tab. Close it first.';
+  }
+
+  @override
+  String get loaded_document_tabs => 'Loaded document tabs';
+
+  @override
+  String get loaded_document_tabs_hint => 'Documents kept in memory. Beyond that, the tab used longest ago is saved and reloads when you open it again.';
+
+  @override
+  String file_gone(String name) {
+    return '\"$name\" was moved or deleted.';
+  }
 }

@@ -6,12 +6,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../data/document_store.dart';
 import '../models/page/document_model.dart';
 import '../models/page/page_model.dart';
+import '../rendering/decoded_images.dart';
 import 'document_notifier.dart';
 
 /// The open documents (their docIDs, in opening order). Opening reads the file and creates the
 /// document's `documentProvider(docID)`; closing saves and closes the file.
 ///
-/// Tabs (P4-03 goal) only need UI on top of this and [activeDocumentProvider].
+/// Which tab shows which document is tracked by `tabsProvider` (tabs_notifier.dart).
 class OpenDocumentsNotifier extends Notifier<List<int>> {
   /// Documents read by [open] whose provider hasn't been built yet.
   final Map<int, ({DocumentModel document, DocumentStore store})> _opened = {};
@@ -119,20 +120,11 @@ class OpenDocumentsNotifier extends Notifier<List<int>> {
     } finally {
       _keepAlive.remove(docID)?.close();
       notifier.renderer.closeDocument(docID);
+      DecodedImages.instance.release(docID);     //its pictures won't be shown again
       state = state.where((id) => id != docID).toList();
-      if (ref.read(activeDocumentProvider) == docID) ref.read(activeDocumentProvider.notifier).set(null);
     }
   }
 }
 
 final openDocumentsProvider = NotifierProvider<OpenDocumentsNotifier, List<int>>(OpenDocumentsNotifier.new);
 
-/// The document shown in the editor (null in the file manager).
-class ActiveDocumentNotifier extends Notifier<int?> {
-  @override
-  int? build() => null;
-
-  void set(int? docID) => state = docID;
-}
-
-final activeDocumentProvider = NotifierProvider<ActiveDocumentNotifier, int?>(ActiveDocumentNotifier.new);

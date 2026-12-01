@@ -71,7 +71,7 @@ void main() {
       Canvas(recorder).drawRect(const Rect.fromLTWH(0, 0, 4, 4), Paint()..color = Colors.blue);
       final pixels = await recorder.endRecording().toImage(4, 4);
       final png = (await pixels.toByteData(format: ui.ImageByteFormat.png))!.buffer.asUint8List();
-      image = ImageModel(width: 10, height: 10, position: const Offset(60, 60), rotation: 0, image: pixels, encodedBytes: png);
+      image = ImageModel(width: 10, height: 10, position: const Offset(60, 60), rotation: 0, encodedBytes: png);
       page = PageModel(pageWidth: 210, pageHeight: 297, strokes: [...inside, outside], images: [image]);
       await (await createDocumentFile(path, DocumentModel(
         pages: [page], created: DateTime(2026), author: 'a', title: 't',
