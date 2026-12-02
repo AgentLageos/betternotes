@@ -5,6 +5,7 @@
 
 import 'api/info.dart';
 import 'api/mesh.dart';
+import 'api/pdf.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'frb_generated.dart';
@@ -67,7 +68,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => 762328989;
+  int get rustContentHash => 1322670473;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -141,6 +142,34 @@ abstract class RustLibApi extends BaseApi {
   List<MeshChunk> crateApiMeshMeshStroke({
     required MeshStroke stroke,
     required int level,
+  });
+
+  Future<void> crateApiPdfPdfClose({required PlatformInt64 handle});
+
+  Future<void> crateApiPdfPdfInit({required String libraryPath});
+
+  Future<bool> crateApiPdfPdfIsEncrypted({required PlatformInt64 handle});
+
+  Future<PdfInfo> crateApiPdfPdfOpen({
+    required String path,
+    required PlatformInt64 offset,
+    required PlatformInt64 length,
+    String? password,
+  });
+
+  Future<Uint8List> crateApiPdfPdfRender({
+    required PlatformInt64 handle,
+    required int page,
+    required int pageWidth,
+    required int pageHeight,
+    required int x,
+    required int y,
+    required int width,
+    required int height,
+  });
+
+  Future<Uint8List> crateApiPdfPdfSaveDecrypted({
+    required PlatformInt64 handle,
   });
 
   String crateApiInfoRendererVersion();
@@ -574,12 +603,222 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   );
 
   @override
+  Future<void> crateApiPdfPdfClose({required PlatformInt64 handle}) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_i_64(handle, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 15,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiPdfPdfCloseConstMeta,
+        argValues: [handle],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiPdfPdfCloseConstMeta =>
+      const TaskConstMeta(debugName: "pdf_close", argNames: ["handle"]);
+
+  @override
+  Future<void> crateApiPdfPdfInit({required String libraryPath}) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(libraryPath, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 16,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData: sse_decode_pdf_error,
+        ),
+        constMeta: kCrateApiPdfPdfInitConstMeta,
+        argValues: [libraryPath],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiPdfPdfInitConstMeta =>
+      const TaskConstMeta(debugName: "pdf_init", argNames: ["libraryPath"]);
+
+  @override
+  Future<bool> crateApiPdfPdfIsEncrypted({required PlatformInt64 handle}) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_i_64(handle, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 17,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_bool,
+          decodeErrorData: sse_decode_pdf_error,
+        ),
+        constMeta: kCrateApiPdfPdfIsEncryptedConstMeta,
+        argValues: [handle],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiPdfPdfIsEncryptedConstMeta =>
+      const TaskConstMeta(debugName: "pdf_is_encrypted", argNames: ["handle"]);
+
+  @override
+  Future<PdfInfo> crateApiPdfPdfOpen({
+    required String path,
+    required PlatformInt64 offset,
+    required PlatformInt64 length,
+    String? password,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(path, serializer);
+          sse_encode_i_64(offset, serializer);
+          sse_encode_i_64(length, serializer);
+          sse_encode_opt_String(password, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 18,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_pdf_info,
+          decodeErrorData: sse_decode_pdf_error,
+        ),
+        constMeta: kCrateApiPdfPdfOpenConstMeta,
+        argValues: [path, offset, length, password],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiPdfPdfOpenConstMeta => const TaskConstMeta(
+    debugName: "pdf_open",
+    argNames: ["path", "offset", "length", "password"],
+  );
+
+  @override
+  Future<Uint8List> crateApiPdfPdfRender({
+    required PlatformInt64 handle,
+    required int page,
+    required int pageWidth,
+    required int pageHeight,
+    required int x,
+    required int y,
+    required int width,
+    required int height,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_i_64(handle, serializer);
+          sse_encode_u_32(page, serializer);
+          sse_encode_u_32(pageWidth, serializer);
+          sse_encode_u_32(pageHeight, serializer);
+          sse_encode_i_32(x, serializer);
+          sse_encode_i_32(y, serializer);
+          sse_encode_u_32(width, serializer);
+          sse_encode_u_32(height, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 19,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_list_prim_u_8_strict,
+          decodeErrorData: sse_decode_pdf_error,
+        ),
+        constMeta: kCrateApiPdfPdfRenderConstMeta,
+        argValues: [handle, page, pageWidth, pageHeight, x, y, width, height],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiPdfPdfRenderConstMeta => const TaskConstMeta(
+    debugName: "pdf_render",
+    argNames: [
+      "handle",
+      "page",
+      "pageWidth",
+      "pageHeight",
+      "x",
+      "y",
+      "width",
+      "height",
+    ],
+  );
+
+  @override
+  Future<Uint8List> crateApiPdfPdfSaveDecrypted({
+    required PlatformInt64 handle,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_i_64(handle, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 20,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_list_prim_u_8_strict,
+          decodeErrorData: sse_decode_pdf_error,
+        ),
+        constMeta: kCrateApiPdfPdfSaveDecryptedConstMeta,
+        argValues: [handle],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiPdfPdfSaveDecryptedConstMeta =>
+      const TaskConstMeta(
+        debugName: "pdf_save_decrypted",
+        argNames: ["handle"],
+      );
+
+  @override
   String crateApiInfoRendererVersion() {
     return handler.executeSync(
       SyncTask(
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 15)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 21)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_String,
@@ -623,6 +862,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   double dco_decode_f_32(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw as double;
+  }
+
+  @protected
+  int dco_decode_i_32(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw as int;
   }
 
   @protected
@@ -731,9 +976,39 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  String? dco_decode_opt_String(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null ? null : dco_decode_String(raw);
+  }
+
+  @protected
   MeshPageData? dco_decode_opt_box_autoadd_mesh_page_data(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw == null ? null : dco_decode_box_autoadd_mesh_page_data(raw);
+  }
+
+  @protected
+  PdfError dco_decode_pdf_error(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 2)
+      throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
+    return PdfError(
+      password: dco_decode_bool(arr[0]),
+      message: dco_decode_String(arr[1]),
+    );
+  }
+
+  @protected
+  PdfInfo dco_decode_pdf_info(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 2)
+      throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
+    return PdfInfo(
+      handle: dco_decode_i_64(arr[0]),
+      pageSizes: dco_decode_list_prim_f_32_strict(arr[1]),
+    );
   }
 
   @protected
@@ -797,6 +1072,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   double sse_decode_f_32(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return deserializer.buffer.getFloat32();
+  }
+
+  @protected
+  int sse_decode_i_32(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return deserializer.buffer.getInt32();
   }
 
   @protected
@@ -935,6 +1216,17 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  String? sse_decode_opt_String(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_String(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
   MeshPageData? sse_decode_opt_box_autoadd_mesh_page_data(
     SseDeserializer deserializer,
   ) {
@@ -945,6 +1237,22 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     } else {
       return null;
     }
+  }
+
+  @protected
+  PdfError sse_decode_pdf_error(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_password = sse_decode_bool(deserializer);
+    var var_message = sse_decode_String(deserializer);
+    return PdfError(password: var_password, message: var_message);
+  }
+
+  @protected
+  PdfInfo sse_decode_pdf_info(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_handle = sse_decode_i_64(deserializer);
+    var var_pageSizes = sse_decode_list_prim_f_32_strict(deserializer);
+    return PdfInfo(handle: var_handle, pageSizes: var_pageSizes);
   }
 
   @protected
@@ -974,12 +1282,6 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   @protected
   void sse_decode_unit(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
-  }
-
-  @protected
-  int sse_decode_i_32(SseDeserializer deserializer) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    return deserializer.buffer.getInt32();
   }
 
   @protected
@@ -1016,6 +1318,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   void sse_encode_f_32(double self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     serializer.buffer.putFloat32(self);
+  }
+
+  @protected
+  void sse_encode_i_32(int self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    serializer.buffer.putInt32(self);
   }
 
   @protected
@@ -1147,6 +1455,16 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_opt_String(String? self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_String(self, serializer);
+    }
+  }
+
+  @protected
   void sse_encode_opt_box_autoadd_mesh_page_data(
     MeshPageData? self,
     SseSerializer serializer,
@@ -1157,6 +1475,20 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     if (self != null) {
       sse_encode_box_autoadd_mesh_page_data(self, serializer);
     }
+  }
+
+  @protected
+  void sse_encode_pdf_error(PdfError self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_bool(self.password, serializer);
+    sse_encode_String(self.message, serializer);
+  }
+
+  @protected
+  void sse_encode_pdf_info(PdfInfo self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_64(self.handle, serializer);
+    sse_encode_list_prim_f_32_strict(self.pageSizes, serializer);
   }
 
   @protected
@@ -1186,11 +1518,5 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   @protected
   void sse_encode_unit(void self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
-  }
-
-  @protected
-  void sse_encode_i_32(int self, SseSerializer serializer) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    serializer.buffer.putInt32(self);
   }
 }

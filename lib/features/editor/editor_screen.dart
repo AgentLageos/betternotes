@@ -16,6 +16,7 @@ import 'components/document_widget.dart';
 import 'package:frognotes/core/providers/global_providers.dart';
 import 'package:frognotes/features/editor/models/page/document_view.dart';
 import 'package:frognotes/features/editor/rendering/mesh_page_renderer.dart';
+import 'package:frognotes/features/editor/rendering/pdf_pages.dart' show EditorViewport;
 import 'package:frognotes/core/utils/perf_log.dart';
 
 
@@ -146,7 +147,7 @@ class _EditorState extends ConsumerState<Editor> with WidgetsBindingObserver {
                     maxScale: maxScale,
                     child: SizedBox(
                         width: constraints.maxWidth,
-                        child: DocumentWidget(docID: docID)
+                        child: EditorViewport(transform: _customTransformationController, child: DocumentWidget(docID: docID)),
                     ),
                   ),
                 ),

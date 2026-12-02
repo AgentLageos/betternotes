@@ -40,15 +40,17 @@ class BnfFormatException implements Exception {
   String toString() => 'BnfFormatException: $message';
 }
 
-/// A page as stored in the file: the encoded page plus the IDs of the image blocks it uses.
+/// A page as stored in the file: the encoded page plus the IDs of the image and PDF blocks it
+/// uses.
 ///
-/// [imageIDs] lets the repository find unused images during compaction without decoding pages.
+/// [blockIDs] lets the repository find unused images and PDFs during compaction without decoding
+/// pages.
 class BnfPageRecord {
-  BnfPageRecord({required this.id, required this.data, this.imageIDs = const []});
+  BnfPageRecord({required this.id, required this.data, this.blockIDs = const []});
 
   final int id;
   final Uint8List data;
-  final List<int> imageIDs;
+  final List<int> blockIDs;
 }
 
 /// Key of an index entry.
@@ -197,6 +199,22 @@ class BnfRepository {
 
   bool hasImage(int id) => _index.containsKey((type: BnfEntryType.image, id: id));
 
+  Set<int> get pdfIDs => {
+        for (final key in _index.keys)
+          if (key.type == BnfEntryType.pdf) key.id
+      };
+
+  /// Where the bytes of PDF block [id] are in the file (data only, without the length field), or
+  /// null if there is no such block. Valid until the next [compact] (see [compactions]).
+  ({int offset, int length})? pdfData(int id) {
+    final block = _index[(type: BnfEntryType.pdf, id: id)];
+    return block == null ? null : (offset: block.offset + 8, length: block.length);
+  }
+
+  /// Number of compactions of this file so far: block offsets change with each.
+  int get compactions => _compactions;
+  int _compactions = 0;
+
   int get fileLength => _fileLength;
 
   /// Bytes that the current root references (header, blocks, metadata, index, root).
@@ -216,10 +234,11 @@ class BnfRepository {
       garbageBytes >= compactMinBytes && garbageBytes >= _fileLength * compactRatio;
 
   /// Bytes a `compact(keepPages: keepPages)` would free: garbage, pages not in [keepPages], and
-  /// images only those pages use. Reads the image references at the start of each page block.
+  /// images and PDFs only those pages use. Reads the block references at the start of each page
+  /// block.
   Future<int> reclaimableBytes(Set<int> keepPages) => _locked(() async {
         var bytes = garbageBytes;
-        final usedImages = <int>{};
+        final usedBlocks = <int>{};
         final raf = await File(path).open();
         try {
           for (final entry in _index.entries) {
@@ -231,17 +250,18 @@ class BnfRepository {
             final block = entry.value;
             if (block.length < 4) throw BnfFormatException('Page ${entry.key.id} too small');
             final count = ByteData.sublistView(await _readExact(raf, block.offset + 8, 4)).getUint32(0, Endian.little);
-            if (4 + count * 8 > block.length) throw BnfFormatException('Page ${entry.key.id}: invalid image count');
+            if (4 + count * 8 > block.length) throw BnfFormatException('Page ${entry.key.id}: invalid block count');
             final ids = ByteData.sublistView(await _readExact(raf, block.offset + 12, count * 8));
             for (var i = 0; i < count; i++) {
-              usedImages.add(ids.getUint64(i * 8, Endian.little));
+              usedBlocks.add(ids.getUint64(i * 8, Endian.little));
             }
           }
         } finally {
           await raf.close();
         }
         for (final entry in _index.entries) {
-          if (entry.key.type == BnfEntryType.image && !usedImages.contains(entry.key.id)) {
+          if ((entry.key.type == BnfEntryType.image || entry.key.type == BnfEntryType.pdf) &&
+              !usedBlocks.contains(entry.key.id)) {
             bytes += 8 + entry.value.length + indexEntryLength;
           }
         }
@@ -293,10 +313,13 @@ class BnfRepository {
   // Writing
   // ============================================================
 
-  /// Appends changed [pages], new [images] and [metadata], then switches the root to them.
+  /// Appends changed [pages], new [images], new PDFs and [metadata], then switches the root to them.
+  ///
+  /// [pdfFiles] maps PDF block IDs to files whose whole content becomes the block; they are copied
+  /// in chunks, never held in memory. PDF blocks that exist already are skipped.
   ///
   /// Pages whose bytes equal the stored version are skipped; images that already exist are
-  /// skipped (image IDs are content hashes). Nothing is written if neither pages, images nor
+  /// skipped (image IDs are content hashes). Nothing is written if neither pages, images, PDFs nor
   /// metadata changed. Returns whether anything was written.
   ///
   /// Crash safety: everything new is appended and flushed before the root pointer in the header
@@ -305,14 +328,40 @@ class BnfRepository {
   Future<bool> write({
     List<BnfPageRecord> pages = const [],
     Map<int, Uint8List> images = const {},
+    Map<int, String> pdfFiles = const {},
     required Map<String, dynamic> metadata,
   }) => _locked(() async {
         final raf = await File(path).open(mode: FileMode.append);
         try {
           final newIndex = Map<BnfKey, BnfBlock>.of(_index);
-          final builder = BytesBuilder(copy: false);
           var offset = _fileLength;
           var changed = false;
+
+          // PDFs go straight to the file (they can be large), the rest is collected below.
+          await raf.setPosition(offset);
+          for (final entry in pdfFiles.entries) {
+            final key = (type: BnfEntryType.pdf, id: entry.key);
+            if (newIndex.containsKey(key)) continue;
+            final source = await File(entry.value).open();
+            try {
+              final length = await source.length();
+              await raf.writeFrom(_uint64(length));
+              var copied = 0;
+              while (copied < length) {
+                final chunk = await source.read(_copyChunk);
+                if (chunk.isEmpty) throw FileSystemException('File shrank while copying', entry.value);
+                await raf.writeFrom(chunk);
+                copied += chunk.length;
+              }
+              newIndex[key] = (offset: offset, length: length);
+              offset += 8 + length;
+              changed = true;
+            } finally {
+              await source.close();
+            }
+          }
+
+          final builder = BytesBuilder(copy: false);
 
           for (final entry in images.entries) {
             final key = (type: BnfEntryType.image, id: entry.key);
@@ -340,10 +389,11 @@ class BnfRepository {
           if (!changed && _sameMetadata(metadata)) return false;
 
           final storedMetadata = _withModified(metadata);
+          final tailStart = offset - builder.length;
           final rootOffset = _addTail(builder, storedMetadata, newIndex, at: offset);
           final bytes = builder.takeBytes();
 
-          await raf.setPosition(_fileLength);
+          await raf.setPosition(tailStart);
           await raf.writeFrom(bytes);
           await raf.flush();
 
@@ -351,7 +401,7 @@ class BnfRepository {
           await raf.writeFrom(_uint64(rootOffset));
           await raf.flush();
 
-          _fileLength += bytes.length;
+          _fileLength = tailStart + bytes.length;
           _index = newIndex;
           _metadata = storedMetadata;
           _metadataLength = utf8.encode(jsonEncode(storedMetadata)).length;
@@ -367,8 +417,8 @@ class BnfRepository {
 
   /// Rewrites the file without garbage.
   ///
-  /// If [keepPages] is given, pages not in it are dropped, and so are images no remaining page
-  /// uses. Otherwise every indexed page and image is kept (safe while undo history may still
+  /// If [keepPages] is given, pages not in it are dropped, and so are images and PDFs no remaining
+  /// page uses. Otherwise every indexed page and image is kept (safe while undo history may still
   /// need pages that were deleted from the document).
   ///
   /// The new file is written next to the old one, flushed, and renamed over it, so a crash
@@ -394,19 +444,16 @@ class BnfRepository {
           if (keepPages == null) {
             keep.addAll(_index.keys);
           } else {
-            final usedImages = <int>{};
+            final usedBlocks = <int>{};
             for (final key in _index.keys) {
               if (key.type == BnfEntryType.page && keepPages.contains(key.id)) {
                 keep.add(key);
                 final page = _decodePage(key.id, await _readBlock(source, _index[key]!, _fileLength));
-                usedImages.addAll(page.imageIDs);
+                usedBlocks.addAll(page.blockIDs);
               }
             }
             for (final key in _index.keys) {
-              if (key.type == BnfEntryType.pdf ||
-                  (key.type == BnfEntryType.image && usedImages.contains(key.id))) {
-                keep.add(key);
-              }
+              if (key.type != BnfEntryType.page && usedBlocks.contains(key.id)) keep.add(key);
             }
           }
 
@@ -442,6 +489,7 @@ class BnfRepository {
 
           _fileLength = offset + tail.length;
           _index = newIndex;
+          _compactions++;
           print('bnf_repository: compact: $oldLength -> $_fileLength bytes');
         } catch (_) {
           await closeFiles();
@@ -553,12 +601,12 @@ class BnfRepository {
     return index;
   }
 
-  /// Page block: `u32 imageCount | u64 imageIDs... | page data`.
+  /// Page block: `u32 blockCount | u64 blockIDs... | page data` (image and PDF blocks it uses).
   static Uint8List _encodePage(BnfPageRecord page) {
-    final prefix = ByteData(4 + page.imageIDs.length * 8);
-    prefix.setUint32(0, page.imageIDs.length, Endian.little);
-    for (var i = 0; i < page.imageIDs.length; i++) {
-      prefix.setUint64(4 + i * 8, page.imageIDs[i], Endian.little);
+    final prefix = ByteData(4 + page.blockIDs.length * 8);
+    prefix.setUint32(0, page.blockIDs.length, Endian.little);
+    for (var i = 0; i < page.blockIDs.length; i++) {
+      prefix.setUint64(4 + i * 8, page.blockIDs[i], Endian.little);
     }
     return (BytesBuilder(copy: false)
           ..add(prefix.buffer.asUint8List())
@@ -571,9 +619,9 @@ class BnfRepository {
     final data = ByteData.sublistView(bytes);
     final count = data.getUint32(0, Endian.little);
     final dataStart = 4 + count * 8;
-    if (dataStart > bytes.length) throw BnfFormatException('Page $id: invalid image count');
-    final imageIDs = [for (var i = 0; i < count; i++) data.getUint64(4 + i * 8, Endian.little)];
-    return BnfPageRecord(id: id, data: Uint8List.sublistView(bytes, dataStart), imageIDs: imageIDs);
+    if (dataStart > bytes.length) throw BnfFormatException('Page $id: invalid block count');
+    final blockIDs = [for (var i = 0; i < count; i++) data.getUint64(4 + i * 8, Endian.little)];
+    return BnfPageRecord(id: id, data: Uint8List.sublistView(bytes, dataStart), blockIDs: blockIDs);
   }
 
   /// Reads `[u64 length | data]` at [block] and checks the stored length.

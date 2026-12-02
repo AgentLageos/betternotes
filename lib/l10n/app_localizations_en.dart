@@ -255,12 +255,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get coarse_overview_hint => 'Mesh renderer: fewer vertices when zoomed far out; small loops look angular';
 
   @override
-  String get pdf_resolution => 'PDF import resolution';
-
-  @override
-  String get pdf_resolution_hint => 'Pixels per PDF point for newly imported pages. Higher is sharper but uses more memory and storage and imports slower.';
-
-  @override
   String get manage_app_permissions => 'Manage App Permissions';
 
   @override
@@ -599,14 +593,28 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String pdf_import_progress(String name, int done, int total) {
-    return 'Importing $name: $done / $total pages. Keep the app open.';
+  String pdf_importing(String name) {
+    return 'Importing $name… Keep the app open.';
   }
 
   @override
-  String pdf_import_opening(String name) {
-    return 'Opening $name…';
+  String pdf_password_needed(String name) {
+    return '$name is password-protected.';
   }
+
+  @override
+  String pdf_password_wrong(String name) {
+    return 'Wrong password for $name.';
+  }
+
+  @override
+  String get pdf_password_enter => 'Enter password';
+
+  @override
+  String get pdf_password => 'Password';
+
+  @override
+  String get pdf_unsupported => 'PDF import is not available on this platform yet.';
 
   @override
   String pdf_import_done(String name) {

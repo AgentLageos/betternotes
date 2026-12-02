@@ -41,7 +41,6 @@ dependencies:
   archive: ^4.0.7
   image_picker: ^1.2.1
 
-  pdfx: ^2.11.1
   flutter_colorpicker: ^1.0.3
 
   #memorizing how the app was open the last time

@@ -75,28 +75,29 @@ Opening notes and file operations are blocked while a PDF import runs.
 ## PDF import
 
 `PdfImportNotifier` runs in a provider (not a widget), so it continues while the user browses or
-opens the settings. Each PDF page becomes a page whose `backgroundImage` is the rendered page
-(`pdfx`). This is a stopgap until PDFs are stored and rendered by pdfium in Rust (D8, M6).
+opens the settings. The PDF is copied unchanged into the new note as a `pdf` block; each PDF page
+becomes a page with a `pdfBackground` (block ID, page index) in the PDF page's size (D8, M6).
+Only the page count and sizes are read (pdfium in Rust), so the import takes as long as copying
+the file. A password-protected PDF waits in the banner for its password; the note then stores a
+copy without encryption (R3-05).
 
 ```mermaid
 sequenceDiagram
     participant FM as File manager
-    participant PI as PdfImportNotifier
-    participant OD as OpenDocumentsNotifier
-    participant DN as DocumentNotifier
+    participant PI as importPdf
+    participant R as Rust (pdfium thread)
+    participant BR as BnfRepository
 
     FM->>PI: start(pdfPath)
-    PI->>PI: open PDF (pdfx), free name "x.bnf" / "x (1).bnf"
-    PI->>PI: createDocumentFile(empty document)
-    PI->>OD: open(notePath) → docID
-    loop each PDF page
-        PI->>PI: render at pdfPixelsPerPoint (≤ 8192 px side)
-        PI->>DN: modifyPages([page with backgroundImage]) + saveDoc
-        PI-->>FM: state.done = i (banner progress)
-    end
-    PI->>OD: close(docID)
+    PI->>R: pdfOpen(pdfPath, password?) → page sizes
+    Note over PI,R: password missing/wrong → banner asks, retry(password)
+    PI->>R: pdfSaveDecrypted (only with a password) → temp file
+    PI->>BR: create "x.bnf.import.tmp" + write(pages, pdfFiles: {id: pdf})
+    PI->>PI: rename to free name "x.bnf" / "x (1).bnf"
     PI-->>FM: finished (banner for 4 s) or error
 ```
+
+Pages are drawn by `PdfPageImages` (`rendering/pdf_pages.dart`), see the editor UI.
 
 ## Settings
 
@@ -108,7 +109,7 @@ flowchart LR
         E["Editor (renderer, selection highlight, …)"]
         DOC["Document (default page)"]
         STO["Storage (notes folder, backup)"]
-        DEV["Developer (debug mode, coarse overview, PDF resolution)"]
+        DEV["Developer (debug mode, coarse overview)"]
         AB["About (licenses)"]
     end
     pages --> SN["SettingsNotifier<br/>Settings (immutable)"]
