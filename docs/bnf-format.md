@@ -46,6 +46,14 @@ UTF-8 JSON object:
 | `defaultPage` | object          | `PageModel.toJson()` of the page template                |
 | `pageList`    | int[]           | page IDs in document order                               |
 | `pageHeights` | double[]        | page heights in mm, same order as `pageList`             |
+| `pageWidths`  | double[]        | page widths in mm, same order as `pageList`              |
+| `currentPage` | int             | position in `pageList` the document was left at          |
+| `view`        | object, optional| where the editor showed the document, see below          |
+
+`view` (`DocumentView`): `zoom` (1 = 1 logical px per mm), and `x`, `y`: the document point at
+the centre of the editor, in mm. `x` is measured from the pages' centre line, `y` from the top of
+the first page's frame (each page has a 12 mm gap above and below). Missing for a document that
+was never shown in the editor; it then opens at `currentPage`, at fit width.
 
 Page units are millimetres (A4 = 210 × 297).
 

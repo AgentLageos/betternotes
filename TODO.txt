@@ -1,7 +1,6 @@
 ------ TODO ------
 
 import pass-word protected pdf
-reopen document with last zoom and scroll of the document
 reopen app with last open documents
 remove need to click 'ok' in editor tool settings
 option for how many pages are currently loaded

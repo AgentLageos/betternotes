@@ -79,8 +79,8 @@ Grouped by how much a daily user would miss each one.
 - **Export and sharing.** Export copies `.bnf` files to a folder. There is no export to PDF or
   images, so notes can't be sent to anyone who doesn't use BetterNotes. (Lossless PDF export is
   under *Later / optional* in the roadmap.)
-- **Reopen where you left off**: last scroll position and zoom, the documents that were open.
-  Already in TODO.txt / PLANNED_FEATURES.txt.
+- **Reopen the documents that were open** when the app was closed. (Documents already reopen at
+  their last page, scroll position and zoom.)
 
 ### 2. PDFs
 - Imported PDF pages are flat images (pdfx stopgap): no text selection, no links, no search,
@@ -124,7 +124,7 @@ the ink, plus the PDF features the project was started for.
 2. PDF export: until it exists, notes can't leave the app.
 3. Text boxes.
 4. M6 PDFs including password-protected PDFs (already next on the roadmap).
-5. Quick wins: grid and dotted backgrounds, reopen at the last position, file manager
+5. Quick wins: grid and dotted backgrounds, reopen the last open documents, file manager
    thumbnails.
 
 OCR, audio, cloud sync and AI stay out of scope; the local, open-file approach is a deliberate

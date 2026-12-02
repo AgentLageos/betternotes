@@ -1417,7 +1417,7 @@ document). Reopening the last tabs on start and reordering tabs come later.
 - [~] **TB-03** Only a few documents loaded: setting "Loaded document tabs" (general settings,
   1–10, **default 5**, project owner 2026-11-30). Beyond it the document tab used longest ago (never
   the active one) is saved and closed but stays in the strip; shown again, it reopens at its page
-  and zoom/scroll (editor hands its matrix to `tabsProvider` when disposed). A file moved or
+  and zoom/scroll (since 2026-12-02 stored in the file for every document, see DV-01). A file moved or
   deleted meanwhile: message, the tab shows its file manager. Lowering the setting unloads at once.
   Measured on the tablet 2026-11-30 before deciding the default: dense perf test documents cost
   ~70–90 MB each when opened, ~150 MB after use; a PDF note only its loaded pages after M-01
@@ -1428,3 +1428,15 @@ document). Reopening the last tabs on start and reordering tabs come later.
   the strip), drag at once with a mouse (desktop). `ReorderableListView` in `TabStrip`,
   `TabsNotifier.moveTab`; the active tab and every tab's state stay. Checked on the tablet
   2026-12-02 (drag, tap to switch afterwards). Tests: `tabs_test.dart` (moveTab, long-press drag).
+
+## Feature benchmark items (docs/feature-benchmark.md)
+
+Started 2026-12-02, branch `feature/reopen-position`. The `.bnf` format may change without
+migration (the app is experimental, project owner 2026-12-02).
+
+- [~] **DV-01** Documents reopen where they were left: page, scroll position and zoom. Stored in
+  the metadata (`currentPage`, `view` = zoom and the document point at the editor's centre in mm,
+  so it fits other screen sizes and orientations); `open()` reads only that page, its neighbours
+  load while the editor already shows (reading the 3 dense perf pages kept the open spinner ~350 ms). Replaces the in-memory `TabView` of TB-03. Also: the red spacer above the loaded pages
+  only shows in debug mode. Tests: `tabs_test.dart` (reopen at page and view). To check on the
+  tablet by the project owner.

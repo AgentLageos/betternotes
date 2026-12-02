@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/document_store.dart';
 import '../models/page/document_model.dart';
+import '../models/page/document_view.dart';
 import '../models/page/page_model.dart';
 import '../rendering/decoded_images.dart';
 import 'document_notifier.dart';
@@ -15,7 +16,7 @@ import 'document_notifier.dart';
 /// Which tab shows which document is tracked by `tabsProvider` (tabs_notifier.dart).
 class OpenDocumentsNotifier extends Notifier<List<int>> {
   /// Documents read by [open] whose provider hasn't been built yet.
-  final Map<int, ({DocumentModel document, DocumentStore store})> _opened = {};
+  final Map<int, ({DocumentModel document, DocumentStore store, DocumentView? view})> _opened = {};
 
   /// Keeps each open document's (auto-disposing) provider alive until [close].
   final Map<int, ProviderSubscription<DocumentModel>> _keepAlive = {};
@@ -26,7 +27,9 @@ class OpenDocumentsNotifier extends Notifier<List<int>> {
   /// Opens the `.bnf` file at [path] and returns the new document's docID, or null if the file
   /// doesn't exist. Throws a [BnfFormatException] for invalid files.
   ///
-  /// Only the first pages are read here; the rest is loaded on demand.
+  /// The document opens at the page it was left on (`currentPage` in the metadata). Only that page
+  /// is read here; its neighbours in the loaded window start as placeholders and are read by
+  /// `DocumentNotifier.loadWindowPages` while the editor already shows, the rest on demand.
   Future<int?> open(String path) async {
     if (!await File(path).exists()) return null;
     print('open_documents: open: $path');
@@ -56,7 +59,11 @@ class OpenDocumentsNotifier extends Notifier<List<int>> {
       pageList = pageList.where((id) => !missing.contains(id)).toList();
     }
 
-    final pages = await store.loadPages(pageList.take(DocumentNotifier.lazyLoadRange + 1).toList());
+    final savedPage = (metadata['currentPage'] as num?)?.toInt() ?? 0;
+    final currentPage = pageList.isEmpty ? 0 : savedPage.clamp(0, pageList.length - 1);
+    const range = DocumentNotifier.lazyLoadRange;
+    final firstLoaded = (currentPage - range).clamp(0, pageList.length);
+    final pages = await store.loadPages([if (pageList.isNotEmpty) pageList[currentPage]]);
 
     // Files from before pageWidths: guess the first page's width. Each page's real size is
     // recorded when it loads (here and in DocumentNotifier.loadWindowPages) and saved with the
@@ -71,9 +78,17 @@ class OpenDocumentsNotifier extends Notifier<List<int>> {
       pageHeights[index] = page.pageHeight;
     }
 
+    final window = [
+      for (var i = firstLoaded; i < (currentPage + range + 1).clamp(0, pageList.length); i++)
+        pages.where((page) => page.pageID == pageList[i]).firstOrNull ??
+            PageModel(isTemp: true, pageID: pageList[i],     //placeholder in the page's real size
+                pageWidth: i < pageWidths.length ? pageWidths[i] : defaultPage.pageWidth,
+                pageHeight: i < pageHeights.length ? pageHeights[i] : defaultPage.pageHeight),
+    ];
+
     final document = DocumentModel(
       pathToFile: path,
-      pages: pages,
+      pages: window,
       docBackgroundColor: Colors.purpleAccent,
       defaultPage: defaultPage,
       author: metadata['author'] as String? ?? '?',
@@ -82,18 +97,20 @@ class OpenDocumentsNotifier extends Notifier<List<int>> {
       pageHeights: pageHeights,
       pageWidths: pageWidths,
       pageList: pageList,
+      currentPageIndex: currentPage,
     );
+    final opened = document.copyWith(placeholderHeight: document.pageTop(firstLoaded));
 
-    final docID = document.docID;
-    _opened[docID] = (document: document, store: store);
+    final docID = opened.docID;
+    _opened[docID] = (document: opened, store: store, view: DocumentView.fromJson(metadata['view']));
     _keepAlive[docID] = ref.listen(documentProvider(docID), (_, _) {});
     state = [...state, docID];
-    print('open_documents: open: docID=$docID, ${pageList.length} pages, loaded ${pages.length}');
+    print('open_documents: open: docID=$docID, ${pageList.length} pages, read ${pages.length}');
     return docID;
   }
 
   /// Hands the document read by [open] to its provider (called once, from its build).
-  ({DocumentModel document, DocumentStore store}) takeOpened(int docID) {
+  ({DocumentModel document, DocumentStore store, DocumentView? view}) takeOpened(int docID) {
     final opened = _opened.remove(docID);
     if (opened == null) throw StateError('Document $docID was not opened (or is closed)');
     return opened;
