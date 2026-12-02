@@ -3,8 +3,10 @@
 # the platform builds pick them up. The binaries are not in git (.gitignore); run this once after
 # cloning and in CI before building. Re-running is cheap: present files are kept.
 #
-# Source: https://github.com/bblanchon/pdfium-binaries (BSD-3-Clause / Apache-2.0, see
-# third_party/pdfium/LICENSE after running). The release is pinned and every archive is checked
+# Source: https://github.com/bblanchon/pdfium-binaries. pdfium and the libraries built into it are
+# under permissive licenses (BSD, MIT, Apache-2.0, FreeType License, ...). Their texts are in
+# assets/licenses/pdfium/ (committed, shown on the app's license page); this script refreshes them
+# from each archive it downloads, so updating RELEASE shows license changes in `git diff`. The release is pinned and every archive is checked
 # against its SHA-256; to update, change RELEASE and the sums together (and the pdfium API the
 # Rust bindings in rust/src/engine/pdf.rs use must still exist).
 #
@@ -13,7 +15,7 @@ set -euo pipefail
 
 RELEASE="chromium/8125"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-THIRD_PARTY="$ROOT/third_party/pdfium"
+LICENSES="$ROOT/assets/licenses/pdfium"
 
 # archive name | sha256 | file inside the archive | destination (relative to the repository)
 ENTRIES=(
@@ -50,9 +52,10 @@ for entry in "${ENTRIES[@]}"; do
   echo "pdfium: downloading $archive ($RELEASE)"
   curl -fsSL -o "$file" "https://github.com/bblanchon/pdfium-binaries/releases/download/${RELEASE/\//%2F}/pdfium-$archive.tgz"
   echo "$sum  $file" | sha256sum -c --quiet -
-  mkdir -p "$tmp/$archive" "$(dirname "$ROOT/$dest")" "$THIRD_PARTY"
-  tar -xzf "$file" -C "$tmp/$archive" "$inner" LICENSE
+  mkdir -p "$tmp/$archive" "$(dirname "$ROOT/$dest")" "$LICENSES"
+  tar -xzf "$file" -C "$tmp/$archive" "$inner" licenses LICENSE
   cp "$tmp/$archive/$inner" "$ROOT/$dest"
-  cp "$tmp/$archive/LICENSE" "$THIRD_PARTY/LICENSE"
+  cp "$tmp/$archive"/licenses/* "$LICENSES/"
+  cp "$tmp/$archive/LICENSE" "$LICENSES/pdfium-binaries.txt"
 done
 echo "pdfium: done"

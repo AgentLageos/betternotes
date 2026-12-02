@@ -18,6 +18,7 @@ import 'core/providers/global_providers.dart';
 
 
 import 'core/providers/platform_notifier.dart';
+import 'package:frognotes/core/utils/native_licenses.dart';
 
 
 
@@ -50,6 +51,7 @@ Future<StartupConfig> loadStartupConfig() async {
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  registerNativeLicenses();       //pdfium and the libraries in it, on the license page
   await RustLib.init();          //loads the Rust library (fn_renderer: meshes for the mesh renderer)
   print('main: Rust library ${rendererVersion()}');
   final config = await loadStartupConfig();
