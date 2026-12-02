@@ -6,11 +6,28 @@ A small hand-writing application for note management, focusing on usability and 
 - **Editor**: A document editor with support for various page types.
 - **File Manager**: Organize your notes in folders and move them as you wish.
 - **Localization**: Multi-language support (i18n). Currently only German and English.
-- **Cross-Platform**: Can be run on any Platform.
+- **Platforms**: Android and Linux are the main targets. Windows works; macOS and iOS build but get
+  little testing. Web is not supported yet (`.bnf` files use 64-bit integers, which dart2js can't read).
 
-## Installation
+## Downloads
 
-1. Make sure you have [Flutter](https://docs.flutter.dev/get-started/install) installed.
+Releases on the [Releases page](https://github.com/AgentLageos/frognotes/releases) contain:
+- **Android**: `.apk`
+- **Linux** (x64, glibc 2.39 or newer): `.tar.gz`; unpack it and run `frognotes/frognotes`
+- **Windows** (x64): `.zip`; unzip it and run `frognotes\frognotes.exe`. Unsigned, so SmartScreen warns on the first start.
+
+An unsigned iOS `.ipa` for sideloading can be built manually in GitHub Actions (**Actions > ios > Run workflow**).
+It isn't attached to releases.
+
+## Building from source
+
+1. Install [Flutter](https://docs.flutter.dev/get-started/install) (CI uses the version in `FLUTTER_VERSION` in
+   `.github/workflows/build.yml`) and [Rust](https://rustup.rs). The renderer in `rust/` is compiled by cargokit
+   as part of every Flutter build.
+   - Android: also add the Rust targets:
+     `rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android`
+   - Linux: also install `clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libstdc++-12-dev`
+     (Debian/Ubuntu package names).
 2. Clone the repository:
    ```bash
    git clone https://github.com/AgentLageos/frognotes.git
@@ -33,16 +50,19 @@ A small hand-writing application for note management, focusing on usability and 
 ## Libraries Used
 This project utilizes several open-source packages, including:
 - [Flutter Riverpod](https://pub.dev/packages/flutter_riverpod) - State Management
-- [GoRouter](https://pub.dev/packages/go_router) - Navigation & Routing
 - [Shared Preferences](https://pub.dev/packages/shared_preferences) - Local data storage
 - [Path Provider](https://pub.dev/packages/path_provider) - File path management
 - [File Picker](https://pub.dev/packages/file_picker) - File selection
 - [Permission Handler](https://pub.dev/packages/permission_handler) - Permission management
 - [Intl](https://pub.dev/packages/intl) - Localization
+- [flutter_rust_bridge](https://pub.dev/packages/flutter_rust_bridge) - Dart ↔ Rust bindings for the renderer
+- [pdfx](https://pub.dev/packages/pdfx) - PDF import
+- [Image Picker](https://pub.dev/packages/image_picker) - Image import
+- [archive](https://pub.dev/packages/archive) - Zip archives
+- [flutter_colorpicker](https://pub.dev/packages/flutter_colorpicker) - Colour picker
+- [Package Info Plus](https://pub.dev/packages/package_info_plus) - App version info
 
 A full list of all licenses can be found within the app under **Settings > About > Open Source Licenses**.
-
-
 
 ## License
 This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
