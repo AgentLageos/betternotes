@@ -37,6 +37,10 @@ class PenTool extends Tool{
   AutoLine autoLine; //if and how the pen is able to create straight lines: "DISABLED" : no straight lines, "hold": straight line will be created when puttingpen down and holding still, "detectStraight": draws line when handdrawn line is straight enough
   bool straightLineXYAlign; //when enabled, straight that are almost parallel to x or y axis will be aligned, only works when autoLine is enabled
 
+  /// Holding the pen still at the end of a stroke turns a drawn line, rectangle, triangle,
+  /// circle or ellipse into a clean one (see `recognizeShape`).
+  bool shapeRecognition;
+
 
   PenTool({
     Color? color,
@@ -47,13 +51,15 @@ class PenTool extends Tool{
     PenType? penType,
     AutoLine? autoLine,
     bool? straightLineXYAlign,
+    bool? shapeRecognition,
     super.toolID,
   })
       : color = color ?? Colors.black,
         width = width ?? 0.4,
         penType = penType ?? PenType.normal,
         autoLine = autoLine ?? AutoLine.disabled,
-        straightLineXYAlign = straightLineXYAlign ?? true
+        straightLineXYAlign = straightLineXYAlign ?? true,
+        shapeRecognition = shapeRecognition ?? false
   ;
 
   PenTool copyWith({
@@ -65,6 +71,7 @@ class PenTool extends Tool{
     PenType? penType,
     AutoLine? autoLine,
     bool? straightLineXYAlign,
+    bool? shapeRecognition,
     int? toolID
   }) {
     return PenTool(
@@ -74,6 +81,7 @@ class PenTool extends Tool{
         penType: penType ?? this.penType,
         autoLine: autoLine ?? this.autoLine,
         straightLineXYAlign: straightLineXYAlign ?? this.straightLineXYAlign,
+        shapeRecognition: shapeRecognition ?? this.shapeRecognition,
         toolID: toolID ?? this.toolID
 
     );
@@ -90,6 +98,7 @@ class PenTool extends Tool{
     'penType': penType.toJson(),
     'autoLine': autoLine.toJson(),
     'straightLineXYAlign': straightLineXYAlign,
+    'shapeRecognition': shapeRecognition,
   };
 
   factory PenTool.fromJson(Map<String, dynamic> json) => PenTool(
@@ -99,6 +108,7 @@ class PenTool extends Tool{
     penType: PenTypeExtension.fromJson(json['penType']),
     autoLine: AutoLineExtension.fromJson(json['autoLine']),
     straightLineXYAlign: json['straightLineXYAlign'],
+    shapeRecognition: json['shapeRecognition'] as bool?,
   );
 
   @override

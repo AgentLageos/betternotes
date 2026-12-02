@@ -147,6 +147,8 @@
       "hold_for_line": "Halten für Linie",
       "align_xy": "Ausrichten nach XY",
       "lines_will_tend_to" : "Linien tendieren parallel zu XY zu verlaufen",
+      "shape_recognition": "Formerkennung",
+      "shape_recognition_hint": "Stift am Ende eines Strichs still halten, um Linien, Rechtecke, Dreiecke und Kreise in saubere Formen umzuwandeln",
       "input": "Eingabe",
       "draw_with_finger": "Mit Finger zeichnen",
 
