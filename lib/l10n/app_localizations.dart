@@ -839,6 +839,18 @@ abstract class AppLocalizations {
   /// **'Lines will tend to run parallel to XY'**
   String get lines_will_tend_to;
 
+  /// No description provided for @shape_recognition.
+  ///
+  /// In en, this message translates to:
+  /// **'Shape Recognition'**
+  String get shape_recognition;
+
+  /// No description provided for @shape_recognition_hint.
+  ///
+  /// In en, this message translates to:
+  /// **'Hold the pen still at the end of a stroke to turn lines, rectangles, triangles and circles into clean shapes'**
+  String get shape_recognition_hint;
+
   /// No description provided for @input.
   ///
   /// In en, this message translates to:
