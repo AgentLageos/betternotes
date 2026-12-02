@@ -197,13 +197,6 @@ class SettingsNotifier extends Notifier<Settings> {
     await file.writeAsString(jsonEncode(config), flush: true,);
   }
 
-  Future<void> setPdfPixelsPerPoint(int value) async {
-    state = state.copyWith(pdfPixelsPerPoint: value);
-    final config = await loadConfig();
-    config['pdfPixelsPerPoint'] = value;
-    await file.writeAsString(jsonEncode(config), flush: true,);
-  }
-
 
   Future<void> setDebugMode(bool value) async {
     state = state.copyWith(debugMode: value);
@@ -321,9 +314,6 @@ class SettingsNotifier extends Notifier<Settings> {
       showPageNumbers: config['showPageNumbers'] != false,
       pageNumberColor: config['pageNumberColor'] is int ? Color(config['pageNumberColor']) : null,
       coarseOverview: config['coarseOverview'] == true,
-      pdfPixelsPerPoint: Settings.pdfResolutions.contains(config['pdfPixelsPerPoint'])
-          ? config['pdfPixelsPerPoint'] as int
-          : Settings.defaultPdfPixelsPerPoint,
       loadedDocumentTabs: Settings.loadedDocumentTabsChoices.contains(config['loadedDocumentTabs'])
           ? config['loadedDocumentTabs'] as int
           : Settings.defaultLoadedDocumentTabs,

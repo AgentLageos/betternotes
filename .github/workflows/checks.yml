@@ -39,6 +39,8 @@ jobs:
       - run: flutter analyze --no-fatal-infos
       - run: cargo build --release --locked
         working-directory: rust
+      # pdfium for the PDF tests (pdf_import_test).
+      - run: tool/fetch_pdfium.sh linux
       - run: flutter test
 
   rust:
@@ -52,6 +54,9 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: rust
+      # pdfium for the PDF engine tests (they pass without it, testing nothing).
+      - run: tool/fetch_pdfium.sh linux
+        working-directory: .
       - run: cargo test --locked
 
   # Fails if lib/src/rust or rust/src/frb_generated.rs were not regenerated after an API change.

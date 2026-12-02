@@ -94,7 +94,8 @@ flowchart TB
     subgraph DrawerWidget
         direction TB
         subgraph PageLayer["RepaintBoundary: PagePainter — repaints when page, meshes/tiles or erased strokes change"]
-            P1["background line pattern"] --> P2["background image (PDF page), images<br/>(decoded pictures from DecodedImages)"]
+            P0["PDF page (PdfPageImages: base + zoom detail)"] --> P1
+            P1["background line pattern"] --> P2["background image, images<br/>(decoded pictures from DecodedImages)"]
             P2 --> P3["markers: page markers + live markers,<br/>one layer per colour (no darker overlaps)"]
             P3 --> P4["ink"]
         end
@@ -106,7 +107,16 @@ flowchart TB
     PageLayer --> LiveLayer
 ```
 
-- Images (PDF page backgrounds too) keep only their file bytes (`ImageModel.bytes`). The decoded
+- PDF backgrounds (M6): `PdfPageImages` (`rendering/pdf_pages.dart`) per page widget holds a
+  *base* picture of the whole page at fit-width resolution for this screen (≤ 16 M pixels) and,
+  while zoomed in more than 1.2× beyond it, a *detail* picture of the visible part of the page at
+  the screen's resolution. Detail is rendered 150 ms after zooming/scrolling rests (one render at
+  a time, newer requests replace waiting ones); the base picture shows meanwhile. The editor
+  passes its transformation controller down as `EditorViewport`; the page finds its visible part
+  with `getTransformTo(null)`. Rendering runs on Rust's pdfium thread, which reads the PDF block
+  straight from the `.bnf` (`PdfDocumentPdfs`, reopened after a compaction moved the block).
+  Pictures are freed when the page leaves the loaded window.
+- Images keep only their file bytes (`ImageModel.bytes`). The decoded
   pictures live in `DecodedImages` (`rendering/decoded_images.dart`): each open document pins the
   images of its loaded pages (decoded ahead, kept); pictures of pages that left the window stay
   in a 64 MB reserve for scrolling back, then are freed with `dispose()`; closing a document frees

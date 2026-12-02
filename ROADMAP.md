@@ -46,7 +46,7 @@ status when work is done, and record new decisions in the "Decisions" section.
 | D5 | **(replaced 2026-11-26 by D15)** Rust returns RGBA pixel buffers; Dart creates `ui.Image` via `decodeImageFromPixels`. No external textures for now. | Works on all platforms incl. web, no platform glue. With CPU rasterization the GPU upload is needed anyway, so textures would gain little. |
 | D6 | **(replaced 2026-11-26 by D15)** Rasterizer: `tiny-skia` (CPU only). | GPU stacks are unreliable, especially on Linux. Tiles parallelize well on CPU. |
 | D7 | Rust draws everything, including the stroke currently being drawn. | Same code for live and committed strokes, so no visible switch from vector to raster. Gated by a latency measurement (R2-04). |
-| D8 | Imported PDFs are stored as original bytes inside the `.bnf` and rendered on demand by pdfium (`pdfium-render`) in Rust. | Text/vector information preserved, sharp at every zoom, instant import, small saves, lossless PDF export later. pdfium is BSD/Apache (compatible with MIT); MuPDF (AGPL) and Poppler (GPL) are not. |
+| D8 | Imported PDFs are stored as original bytes inside the `.bnf` and rendered on demand by pdfium in Rust (own bindings of the few functions used, loaded with `libloading`; prebuilt binaries from pdfium-binaries via `tool/fetch_pdfium.sh`, 2026-12-02). | Text/vector information preserved, sharp at every zoom, instant import, small saves, lossless PDF export later. pdfium is BSD/Apache (compatible with MIT); MuPDF (AGPL) and Poppler (GPL) are not. |
 | D9 | `.bnf` stays an append-only block store with an index, generalized to typed entries (page / pdf / image). | The existing lazy-loading design fits embedded blobs naturally. |
 | D10 | Rust code documented at a medium level: the Dart/Rust API is explained, internals get normal comments. | |
 | D11 | **(suspended, to be rediscussed)** The whole editor canvas is drawn by Rust, including the stroke being drawn, selections, previews and images. Flutter only draws UI chrome (toolbars, menus, dialogs). Supersedes the staged R1/R2 split. | Wet and dry ink must come from one renderer, or the handoff at pen-up is visible (found in the R1-06 texture spike). See `docs/renderer-design.md`. |
@@ -1020,20 +1020,36 @@ thread; R7-05 passes with **~8k-vertex chunks**.
 
 ### M6: PDFs (right after the stroke renderer)
 
-- [ ] **R3-01** Embedded PDF blocks in `.bnf` v2 (`pdf` entry type). Import copies the PDF once;
-  pages store a background reference `(pdfBlockId, pageNumber)`. Page background becomes one of:
-  none / image / pdf page, plus optional line pattern.
-- [ ] **R3-02** Page size from the PDF page's crop box in mm; handle `/Rotate` and crop box offset.
-- [ ] **R3-03** pdfium in Rust on a dedicated thread: base image per page (never removed) plus
-  sharper tiles (~1024 px) for zoomed-in areas. Ship prebuilt pdfium binaries per platform.
-  Gate first (real PDF on the tablet): no blank areas over seen pages, sharp shortly after zoom
-  ends, no lost frames while pinching.
-- [ ] **R3-04** Import becomes instant (only page count and sizes are read). Resolves TODO items
-  "import pdf without loading the entire file / progress screen" and "temp pages while loading
-  are always A4".
-- [ ] **R3-05** Password-protected PDFs (from TODO.txt). Open decision: ask for the password on
-  every open, or store the PDF decrypted inside the `.bnf`.
-- [ ] **R3-06** Remove `pdfx` (it doesn't support Linux anyway).
+Built 2026-12-02 on branch `feature/reopen-position` (project owner: "lets introduce the proper pdf
+import"). Checked on the tablet: `systh_teil_1.pdf` (369 pages, 22.6 MB) imports in ~2 s (before:
+every page rendered at import), opens and scrolls with the pages rendered by pdfium. Zoom detail
+still to check by the project owner. Tests: `pdf_import_test.dart` (real pdfium: import, sizes,
+pixels, compaction, password), `pdf_import_banner_test.dart`, Rust `engine::pdf` tests.
+
+- [~] **R3-01** Embedded PDF blocks in `.bnf` v2 (`pdf` entry type, streamed in from the file).
+  Pages store a PDF background `(pdfBlockID, pageIndex)`; background kind byte: none / image /
+  PDF page. Page blocks list the PDF block with their image blocks, so compaction on close drops
+  a PDF no page uses (`docs/bnf-format.md`).
+- [~] **R3-02** Page size from pdfium's page size (after `/Rotate` and crop box), in mm. pdfium's
+  `FPDF_RenderPageBitmap` applies rotation and crop box when drawing.
+- [~] **R3-03** pdfium in Rust on a dedicated thread (`rust/src/engine/pdf.rs`), reading the PDF
+  block by byte range from the `.bnf` (custom file access). Per page a base picture at fit-width
+  resolution, plus one detail picture of the visible part at screen resolution once zoomed in
+  >1.2× beyond it (rendered 150 ms after zoom/scroll rests). Simpler than the planned ~1024 px tile
+  grid; tiles only if the detail render turns out too slow on the tablet. Gate still to check on
+  the tablet (no blank areas, sharp shortly after zoom ends, no lost frames while pinching).
+  Shipped binaries: Android arm64/arm/x64 (`jniLibs`), Linux x64 and Windows x64 (bundle). APK
+  +18 MB. macOS/iOS: not yet (the import says it isn't available).
+- [~] **R3-04** Import is instant: page count and sizes only, the PDF copied as is, the note
+  written under a temporary name and renamed when complete. The banner shows a running import
+  without page progress.
+- [~] **R3-05** Password-protected PDFs: the banner asks for the password (again if wrong); the
+  note stores the PDF without encryption (pdfium `FPDF_SaveAsCopy` with `FPDF_REMOVE_SECURITY`),
+  so it opens without asking (decided 2026-12-02, recommended in the discussion before).
+- [~] **R3-06** `pdfx` removed, and with it the developer setting "PDF import resolution".
+- [ ] **R3-07** Text selection, links and search in PDFs via pdfium's text API (from "Later").
+- [ ] **R3-08** Fonts not embedded in a PDF: pdfium only finds system fonts on desktop Linux;
+  check Android with such a PDF.
 
 ### M7: Other platforms
 
@@ -1051,7 +1067,6 @@ thread; R7-05 passes with **~8k-vertex chunks**.
 - Highlighter (choose and measure the transparency technique first, design doc §4.6).
 - Partial eraser (cut strokes where the eraser passes).
 - Lossless PDF export: copy the original PDF pages and draw strokes on top as vectors.
-- Text search and selection in PDFs via pdfium's text API.
 - Move `.bnf` reading/writing into Rust (Rust already holds page data).
 
 ### Notes on the done items (tile renderer, R0/R1)

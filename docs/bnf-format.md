@@ -62,7 +62,7 @@ Page units are millimetres (A4 = 210 × 297).
 ```
 u32 count
 count × entry (25 bytes):
-  0   u8   type        1 = page, 2 = pdf (reserved, R3-01), 3 = image
+  0   u8   type        1 = page, 2 = pdf, 3 = image
   1   u64  id          page ID, or content ID for images
   9   u64  offset      offset of the block
   17  u64  length      length of the block data
@@ -74,8 +74,8 @@ pages the undo history may still need); they are dropped when the document is cl
 ### Page block
 
 ```
-u32   imageCount
-u64   imageIDs[imageCount]     image blocks this page uses (for compaction)
+u32   blockCount
+u64   blockIDs[blockCount]     image and PDF blocks this page uses (for compaction)
 u8[]  page data                (PageModel.encode)
 ```
 
@@ -90,8 +90,14 @@ u32  n,  f64[n] horizontalSpaces
 u32  n,  n × (u64 length, stroke)          strokes
 u32  n,  n × (u64 length, stroke)          background strokes
 u32  n,  n × image placement (56 bytes)    images
-u8   hasBackgroundImage (0/1), then one image placement if 1
+u8   background kind, then:
+       0  nothing
+       1  one image placement (56 bytes)
+       2  PDF page: u64 PDF block ID, u32 page index (0-based)
 ```
+
+A PDF background fills the page; the page's size is the PDF page's shown size (after its
+rotation and crop box), set at import.
 
 Stroke (`Stroke.toBytes`): see `stroke.dart`.
 
@@ -106,6 +112,13 @@ Image placement (56 bytes):
 40  u64  imageID     identity of this placement (for undo, selection)
 48  u64  blockID     id of the image block with the picture
 ```
+
+### PDF block
+
+The PDF exactly as imported, or for a password-protected PDF a copy without encryption (saved by
+pdfium at import, so the note opens without the password). The block ID is a random ID
+(`IdGenerator`). pdfium reads the PDF straight from the `.bnf` by byte range; it is never loaded
+into memory as a whole.
 
 ### Image block
 
@@ -132,10 +145,12 @@ are copied in 1 MiB chunks. Block offsets change.
 
 - **While a document is open** (automatic, after a save): runs when garbage is at least 50% of
   the file and at least 256 KiB. All indexed pages are kept.
-- **When a document is closed**: pages not in `pageList` and images no remaining page uses are
-  dropped. Runs when this frees at least 10% of the file.
+- **When a document is closed**: pages not in `pageList` and images and PDFs no remaining page
+  uses are dropped. Runs when this frees at least 10% of the file.
+
+PDF blocks are written by streaming the source file in 1 MiB chunks, like compaction copies
+blocks.
 
 ## Not yet supported
 
-- `pdf` entries (R3-01): embedded original PDF bytes, rendered by pdfium.
 - Web: `getUint64/setUint64` are not supported by dart2js.

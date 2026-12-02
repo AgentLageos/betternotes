@@ -81,6 +81,14 @@ install(FILES "${FLUTTER_ICU_DATA_FILE}" DESTINATION "${INSTALL_BUNDLE_DATA_DIR}
 install(FILES "${FLUTTER_LIBRARY}" DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"
   COMPONENT Runtime)
 
+# pdfium, loaded at runtime for PDFs (M6); from tool/fetch_pdfium.sh.
+set(PDFIUM_LIBRARY "${CMAKE_CURRENT_SOURCE_DIR}/../third_party/pdfium/win-x64/pdfium.dll")
+if(NOT EXISTS "${PDFIUM_LIBRARY}")
+  message(FATAL_ERROR "pdfium missing: run tool/fetch_pdfium.sh windows")
+endif()
+install(FILES "${PDFIUM_LIBRARY}" DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"
+  COMPONENT Runtime)
+
 if(PLUGIN_BUNDLED_LIBRARIES)
   install(FILES "${PLUGIN_BUNDLED_LIBRARIES}"
     DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"

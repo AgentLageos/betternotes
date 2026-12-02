@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -8,6 +9,7 @@ import '../models/page/document_model.dart';
 import '../models/page/document_view.dart';
 import '../models/page/page_model.dart';
 import '../rendering/decoded_images.dart';
+import '../rendering/pdf_pages.dart';
 import 'document_notifier.dart';
 
 /// The open documents (their docIDs, in opening order). Opening reads the file and creates the
@@ -138,6 +140,7 @@ class OpenDocumentsNotifier extends Notifier<List<int>> {
       _keepAlive.remove(docID)?.close();
       notifier.renderer.closeDocument(docID);
       DecodedImages.instance.release(docID);     //its pictures won't be shown again
+      unawaited(PdfDocuments.close(docID));
       state = state.where((id) => id != docID).toList();
     }
   }

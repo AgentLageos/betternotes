@@ -22,8 +22,9 @@ these.
   `.bnf` files are read by range instead of whole, so page count doesn't limit the app.
 - The GPU mesh renderer (Rust) keeps strokes sharp at every zoom level, with no blurry tiles
   while zooming, also on dense pages.
-- PDF import runs in the background with progress, so the app stays usable during large
-  imports. (Instant import, without rendering every page up front, comes with M6.)
+- PDF import is instant: the PDF is stored unchanged inside the note and pages are rendered by
+  pdfium when shown, sharp at every zoom. A 369-page, 22.6 MB PDF imports in about 2 s on the
+  tablet. Password-protected PDFs import too (asked once).
 
 ### Your files stay your files
 - Notes are plain files in plain folders on disk, in a notes folder the user picks, not in a
@@ -83,9 +84,8 @@ Grouped by how much a daily user would miss each one.
   their last page, scroll position and zoom.)
 
 ### 2. PDFs
-- Imported PDF pages are flat images (pdfx stopgap): no text selection, no links, no search,
-  slow import. M6 (pdfium in Rust) addresses most of this.
-- **Password-protected PDFs** (R3-05). One of the reasons the project exists, still open.
+- No text selection, links or search in imported PDFs yet. The original PDF is stored in the note
+  now (M6), so these build on pdfium's text API without format changes.
 
 ### 3. Page variety
 - Backgrounds are lined only (spacing, line width, colour). Expected: grid, dotted, Cornell,

@@ -1,5 +1,6 @@
 
 import 'package:frognotes/core/utils/perf_log.dart';
+import 'dart:async';
 import 'dart:ui' as ui;
 
 import 'package:frognotes/core/utils/draw_strokes.dart';
@@ -17,6 +18,7 @@ import '../models/page/tile.dart';
 import '../rendering/page_tiles.dart';
 import '../rendering/mesh_page_renderer.dart';
 import '../rendering/decoded_images.dart';
+import '../rendering/pdf_pages.dart';
 import '../rendering/pencil_grain.dart';
 import 'laser_trail.dart';
 import '../editing/line_curve.dart';
@@ -124,6 +126,84 @@ class DrawerWidgetState extends ConsumerState<DrawerWidget> {
   /// Hidden stroke IDs last sent to Rust.
   Set<int> _hidden = const {};
 
+  // ============================================================
+  // PDF background (M6)
+  // ============================================================
+
+  /// Pictures of the page's PDF background, while it has one.
+  PdfPageImages? _pdf;
+  Listenable? _viewport;
+  Timer? _detailTimer;
+
+  /// Detail is rendered once zooming/scrolling has rested this long.
+  static const _detailDelay = Duration(milliseconds: 150);
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final viewport = EditorViewport.of(context);
+    if (!identical(viewport, _viewport)) {
+      _viewport?.removeListener(_viewChanged);
+      _viewport = viewport;
+      viewport?.addListener(_viewChanged);
+    }
+  }
+
+  /// The pictures for [page]'s PDF background (null without one); the base picture is rendered for
+  /// fit-width zoom on this screen.
+  PdfPageImages? _pdfFor(PageModel page) {
+    final background = page.pdfBackground;
+    final current = _pdf;
+    if (current != null && current.background == background && current.pageSize == Size(page.pageWidth, page.pageHeight)) {
+      return current;
+    }
+    current?.dispose();
+    _pdf = null;
+    if (background == null) return null;
+    final store = ref.read(documentProvider(docID).notifier).store;
+    final pdf = _pdf = PdfPageImages(pdfs: PdfDocuments.of(docID, store), background: background,
+        pageSize: Size(page.pageWidth, page.pageHeight));
+    final screen = MediaQuery.sizeOf(context).width * MediaQuery.devicePixelRatioOf(context);
+    unawaited(pdf.ensureBase(screen / page.pageWidth));
+    WidgetsBinding.instance.addPostFrameCallback((_) => _updateDetail());     //opened zoomed in
+    return pdf;
+  }
+
+  void _viewChanged() {
+    if (_pdf == null) return;
+    _detailTimer?.cancel();
+    _detailTimer = Timer(_detailDelay, _updateDetail);
+  }
+
+  /// Asks for detail of the part of the page on screen at the current zoom.
+  void _updateDetail() {
+    final pdf = _pdf;
+    if (pdf == null || !mounted) return;
+    final box = context.findRenderObject();
+    if (box is! RenderBox || !box.attached || !box.hasSize) return;
+    final toScreen = box.getTransformTo(null);
+    final pageRect = Offset.zero & pdf.pageSize;
+    final screen = Offset.zero & MediaQuery.sizeOf(context);
+    final visibleOnScreen = MatrixUtils.transformRect(toScreen, pageRect).intersect(screen);
+    if (visibleOnScreen.isEmpty || visibleOnScreen.width <= 0 || visibleOnScreen.height <= 0) {
+      pdf.showDetail(Rect.zero, 0);
+      return;
+    }
+    final toPage = Matrix4.tryInvert(toScreen);
+    if (toPage == null) return;
+    final visible = MatrixUtils.transformRect(toPage, visibleOnScreen).intersect(pageRect);
+    final pxPerMm = toScreen.getMaxScaleOnAxis() * MediaQuery.devicePixelRatioOf(context);
+    pdf.showDetail(visible, pxPerMm);
+  }
+
+  @override
+  void dispose() {
+    _detailTimer?.cancel();
+    _viewport?.removeListener(_viewChanged);
+    _pdf?.dispose();
+    super.dispose();
+  }
+
   /// Strokes being erased or moved by a selection are drawn as active strokes (or not at all), so
   /// the page meshes must not contain them.
   void _updateHidden(List<Stroke> erasedStrokes) {
@@ -171,6 +251,7 @@ class DrawerWidgetState extends ConsumerState<DrawerWidget> {
                 hiddenImageIDs: {for (final image in widget.erasedImages) image.imageID},
                 page: page,
                 debugMode: debugMode,
+                pdf: _pdfFor(page),
               ),
             ),
           ),
@@ -238,6 +319,8 @@ class PagePainter extends CustomPainter {
   final int docID;
   /// The live markers when this painter was created (a rebuild that changed them repaints).
   final List<Stroke> _liveMarkers;
+  /// The page's PDF background, drawn under everything else (repaints when its pictures change).
+  final PdfPageImages? pdf;
 
   PagePainter({
     required this.tiles,
@@ -250,14 +333,16 @@ class PagePainter extends CustomPainter {
     this.hiddenImageIDs = const {},
     required this.page,
     required this.debugMode,
+    this.pdf,
   }) : _liveMarkers = live?.markers() ?? const [],
        // the grain: pencil chunks drawn plain until their texture is ready (ET-04)
        // decoded images: pages repaint when a picture is ready
-       super(repaint: Listenable.merge([meshes, live?.markerChanges, if (meshes != null) PencilGrain.instance, DecodedImages.instance]));
+       super(repaint: Listenable.merge([meshes, live?.markerChanges, if (meshes != null) PencilGrain.instance, DecodedImages.instance, pdf]));
 
   @override
   void paint(Canvas canvas, Size size) {
     PerfLog.count('page paint');
+    pdf?.paint(canvas);                           //PDF page under everything
     meshes?.paintBackground(canvas);              //background (line pattern)
     _paintTileBackgrounds(canvas);
     _paintImages(canvas);                         //images lie between background and ink
@@ -369,6 +454,7 @@ class PagePainter extends CustomPainter {
       !identical(tiles, oldDelegate.tiles) ||
       tilesVersion != oldDelegate.tilesVersion ||
       !identical(meshes, oldDelegate.meshes) ||
+      !identical(pdf, oldDelegate.pdf) ||
       debugMode != oldDelegate.debugMode ||
       !_sameStrokes(_liveMarkers, oldDelegate._liveMarkers) ||
       !setEquals(hiddenImageIDs, oldDelegate.hiddenImageIDs) ||

@@ -5,12 +5,17 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// Import state set by the test (the real import needs pdfx's native plugin; checked on the device).
+/// Import state set by the test (the import itself: pdf_import_test.dart).
 class _FakeImport extends PdfImportNotifier {
   @override
   PdfImportState? build() => null;
 
   void set(PdfImportState? value) => state = value;
+
+  String? password;
+
+  @override
+  void retry(String password) => this.password = password;
 }
 
 void main() {
@@ -39,11 +44,11 @@ void main() {
     await pumpBanner(tester);
     expect(find.byType(LinearProgressIndicator), findsNothing);
 
-    fake.set(const PdfImportState(name: 'book.pdf', done: 30, total: 300));
+    fake.set(const PdfImportState(name: 'book.pdf', path: '/x/book.pdf'));
     await tester.pump();
-    expect(find.textContaining('book.pdf: 30 / 300 pages'), findsOneWidget);
+    expect(find.textContaining('Importing book.pdf'), findsOneWidget);
     expect(find.textContaining('Keep the app open'), findsOneWidget);
-    expect(tester.widget<LinearProgressIndicator>(find.byType(LinearProgressIndicator)).value, 0.1);
+    expect(find.byType(LinearProgressIndicator), findsOneWidget);
 
     await tester.tap(find.text('open'));
     await tester.pump();
@@ -53,7 +58,7 @@ void main() {
 
   testWidgets('a finished import shows a message that can be closed and blocks nothing', (tester) async {
     await pumpBanner(tester);
-    fake.set(const PdfImportState(name: 'book.pdf', done: 300, total: 300, finished: true, notePath: 'x'));
+    fake.set(const PdfImportState(name: 'book.pdf', path: '/x/book.pdf', finished: true, notePath: 'x'));
     await tester.pump();
     expect(find.text('Imported book.pdf'), findsOneWidget);
     expect(find.byType(LinearProgressIndicator), findsNothing);
@@ -68,9 +73,29 @@ void main() {
 
   testWidgets('a failed import shows the error', (tester) async {
     await pumpBanner(tester);
-    fake.set(PdfImportState(name: 'book.pdf', total: 300, error: StateError('broken')));
+    fake.set(PdfImportState(name: 'book.pdf', path: '/x/book.pdf', error: StateError('broken')));
     await tester.pump();
     expect(find.textContaining('broken'), findsOneWidget);
     expect(find.byIcon(Icons.close), findsOneWidget);
+  });
+
+  testWidgets('a protected PDF asks for its password and continues with it', (tester) async {
+    await pumpBanner(tester);
+    fake.set(const PdfImportState(name: 'book.pdf', path: '/x/book.pdf', needsPassword: true));
+    await tester.pump();
+    expect(find.text('book.pdf is password-protected.'), findsOneWidget);
+    await tester.tap(find.text('open'));
+    expect(blocked, isFalse, reason: 'nothing runs while waiting for the password');
+
+    await tester.tap(find.text('Enter password'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'secret');
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    expect(fake.password, 'secret');
+
+    fake.set(const PdfImportState(name: 'book.pdf', path: '/x/book.pdf', needsPassword: true, wrongPassword: true));
+    await tester.pump();
+    expect(find.text('Wrong password for book.pdf.'), findsOneWidget);
   });
 }

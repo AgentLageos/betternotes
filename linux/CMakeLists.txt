@@ -106,6 +106,14 @@ foreach(bundled_library ${PLUGIN_BUNDLED_LIBRARIES})
     COMPONENT Runtime)
 endforeach(bundled_library)
 
+# pdfium, loaded at runtime for PDFs (M6); from tool/fetch_pdfium.sh.
+set(PDFIUM_LIBRARY "${CMAKE_CURRENT_SOURCE_DIR}/../third_party/pdfium/linux-x64/libpdfium.so")
+if(NOT EXISTS "${PDFIUM_LIBRARY}")
+  message(FATAL_ERROR "pdfium missing: run tool/fetch_pdfium.sh linux")
+endif()
+install(FILES "${PDFIUM_LIBRARY}" DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"
+  COMPONENT Runtime)
+
 # Copy the native assets provided by the build.dart from all packages.
 set(NATIVE_ASSETS_DIR "${PROJECT_BUILD_DIR}native_assets/linux/")
 install(DIRECTORY "${NATIVE_ASSETS_DIR}"

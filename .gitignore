@@ -64,3 +64,7 @@ app.*.map.json
 
 # Exceptions to above
 !/android/gradle-wrapper.jar
+
+# pdfium binaries, downloaded by tool/fetch_pdfium.sh
+/third_party/pdfium/
+/android/app/src/main/jniLibs/*/libpdfium.so
