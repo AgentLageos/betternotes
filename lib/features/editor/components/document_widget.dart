@@ -42,8 +42,9 @@ class DocumentWidgetState extends ConsumerState<DocumentWidget> {
 
     return Column(
         children: [
+          // Space of the pages above the loaded window; marked red in debug mode.
           SizedBox(height: doc.placeholderHeight, width: 100, child:
-          ColoredBox(color: Colors.red,)
+            ref.watch(settingsProvider.select((s) => s.debugMode)) ? const ColoredBox(color: Colors.red) : null,
           ),
 
           for (int i = 0; i < pages.length; i++)

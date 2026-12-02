@@ -1,6 +1,5 @@
 planned features that should come after the fixes in a separate branch
 
 better filemanager with different way to display files, including doc thumbnails (from first or current page)
-open documents at last position
 import password protected pdfs
 setting for how many sites of a documents are actively loaded

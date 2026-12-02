@@ -13,6 +13,7 @@ import '../models/commands/modify_elements_command.dart';
 import '../models/commands/modify_pages_command.dart';
 import '../models/commands/undo_history.dart';
 import '../models/page/document_model.dart';
+import '../models/page/document_view.dart';
 import '../models/page/image_model.dart';
 import '../models/page/page_model.dart';
 import '../models/page/stroke.dart';
@@ -40,13 +41,16 @@ class DocumentNotifier extends Notifier<DocumentModel> {
   /// Pages within this distance of the current page are loaded.
   static const int lazyLoadRange = 1;
 
-  /// Vertical gap above and below each page (in mm), used for the placeholder height.
-  static const double distanceBetweenPages = 12;
+  /// Where the editor shows the document (zoom and centre), saved with the metadata so the
+  /// document reopens there. Read from the file on open, kept current by the editor. Not part of
+  /// the state: it changes on every scroll and nothing needs to rebuild for it.
+  DocumentView? view;
 
   @override
   DocumentModel build() {
     final opened = ref.read(openDocumentsProvider.notifier).takeOpened(docID);
     _store = opened.store;
+    view = opened.view;
     print("document_notifier: doc $docID uses the ${switch (renderer) { MeshPageRenderer() => 'mesh', _ => 'Dart' }} renderer");
     // The decoded pictures of the loaded pages' images are kept; others are freed (DecodedImages).
     _pinImages(opened.document.pages);
@@ -289,13 +293,8 @@ class DocumentNotifier extends Notifier<DocumentModel> {
     PerfLog.log('setCurrentPageIndex: window ${(saveStart - start).toStringAsFixed(1)} ms, save call '
         '${(hideStart - saveStart).toStringAsFixed(1)} ms, hidePages ${(PerfLog.now() - hideStart).toStringAsFixed(1)} ms');
 
-    double placeholderHeight = 0;
-    for (int i = 0; i < currentPage - lazyLoadRange && i < doc.pageHeights.length; i++) {
-      placeholderHeight += doc.pageHeights[i] + 2 * distanceBetweenPages;
-    }
-
     state = doc.copyWith(
-      placeholderHeight: placeholderHeight,
+      placeholderHeight: doc.pageTop(currentPage - lazyLoadRange),
       currentPageIndex: currentPage,
       pages: newPages,
     );
@@ -561,7 +560,7 @@ class DocumentNotifier extends Notifier<DocumentModel> {
 
   /// Saves [pages] (unchanged ones are skipped) and the document metadata.
   Future<void> saveDoc(List<PageModel> pages) =>
-      _store.save(pages, () => ref.mounted ? state.toMetadata() : null);
+      _store.save(pages, () => ref.mounted ? state.toMetadata(view: view) : null);
 
   /// Saves all loaded pages.
   Future<void> save() => saveDoc(state.pages);
