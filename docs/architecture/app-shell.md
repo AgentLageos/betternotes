@@ -27,7 +27,8 @@ active tab. Each tab (`AppTab` in `tabsProvider`) is either a file manager (its 
 open document. Opening a note in a file manager tab turns that tab into the editor; the editor's
 back arrow (and the system back button) saves and closes the document, and the tab shows its file
 manager again in the same folder. "+" adds a file manager tab in the last folder used; ✕ closes a
-tab (saving its document). There is always at least one tab.
+tab (saving its document). There is always at least one tab. Tabs are reordered by dragging
+(long press on touch, direct drag with a mouse; `TabsNotifier.moveTab`).
 
 All tabs stay built (inactive ones offstage, tickers off), so each keeps its folder, selection,
 zoom and scroll. Only the "loaded document tabs" setting (default 5) keep their document open: beyond
