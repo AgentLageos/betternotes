@@ -4,6 +4,7 @@ import 'package:archive/archive.dart';
 import 'package:frognotes/features/editor/models/page/point.dart';
 import 'package:flutter/material.dart';
 import 'image_model.dart';
+import 'text_box_model.dart';
 import 'stroke.dart';
 import 'package:frognotes/core/utils/id_generator.dart';
 
@@ -36,6 +37,8 @@ class PageModel {
   final List<Stroke> strokes;
   final List<Stroke> backgroundStrokes;
   final List<ImageModel> images;
+  /// Text boxes, drawn above the images and under the ink.
+  final List<TextBoxModel> texts;
   final double pageHeight;
   final double pageWidth;
   final Color pageColor;
@@ -60,6 +63,7 @@ class PageModel {
     List<Stroke>? strokes,
     List<Stroke>? backgroundStrokes,
     List<ImageModel>? images,
+    List<TextBoxModel>? texts,
     double? pageHeight,
     double? pageWidth,
     Color? pageColor,
@@ -71,6 +75,7 @@ class PageModel {
         strokes = List.unmodifiable([for (final s in strokes ?? const <Stroke>[]) s.frozen()]),
         backgroundStrokes = List.unmodifiable([for (final s in backgroundStrokes ?? const <Stroke>[]) s.frozen()]),
         images = List.unmodifiable(images ?? const <ImageModel>[]),
+        texts = List.unmodifiable(texts ?? const <TextBoxModel>[]),
         pageHeight = pageHeight ?? 297,
         pageWidth = pageWidth ?? 210,
         pageColor = pageColor ?? Colors.white,
@@ -82,6 +87,7 @@ class PageModel {
     List<Stroke>? strokes,
     List<Stroke>? backgroundStrokes,
     List<ImageModel>? images,
+    List<TextBoxModel>? texts,
     double? pageHeight,
     double? pageWidth,
     Color? pageColor,
@@ -96,6 +102,7 @@ class PageModel {
       strokes: strokes ?? this.strokes,
       backgroundStrokes: backgroundStrokes ?? this.backgroundStrokes,
       images: images ?? this.images,
+      texts: texts ?? this.texts,
       pageHeight: pageHeight ?? this.pageHeight,
       pageWidth: pageWidth ?? this.pageWidth,
       pageColor: pageColor?? this.pageColor,
@@ -288,6 +295,11 @@ class PageModel {
     } else {
       builder.addByte(0);
     }
+    // Text boxes: u32 count, then each box (TextBoxModel.encode).
+    builder.add((ByteData(4)..setUint32(0, texts.length, Endian.little)).buffer.asUint8List());
+    for (final text in texts) {
+      builder.add(text.encode());
+    }
     return (bytes: builder.takeBytes(), images: imageBlocks, pdfBlockID: pdfBackground?.blockID);
   }
 
@@ -390,6 +402,18 @@ class PageModel {
       offset += 12;
     }
 
+    // Pages written before text boxes existed end here.
+    final texts = <TextBoxModel>[];
+    if (offset < bytes.length) {
+      final textCount = data.getUint32(offset, Endian.little);
+      offset += 4;
+      for (int i = 0; i < textCount; i++) {
+        final (text, next) = TextBoxModel.decode(data, offset);
+        texts.add(text);
+        offset = next;
+      }
+    }
+
     for (final stroke in strokes) {
       stroke.meshPoints;
     }
@@ -407,6 +431,7 @@ class PageModel {
       verticalSpaces: verticalSpaces,
       horizontalSpaces: horizontalSpaces,
       pdfBackground: pdfBackground,
+      texts: texts,
     );
     return (page: page, images: images, backgroundImage: backgroundImage);
   }

@@ -11,6 +11,7 @@ import 'package:frognotes/features/editor/models/page/editor_setup.dart';
 import 'package:frognotes/features/editor/models/page/toolbar_layout.dart';
 import 'package:frognotes/features/editor/models/tools/eraser_tool.dart';
 import 'package:frognotes/features/editor/models/tools/laser_tool.dart';
+import 'package:frognotes/features/editor/models/tools/text_tool.dart';
 import 'package:frognotes/features/editor/models/tools/line_tool.dart';
 import 'package:frognotes/features/editor/models/tools/pen_tool.dart';
 import 'package:frognotes/features/editor/models/tools/selection_tool.dart';
@@ -589,6 +590,7 @@ class _ToolbarCustomizePageState extends ConsumerState<ToolbarCustomizePage> wit
       (toolVisual(SelectionTool()), l.toolbar_selection, _NewItemDrag(ToolbarItemKind.tool, () => SelectionTool())),
       (toolVisual(ShapeTool()), l.toolbar_shape, _NewItemDrag(ToolbarItemKind.tool, () => ShapeTool())),
       (toolVisual(LineTool()), l.toolbar_line, _NewItemDrag(ToolbarItemKind.tool, () => LineTool())),
+      (toolVisual(TextTool()), l.toolbar_text, _NewItemDrag(ToolbarItemKind.tool, () => TextTool())),
       (toolVisual(LaserTool()), l.toolbar_laser, _NewItemDrag(ToolbarItemKind.tool, () => LaserTool())),
     ];
     final widths = <(Widget, String, _Drag)>[

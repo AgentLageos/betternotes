@@ -1,4 +1,5 @@
 import '../page/image_model.dart';
+import '../page/text_box_model.dart';
 import 'command.dart';
 import 'package:frognotes/features/editor/models/page/stroke.dart';
 
@@ -14,6 +15,11 @@ class ModifyElementsCommand extends Command {
   final List<int> removedStrokeIndexes;
   final List<int> removedImageIndexes;
 
+  /// Text boxes, like the images.
+  final List<TextBoxModel> addedTexts;
+  final List<TextBoxModel> removedTexts;
+  final List<int> removedTextIndexes;
+
   /// Where [addedStrokes] go in the page's stroke list after the change (same order), or null to
   /// append them (drawn on top). Set by the partial eraser, so pieces keep their stroke's place.
   final List<int>? addedStrokeIndexes;
@@ -27,6 +33,9 @@ class ModifyElementsCommand extends Command {
     required this.removedStrokeIndexes,
     required this.removedImageIndexes,
     this.addedStrokeIndexes,
+    this.addedTexts = const [],
+    this.removedTexts = const [],
+    this.removedTextIndexes = const [],
     required this.pageID,
     super.commandID,
   });

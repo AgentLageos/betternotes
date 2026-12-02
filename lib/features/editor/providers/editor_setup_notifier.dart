@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:frognotes/features/editor/models/page/page_model.dart';
 import 'package:frognotes/features/editor/models/tools/eraser_tool.dart';
 import 'package:frognotes/features/editor/models/tools/laser_tool.dart';
+import 'package:frognotes/features/editor/models/tools/text_tool.dart';
 import 'package:frognotes/features/editor/models/tools/pen_tool.dart';
 import 'package:frognotes/features/editor/models/tools/selection_tool.dart';
 import 'package:frognotes/features/editor/models/tools/tool.dart';
@@ -326,6 +327,7 @@ class EditorSetupNotifier extends Notifier<List<EditorSetup>> {
           'spaces' : setup.spaces,
           'defaultPage' : setup.defaultPage.toJson(),
           'pagePresets' : setup.pagePresets.map((p) => p.toJson()).toList(),
+          'textToolOffered': true,
         };
       }).toList(),
     };
@@ -366,7 +368,7 @@ class EditorSetupNotifier extends Notifier<List<EditorSetup>> {
       setupsJson.map((setupJson) async {
         return EditorSetup(
           selectorPools: List<int>.from(setupJson['selectorPools']),
-          tools: toolsFromJson(setupJson['tools']),
+          tools: withTextTool(toolsFromJson(setupJson['tools']), offered: setupJson['textToolOffered'] == true),
           toolIndex: setupJson['toolIndex'],
           widths: List<double>.from(setupJson['widths']),
           widthIndex: setupJson['widthIndex'],
@@ -391,6 +393,14 @@ class EditorSetupNotifier extends Notifier<List<EditorSetup>> {
 
 
 
+  /// Toolbars saved before the text tool existed get it once (before the laser, else at the end);
+  /// removed afterwards it stays removed ([offered] is saved with the setup).
+  static List<Tool> withTextTool(List<Tool> tools, {required bool offered}) {
+    if (offered || tools.any((t) => t is TextTool)) return tools;
+    final laser = tools.indexWhere((t) => t is LaserTool);
+    return [...tools]..insert(laser < 0 ? tools.length : laser, TextTool());
+  }
+
   List<Tool> toolsFromJson(List jsonList) {
     return jsonList.map<Tool>((json) {
       switch (json['type']) {
@@ -406,6 +416,8 @@ class EditorSetupNotifier extends Notifier<List<EditorSetup>> {
           return ShapeTool.fromJson(json);
         case 'LaserTool':
           return LaserTool.fromJson(json);
+        case 'TextTool':
+          return TextTool.fromJson(json);
         default:
           return PenTool.fromJson(json);
       }

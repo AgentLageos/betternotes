@@ -68,6 +68,7 @@
    "toolbar_shape": "Form",
    "toolbar_line": "Linie",
    "toolbar_laser": "Laser",
+   "toolbar_text": "Text",
    "toolbar_new_width": "Breite",
    "toolbar_new_color": "Farbe",
    "toolbar_hidden_sections": "Ausgeblendete Bereiche",
@@ -171,6 +172,7 @@
     "center": "Mitte",
     "snap_to_grid": "Anpassen an Gitter",
 
+    "text_font_size": "Schriftgröße",
     "laser_width": "Laser Breite",
     "leave_trail": "Pfad hinterlassen",
     "fade_out_duration": "Nachbrenndauer",
