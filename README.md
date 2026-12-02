@@ -57,7 +57,8 @@ This project utilizes several open-source packages, including:
 - [Permission Handler](https://pub.dev/packages/permission_handler) - Permission management
 - [Intl](https://pub.dev/packages/intl) - Localization
 - [flutter_rust_bridge](https://pub.dev/packages/flutter_rust_bridge) - Dart ↔ Rust bindings for the renderer
-- [pdfium](https://pdfium.googlesource.com/pdfium/) via [pdfium-binaries](https://github.com/bblanchon/pdfium-binaries) - PDF rendering (BSD-3-Clause / Apache-2.0)
+- [pdfium](https://pdfium.googlesource.com/pdfium/) via [pdfium-binaries](https://github.com/bblanchon/pdfium-binaries) - PDF rendering. pdfium (BSD-3-Clause) contains further libraries under permissive licenses (MIT, BSD, Apache-2.0, zlib, libpng, Boost, Unicode, FreeType License); all texts are in [`assets/licenses/pdfium/`](assets/licenses/pdfium) and on the app's license page (Settings → About).
+  Portions of this software are copyright © The FreeType Project (www.freetype.org). All rights reserved.
 - [Image Picker](https://pub.dev/packages/image_picker) - Image import
 - [archive](https://pub.dev/packages/archive) - Zip archives
 - [flutter_colorpicker](https://pub.dev/packages/flutter_colorpicker) - Colour picker

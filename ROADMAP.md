@@ -1047,6 +1047,13 @@ pixels, compaction, password), `pdf_import_banner_test.dart`, Rust `engine::pdf`
   note stores the PDF without encryption (pdfium `FPDF_SaveAsCopy` with `FPDF_REMOVE_SECURITY`),
   so it opens without asking (decided 2026-12-02, recommended in the discussion before).
 - [~] **R3-06** `pdfx` removed, and with it the developer setting "PDF import resolution".
+- [~] **R3-09** Licenses of the shipped pdfium (2026-12-02): pdfium is BSD-3-Clause and contains
+  libraries under permissive licenses only (MIT, BSD, Apache-2.0, zlib, libpng, Boost, Unicode v3,
+  FreeType License chosen over GPLv2), all MIT-compatible. Their texts are committed in
+  `assets/licenses/pdfium/` (refreshed by `tool/fetch_pdfium.sh`) and shown on the license page
+  (`core/utils/native_licenses.dart`); FreeType's credit line is in the README and on its entry.
+  Still open: notices of the Rust crates compiled into `fn_renderer` (MIT/Apache/ISC, e.g.
+  i_overlay, i_triangle, libloading) are not on the license page yet.
 - [ ] **R3-07** Text selection, links and search in PDFs via pdfium's text API (from "Later").
 - [ ] **R3-08** Fonts not embedded in a PDF: pdfium only finds system fonts on desktop Linux;
   check Android with such a PDF.

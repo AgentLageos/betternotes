@@ -89,6 +89,8 @@ flutter:
 
   assets:
     - assets/icon/
+    # Licenses of pdfium and the libraries in it (shown on the license page, main.dart).
+    - assets/licenses/pdfium/
 
   # The following line ensures that the Material Icons font is
   # included with your application, so that you can use the icons in
