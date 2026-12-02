@@ -53,7 +53,9 @@ these.
 - The line tool has straight lines, arrows, **sine and zigzag curves**, each solid, dashed or
   dotted, with handles to adjust the curve before it is committed. Typical note apps have
   nothing like the curves.
-- Pen strokes can be straightened by holding at the end or detected automatically (`AutoLine`).
+- **Shape recognition** (pen option): holding the pen still at the end of a stroke turns a drawn
+  line, rectangle, triangle, other quadrilateral, circle or ellipse into a clean shape; edges close
+  to horizontal/vertical are aligned.
 
 ### Selection, eraser, laser
 - Selection by lasso **or rectangle**; move, rotate, scale, delete, copy and recolour.
@@ -101,7 +103,6 @@ Grouped by how much a daily user would miss each one.
 ### 5. Writing aids
 - **Zoom window**: a magnified strip for writing small text. Widely used on tablets and more
   useful still on phones.
-- **Shape recognition** for circles, rectangles etc. drawn by hand (only straightening exists).
 - **Tape tool**: covers ink and reveals it on tap, for studying.
 - Stickers and a library of reusable elements.
 - Selection extras: cut/paste between pages and documents, screenshot of a selection.
