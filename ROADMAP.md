@@ -64,7 +64,11 @@ status when work is done, and record new decisions in the "Decisions" section.
 
 ---
 
-## Architecture notes (current state, as of bbefaa3)
+## Architecture notes (historical, as of bbefaa3)
+
+The state before Phase 1. Much of it has changed since (GoRouter removed in P4-05, tile renderer
+replaced by the mesh renderer in Phase 5, `.bnf` v2). For the current architecture see
+`docs/architecture/README.md`.
 
 - Flutter app, Riverpod (`flutter_riverpod` 3) for state, GoRouter for two routes, plain
   `Navigator` elsewhere.
@@ -371,7 +375,7 @@ Mechanical work that makes the rest easier. **Prints stay** (see Ground rules).
 
 Planned with the project owner 2026-11-27 (D17–D20). Replaces P6-05. Workflows live in
 `.github/workflows/`: `checks.yml` (every branch and PR) and `build.yml` (`master`, `v*` tags,
-manual).
+manual), `ios.yml` (manual only, CI-08).
 
 ### CI
 
@@ -381,16 +385,16 @@ manual).
   Rust library (no test calls `RustLib.init`); if that changes, the job has to build it first.
   *(Changed with T-02: the `flutter` job now installs Rust and runs `cargo build --release` in
   `rust/` before `flutter test`.)*
-  `FLUTTER_VERSION` pinned to `3.47.6` (local version, 2026-11-28). `flutter analyze` runs with
-  `--no-fatal-infos`: warnings and errors fail the job, infos don't (the deprecations left on
+  `FLUTTER_VERSION` pinned to `3.47.6` (local version, 2026-11-28; `3.50.1` since FU-01).
+  `flutter analyze` runs with `--no-fatal-infos`: warnings and errors fail the job, infos don't (the deprecations left on
   purpose in P2-01 are infos). The 8 remaining warnings and the leftover `Color.value` uses were
   fixed. First green run on GitHub 2026-11-28 (commit `cf1d3ea`, push and PR #1).
 - [x] **CI-02** Ruleset on `master` (D19): PR required, the `checks` jobs must pass, no bypass,
   no required approvals. Turn on after `update/rework` is merged through a PR with green checks.
   Done 2026-11-28 (set up by the project owner): required checks `flutter`, `rust`, `codegen`;
   deletions and force pushes blocked. Work happens on branches, merged through PRs.
-- [x] **CI-03** `build.yml`: Flutter (pinned, D18) + Java 17 + Rust with Android targets
-  (cargokit compiles `rust/` inside the Gradle build) → `flutter build apk --release` → APK as
+- [x] **CI-03** `build.yml`: Flutter (pinned, D18) + Java 17 (25 since FU-01) + Rust with Android
+  targets (cargokit compiles `rust/` inside the Gradle build) → `flutter build apk --release` → APK as
   workflow artifact. Debug-signed until CI-04. Workflow artifacts expire after 90 days.
   Done 2026-11-28: first APK built on `master` after merging `update/rework` through a PR
   (download: Actions → build → run → Artifacts). A Releases page entry comes with CI-05.
@@ -425,7 +429,7 @@ manual).
   large windows is R9-08, not the build.
   Decided with the project owner 2026-11-28: Linux and Windows now; macOS and iOS (CI-08) once the
   app is more finished. Test device for iOS later: iPad 6th gen, iPadOS 17 (its last version; Flutter
-  3.47 needs iOS 15, `ios/` still says 12.0 and needs raising). Without a Mac: unsigned `.ipa` from
+  3.47 needs iOS 15; `ios/` was raised from 12.0 to 15.0 in CI-08). Without a Mac: unsigned `.ipa` from
   CI + SideStore with a free Apple ID (7-day signatures), or TestFlight with the paid account.
 - [x] **CI-07** Windows build (`flutter build windows`, zip of the release folder). Installer
   (MSIX / Inno Setup) later. **(low)**
@@ -443,7 +447,8 @@ manual).
   raised to iOS 15. macOS and signed iOS builds still open.
   2026-11-30: the `ios` job only runs on manual runs (`workflow_dispatch`), skipped on push and PR
   (macOS runners queued for a long time and held up a merge); manual runs have their own
-  concurrency group.
+  concurrency group. Later the same day it moved into its own workflow, `ios.yml` (only
+  `workflow_dispatch`: Actions → ios → Run workflow), so it runs on its own.
 
 ### Integrity tests (gaps in the existing tests)
 
@@ -1257,8 +1262,8 @@ thread; R7-05 passes with **~8k-vertex chunks**.
   - Files are written under a temporary name (`.bnbackup-tmp`) and replace the old copy only when
     complete (providers that can't rename: overwritten in place); leftovers are deleted by the
     next backup and skipped by restore.
-  - **Safety:** the backup goes into its own subfolder `BetterNotes backup` with a marker file
-    (`.betternotes-backup`); a picked folder that has the marker is used directly. The mirror
+  - **Safety:** the backup goes into its own subfolder `FrogNotes backup` with a marker file
+    (`.frognotes-backup`); a picked folder that has the marker is used directly. The mirror
     refuses to run without the marker. Picking a folder that already holds a backup asks
     **Restore** / **Replace backup** / Cancel, so a fresh install can't wipe the backup with its
     empty notes folder (after an uninstall Android drops the folder permission, so the folder is
