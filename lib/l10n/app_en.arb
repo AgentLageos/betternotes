@@ -67,6 +67,7 @@
   "toolbar_shape": "Shape",
   "toolbar_line": "Line",
   "toolbar_laser": "Laser",
+  "toolbar_text": "Text",
   "toolbar_new_width": "Width",
   "toolbar_new_color": "Color",
   "toolbar_hidden_sections": "Hidden sections",
@@ -176,6 +177,7 @@
   "center": "Center",
   "snap_to_grid": "Snap to Grid",
 
+  "text_font_size": "Font size",
   "laser_width": "Laser Width",
   "leave_trail": "Leave Trail",
   "fade_out_duration": "Fade Out Duration",

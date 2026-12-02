@@ -94,6 +94,7 @@ u8   background kind, then:
        0  nothing
        1  one image placement (56 bytes)
        2  PDF page: u64 PDF block ID, u32 page index (0-based)
+u32  n,  n × text box                     text boxes (drawn above images, under ink)
 ```
 
 A PDF background fills the page; the page's size is the PDF page's shown size (after its
@@ -112,6 +113,23 @@ Image placement (56 bytes):
 40  u64  imageID     identity of this placement (for undo, selection)
 48  u64  blockID     id of the image block with the picture
 ```
+
+Text box (56 bytes + text):
+
+```
+0   u64  textID      identity of the box (for undo, selection)
+8   f64  x           mm, top-left corner
+16  f64  y           mm
+24  f64  width       mm; the text wraps at this width, the height follows from the text
+32  f64  rotation    radians, about the top-left corner
+40  f64  fontSize    mm
+48  u32  colour      ARGB
+52  u32  length      bytes of the text
+56  u8[length]       the text, UTF-8
+```
+
+Pages written before text boxes existed end after the background; they read as pages without
+text boxes.
 
 ### PDF block
 

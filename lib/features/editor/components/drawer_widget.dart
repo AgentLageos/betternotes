@@ -14,6 +14,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/providers/global_providers.dart';
 import '../models/page/page_model.dart';
 import '../models/page/image_model.dart';
+import '../models/page/text_box_model.dart';
 import '../models/page/tile.dart';
 import '../rendering/page_tiles.dart';
 import '../rendering/mesh_page_renderer.dart';
@@ -75,14 +76,16 @@ class _Notifier extends ChangeNotifier {
 
 /// The selection being edited (R10-03): its strokes are drawn with [transform] (move and rotate
 /// change only the matrix, so the strokes' meshes are reused while dragging), on top of a wider
-/// copy in [highlight] colour if set; its images are drawn at their current place.
+/// copy in [highlight] colour if set; its images are drawn at their current place, its text boxes
+/// through [transform] like the strokes (no new layout while dragging).
 class LiveSelection {
   final List<Stroke> strokes;
   final Matrix4 transform;
   final List<ImageModel> images;
+  final List<TextBoxModel> texts;
   final Color? highlight;
 
-  const LiveSelection({required this.strokes, required this.transform, required this.images, this.highlight});
+  const LiveSelection({required this.strokes, required this.transform, required this.images, this.texts = const [], this.highlight});
 }
 
 
@@ -93,6 +96,8 @@ class DrawerWidget extends ConsumerStatefulWidget {
   final List<Stroke> erasedStrokes;
   /// Images not drawn by the page (selected; the live layer draws them where they are moved).
   final List<ImageModel> erasedImages;
+  /// Text boxes not drawn by the page (selected, or open for typing).
+  final Set<int> hiddenTextIDs;
 
   const DrawerWidget({
     super.key,
@@ -101,6 +106,7 @@ class DrawerWidget extends ConsumerStatefulWidget {
     required this.live,
     required this.erasedStrokes,
     this.erasedImages = const [],
+    this.hiddenTextIDs = const {},
   });
 
 
@@ -249,6 +255,7 @@ class DrawerWidgetState extends ConsumerState<DrawerWidget> {
                 docID: docID,
                 erasedStrokes: List.unmodifiable(erasedStrokes),
                 hiddenImageIDs: {for (final image in widget.erasedImages) image.imageID},
+                hiddenTextIDs: widget.hiddenTextIDs,
                 page: page,
                 debugMode: debugMode,
                 pdf: _pdfFor(page),
@@ -311,6 +318,8 @@ class PagePainter extends CustomPainter {
   final List<Stroke> erasedStrokes;
   /// Images drawn by [LivePainter] instead (selected and being moved).
   final Set<int> hiddenImageIDs;
+  /// Text boxes drawn elsewhere (selected) or not at all (open in the text field).
+  final Set<int> hiddenTextIDs;
   final PageModel page;
   final bool debugMode;
   /// Live strokes whose markers this painter draws (mesh renderer only).
@@ -331,13 +340,15 @@ class PagePainter extends CustomPainter {
     this.docID = 0,
     required this.erasedStrokes,
     this.hiddenImageIDs = const {},
+    this.hiddenTextIDs = const {},
     required this.page,
     required this.debugMode,
     this.pdf,
   }) : _liveMarkers = live?.markers() ?? const [],
        // the grain: pencil chunks drawn plain until their texture is ready (ET-04)
        // decoded images: pages repaint when a picture is ready
-       super(repaint: Listenable.merge([meshes, live?.markerChanges, if (meshes != null) PencilGrain.instance, DecodedImages.instance, pdf]));
+       super(repaint: Listenable.merge([meshes, live?.markerChanges, if (meshes != null) PencilGrain.instance, DecodedImages.instance, pdf,
+         if (page.texts.isNotEmpty) TextLayouts.instance]));
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -346,6 +357,7 @@ class PagePainter extends CustomPainter {
     meshes?.paintBackground(canvas);              //background (line pattern)
     _paintTileBackgrounds(canvas);
     _paintImages(canvas);                         //images lie between background and ink
+    _paintTexts(canvas);                          //text above the images, under markers and ink
     _paintMarkers(canvas, size);                  //markers under the ink
     meshes?.paintInk(canvas);                     //ink
     final redrawIDs = _paintTileInk(canvas);
@@ -421,6 +433,26 @@ class PagePainter extends CustomPainter {
     }
   }
 
+  /// The text boxes that are laid out; the others are laid out over the next frames
+  /// ([TextLayouts], which repaints this page then). Timed in BN_MEASURE builds.
+  void _paintTexts(Canvas canvas) {
+    if (page.texts.isEmpty) return;
+    final start = PerfLog.enabled ? PerfLog.now() : 0.0;
+    var waiting = 0;
+    for (final text in page.texts) {
+      if (hiddenTextIDs.contains(text.textID)) continue;
+      if (TextLayouts.instance.ready(text)) {
+        text.paint(canvas);
+      } else {
+        waiting++;
+      }
+    }
+    if (PerfLog.enabled) {
+      PerfLog.log('page ${page.pageID} texts: ${page.texts.length - waiting} of ${page.texts.length} boxes painted '
+          'in ${(PerfLog.now() - start).toStringAsFixed(2)} ms');
+    }
+  }
+
   /// Dart renderer: ink of every tile, except tiles touched by an erased stroke. Returns the IDs of
   /// the other strokes in those skipped tiles; they are drawn directly instead.
   Set<int> _paintTileInk(Canvas canvas) {
@@ -458,6 +490,7 @@ class PagePainter extends CustomPainter {
       debugMode != oldDelegate.debugMode ||
       !_sameStrokes(_liveMarkers, oldDelegate._liveMarkers) ||
       !setEquals(hiddenImageIDs, oldDelegate.hiddenImageIDs) ||
+      !setEquals(hiddenTextIDs, oldDelegate.hiddenTextIDs) ||
       !_sameStrokes(erasedStrokes, oldDelegate.erasedStrokes);
 
   static bool _sameStrokes(List<Stroke> a, List<Stroke> b) {
@@ -563,9 +596,12 @@ class LivePainter extends CustomPainter {
     for (final image in selection.images) {
       _drawImage(canvas, image);
     }
-    if (selection.strokes.isEmpty) return;
+    if (selection.strokes.isEmpty && selection.texts.isEmpty) return;
     canvas.save();
     canvas.transform(selection.transform.storage);
+    for (final text in selection.texts) {
+      text.paint(canvas);
+    }
     final highlight = selection.highlight;
     if (highlight != null) {
       canvas.saveLayer(null, _layerPaint(highlightOpacity));

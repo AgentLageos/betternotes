@@ -1476,3 +1476,19 @@ migration (the app is experimental, project owner 2026-12-02).
   load while the editor already shows (reading the 3 dense perf pages kept the open spinner ~350 ms). Replaces the in-memory `TabView` of TB-03. Also: the red spacer above the loaded pages
   only shows in debug mode. Tests: `tabs_test.dart` (reopen at page and view). To check on the
   tablet by the project owner.
+- [~] **TX-01** Text tool (2026-12-02): a tap opens a text box (or the one under it) for typing; the
+  text gets the toolbar colour and the tool's font size (points, menu on the tool). Boxes are page
+  elements like images: stored in the page record (`bnf-format.md`), in the undo history
+  (`ModifyElementsCommand.addedTexts/removedTexts`), taken by the eraser as a whole, selected by
+  the lasso (move, rotate, scale, delete, copy, recolour). Drawn by the page layer above images and
+  under markers and ink. The default toolbar has the tool; toolbars saved before get it once.
+  **Performance (measured on the tablet, `tool/text_perf_test.dart` writes `build/perf_text.bnf`:
+  10 pages, 17 boxes and ~2,900 characters each):** first layout of a page 6–13 ms on the UI thread
+  → 1–2 dropped frames per page change while scrolling (6 frames over budget, max build 25 ms);
+  with layout limited to ~2 ms per frame (`TextLayouts`) 0 frames over budget. Raster of text
+  pages 2.5–8.7 ms (fine at 120 Hz). Typing 200 characters into a long box: no frame over budget
+  (max build 2.9 ms). On this machine (test font): layout 1.7 ms per page, paint 0.1 ms, encode and
+  decode 0.4 ms, a keystroke's relayout 0.1 ms. Not measured: zooming (needs a pinch). Tests:
+  `text_tool_test.dart`. To check on the tablet by the project owner. Open: font choice,
+  bold/italic, alignment, a resize handle while typing; system font, so line breaks can differ
+  between devices until a font is bundled.

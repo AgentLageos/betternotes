@@ -73,7 +73,9 @@ these.
 Grouped by how much a daily user would miss each one.
 
 ### 1. Basics people expect on day one
-- **Text boxes.** Pages can't hold typed text at all. Probably the biggest single gap.
+- **Text boxes** exist now (text tool, 2026-12-02): typed text in boxes with font size and colour,
+  movable, scalable and erasable like other elements. Missing for now: fonts to choose from,
+  bold/italic, alignment, a handle to resize the box while typing.
 - **Page management.** The top bar only adds and deletes the current page. Missing: a page grid
   with thumbnails, reordering, duplicating, moving pages between documents, go to page,
   bookmarks and an outline.
@@ -97,8 +99,6 @@ Grouped by how much a daily user would miss each one.
 ### 4. Organising
 - No thumbnails in the file manager (planned), no favourites or recent documents, no search
   across documents.
-- No tabs for several open documents (planned; per-document state from P4-03 already supports
-  it).
 
 ### 5. Writing aids
 - **Zoom window**: a magnified strip for writing small text. Widely used on tablets and more

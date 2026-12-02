@@ -2,6 +2,7 @@ import 'package:frognotes/features/editor/models/tools/eraser_tool.dart';
 import 'package:frognotes/features/editor/models/tools/laser_tool.dart';
 import 'package:frognotes/features/editor/models/tools/pen_tool.dart';
 import 'package:frognotes/features/editor/models/tools/selection_tool.dart';
+import 'package:frognotes/features/editor/models/tools/text_tool.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -187,6 +188,14 @@ class ToolButton extends ConsumerWidget {   //widget for displaying tools
     }
 
 
+
+    else if (tool is TextTool) {
+      return Container(
+        alignment: Alignment.center,
+        decoration: BoxDecoration(shape: BoxShape.circle, color: backgroundColor),
+        child: Icon(Icons.text_fields, color: iconColor),
+      );
+    }
 
     else if (tool is LaserTool){
 

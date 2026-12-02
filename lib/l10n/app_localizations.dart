@@ -455,6 +455,12 @@ abstract class AppLocalizations {
   /// **'Laser'**
   String get toolbar_laser;
 
+  /// No description provided for @toolbar_text.
+  ///
+  /// In en, this message translates to:
+  /// **'Text'**
+  String get toolbar_text;
+
   /// No description provided for @toolbar_new_width.
   ///
   /// In en, this message translates to:
@@ -970,6 +976,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Snap to Grid'**
   String get snap_to_grid;
+
+  /// No description provided for @text_font_size.
+  ///
+  /// In en, this message translates to:
+  /// **'Font size'**
+  String get text_font_size;
 
   /// No description provided for @laser_width.
   ///

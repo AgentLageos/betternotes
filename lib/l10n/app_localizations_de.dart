@@ -189,6 +189,9 @@ class AppLocalizationsDe extends AppLocalizations {
   String get toolbar_laser => 'Laser';
 
   @override
+  String get toolbar_text => 'Text';
+
+  @override
   String get toolbar_new_width => 'Breite';
 
   @override
@@ -445,6 +448,9 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get snap_to_grid => 'Anpassen an Gitter';
+
+  @override
+  String get text_font_size => 'Schriftgröße';
 
   @override
   String get laser_width => 'Laser Breite';
