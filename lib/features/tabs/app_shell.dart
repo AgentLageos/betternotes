@@ -92,6 +92,10 @@ class TabStrip extends ConsumerWidget {
     final inactiveColor = stripIsDark ? Colors.white70 : Colors.black54;
     // A lone file manager tab has nothing to close (it would come back empty).
     final canCloseLast = tabs.tabs.length > 1 || tabs.tabs.single.isDocument;
+    // Touch: long press starts dragging a tab (a plain swipe scrolls the strip). Mouse: drag at once.
+    final platform = Theme.of(context).platform;
+    final dragAtOnce =
+        platform == TargetPlatform.linux || platform == TargetPlatform.windows || platform == TargetPlatform.macOS;
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: stripIsDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
@@ -101,31 +105,46 @@ class TabStrip extends ConsumerWidget {
           bottom: false,
           child: SizedBox(
             height: height,
-            child: SingleChildScrollView(
+            child: ReorderableListView.builder(
               scrollDirection: Axis.horizontal,
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  const SizedBox(width: 8),
-                  for (final tab in tabs.tabs)
-                    _TabChip(
-                      key: ValueKey(tab.id),
-                      tab: tab,
-                      active: tab.id == tabs.activeID,
-                      closable: canCloseLast,
-                      activeColor: scheme.primary,
-                      activeTextColor: scheme.onPrimary,
-                      inactiveTextColor: inactiveColor,
-                    ),
-                  IconButton(
-                    tooltip: AppLocalizations.of(context)!.new_tab,
-                    onPressed: () => ref.read(tabsProvider.notifier).addFileManagerTab(),
-                    icon: Icon(Icons.add, size: 20, color: inactiveColor),
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints.tightFor(width: 36, height: height),
+              buildDefaultDragHandles: false,
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              itemCount: tabs.tabs.length,
+              onReorderItem: (from, to) => ref.read(tabsProvider.notifier).moveTab(tabs.tabs[from].id, to),
+              itemBuilder: (context, index) {
+                final tab = tabs.tabs[index];
+                final chip = Align(
+                  alignment: Alignment.bottomCenter,
+                  child: _TabChip(
+                    tab: tab,
+                    active: tab.id == tabs.activeID,
+                    closable: canCloseLast,
+                    activeColor: scheme.primary,
+                    activeTextColor: scheme.onPrimary,
+                    inactiveTextColor: inactiveColor,
                   ),
-                  const SizedBox(width: 8),
-                ],
+                );
+                return dragAtOnce
+                    ? ReorderableDragStartListener(key: ValueKey(tab.id), index: index, child: chip)
+                    : ReorderableDelayedDragStartListener(key: ValueKey(tab.id), index: index, child: chip);
+              },
+              // The dragged tab floats over the strip in the strip's color.
+              proxyDecorator: (child, index, animation) => AnimatedBuilder(
+                animation: animation,
+                builder: (context, child) => Material(
+                  color: stripColor,
+                  elevation: 6 * Curves.easeInOut.transform(animation.value),
+                  borderRadius: const BorderRadius.vertical(top: Radius.circular(8)),
+                  child: child,
+                ),
+                child: child,
+              ),
+              footer: IconButton(
+                tooltip: AppLocalizations.of(context)!.new_tab,
+                onPressed: () => ref.read(tabsProvider.notifier).addFileManagerTab(),
+                icon: Icon(Icons.add, size: 20, color: inactiveColor),
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints.tightFor(width: 36, height: height),
               ),
             ),
           ),
@@ -137,7 +156,6 @@ class TabStrip extends ConsumerWidget {
 
 class _TabChip extends ConsumerWidget {
   const _TabChip({
-    super.key,
     required this.tab,
     required this.active,
     required this.closable,
