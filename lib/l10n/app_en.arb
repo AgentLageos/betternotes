@@ -152,6 +152,8 @@
   "hold_for_line": "Hold for Line",
   "align_xy": "Align XY",
   "lines_will_tend_to" : "Lines will tend to run parallel to XY",
+  "shape_recognition": "Shape Recognition",
+  "shape_recognition_hint": "Hold the pen still at the end of a stroke to turn lines, rectangles, triangles and circles into clean shapes",
   "input": "Input",
   "draw_with_finger": "Draw with Finger",
 

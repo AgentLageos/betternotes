@@ -381,6 +381,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get lines_will_tend_to => 'Lines will tend to run parallel to XY';
 
   @override
+  String get shape_recognition => 'Shape Recognition';
+
+  @override
+  String get shape_recognition_hint => 'Hold the pen still at the end of a stroke to turn lines, rectangles, triangles and circles into clean shapes';
+
+  @override
   String get input => 'Input';
 
   @override

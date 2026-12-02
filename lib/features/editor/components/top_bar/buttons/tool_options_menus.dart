@@ -316,6 +316,7 @@ mixin ToolOptionsMenus<T extends ConsumerStatefulWidget> on ConsumerState<T> {
       PenType penType = tool.penType;
       AutoLine autoline = tool.autoLine;
       bool straightLineXYAlign = tool.straightLineXYAlign;
+      bool shapeRecognition = tool.shapeRecognition;
       bool finger = tool.finger;
 
 
@@ -370,6 +371,10 @@ mixin ToolOptionsMenus<T extends ConsumerStatefulWidget> on ConsumerState<T> {
 
                     const Divider(),
 
+                    SwitchListTile(dense: true, title: Text(language.shape_recognition), subtitle: Text(language.shape_recognition_hint), value: shapeRecognition, onChanged: (v) {setState(() {shapeRecognition = v;});},),
+
+                    const Divider(),
+
                     Text(language.input, style: TextStyle(fontWeight: FontWeight.bold),),
 
                     SwitchListTile(dense: true, title: Text(language.draw_with_finger), value: finger, onChanged: (v) {setState(() {finger = v;});},),
@@ -386,7 +391,7 @@ mixin ToolOptionsMenus<T extends ConsumerStatefulWidget> on ConsumerState<T> {
                         TextButton(
                           onPressed: () {
 
-                            ref.read(editorSetupProvider.notifier).setTool(editorIndex, toolIndex, PenTool(penType: penType, autoLine: autoline, straightLineXYAlign: straightLineXYAlign, finger: finger, ));
+                            ref.read(editorSetupProvider.notifier).setTool(editorIndex, toolIndex, PenTool(penType: penType, autoLine: autoline, straightLineXYAlign: straightLineXYAlign, shapeRecognition: shapeRecognition, finger: finger, ));
 
 
                             Navigator.of(context).pop();

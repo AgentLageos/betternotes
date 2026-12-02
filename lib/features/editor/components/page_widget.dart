@@ -4,6 +4,7 @@ import 'dart:math';
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:frognotes/features/editor/components/drawer_widget.dart';
@@ -25,6 +26,7 @@ import 'package:frognotes/features/editor/components/selection_drawer.dart';
 
 import '../models/tools/line_tool.dart';
 import '../editing/line_curve.dart';
+import '../editing/shape_recognition.dart';
 import '../providers/document_notifier.dart';
 import 'package:frognotes/core/utils/id_generator.dart';
 import '../rendering/page_tiles.dart';
@@ -86,6 +88,16 @@ class PageWidgetState extends ConsumerState<PageWidget> {
 
   List<Stroke> activeStrokes = [];
   List<Stroke> erasedStrokes = [];
+
+  /// Shape recognition of the pen tool: when the pen rests ([_holdDuration], moving less than
+  /// [_holdSlop] mm) at the end of a stroke, the stroke is replaced by its clean shape. After
+  /// that ([_shapeSnapped]) the rest of the touch is ignored until the pen is lifted.
+  static const _holdDuration = Duration(milliseconds: 500);
+  static const _holdSlop = 1.0;
+  Timer? _holdTimer;
+  Offset? _holdAnchor;
+  int? _holdPointer;
+  bool _shapeSnapped = false;
   /// Strokes already committed to the document but not yet visible in the rendered page; drawn
   /// like active strokes until [PageRenderer.updateStrokes] completes, so they never disappear.
   List<Stroke> pendingStrokes = [];
@@ -234,6 +246,7 @@ class PageWidgetState extends ConsumerState<PageWidget> {
         print('page_widget: committing the open curve failed: $e');
       }));
     }
+    _holdTimer?.cancel();
     activeStrokes.clear();
     _laser.dispose();
     _live.dispose();
@@ -411,6 +424,7 @@ class PageWidgetState extends ConsumerState<PageWidget> {
       final RenderBox canvasBox = _canvasKey.currentContext!.findRenderObject() as RenderBox;
       final Offset localPosition = canvasBox.globalToLocal(event.position);
       if (selectedTool is PenTool) {                                                             //if pen (selectedTool==0)is selected
+        if (_shapeSnapped) return;      // the stroke became a shape: the rest of this touch draws nothing
 
         if(selectedTool.penType == PenType.normal || selectedTool.penType == PenType.fountain && selectedTool.finger) {
           addPointsToActiveStrokes(color, PointModel(pos: localPosition, width: width));
@@ -437,6 +451,7 @@ class PageWidgetState extends ConsumerState<PageWidget> {
           addPointsToActiveStrokes(color, PointModel(pos: localPosition, width: pressure));
 
         }
+        if (selectedTool.shapeRecognition) _watchHold(event.pointer, localPosition);
         _live.changed();
 
       }
@@ -530,6 +545,10 @@ class PageWidgetState extends ConsumerState<PageWidget> {
 
 
     activePointers.remove(event.pointer);
+    if (event.pointer == _holdPointer) {
+      _cancelHold();
+      _shapeSnapped = false;
+    }
 
     final setup = ref.read(editorSetupProvider.select((setup) => setup[editorIndex]));
     final selectedTool = setup.tools[setup.toolIndex];
@@ -1124,6 +1143,47 @@ class PageWidgetState extends ConsumerState<PageWidget> {
       activeStrokes.last.points.add(point);
     }
 
+  }
+
+  /// Restarts the hold timer of shape recognition unless the pen still rests near where it stopped.
+  void _watchHold(int pointer, Offset pos) {
+    final anchor = _holdAnchor;
+    if (_holdTimer != null && anchor != null && pointer == _holdPointer && (pos - anchor).distance < _holdSlop) return;
+    _holdTimer?.cancel();
+    _holdAnchor = pos;
+    _holdPointer = pointer;
+    _holdTimer = Timer(_holdDuration, _snapToShape);
+  }
+
+  void _cancelHold() {
+    _holdTimer?.cancel();
+    _holdTimer = null;
+    _holdAnchor = null;
+    _holdPointer = null;
+  }
+
+  /// The pen rested: replaces the stroke being drawn by the shape it resembles, if any. The
+  /// shape is committed like any stroke when the pen is lifted (one undo step).
+  void _snapToShape() {
+    _holdTimer = null;
+    if (!mounted || !activePointers.contains(_holdPointer) || activeStrokes.isEmpty || selectionActive) return;
+    final stroke = activeStrokes.last;
+    if (stroke.points.length < 2) return;
+    final shape = recognizeShape([for (final p in stroke.points) p.pos]);
+    if (shape == null) return;
+    // one even width: pressure changes along the drawing would look odd on a clean shape
+    final width = stroke.points.map((p) => p.width).reduce((a, b) => a + b) / stroke.points.length;
+    activeStrokes[activeStrokes.length - 1] = Stroke(
+      color: stroke.color,
+      width: -1,
+      strokeID: stroke.strokeID,
+      ink: stroke.ink,
+      kind: shape.smooth ? StrokeKind.freehand : StrokeKind.shape,
+      points: [for (final p in shape.points) PointModel(pos: p, width: width)],
+    );
+    _shapeSnapped = true;
+    HapticFeedback.lightImpact();
+    _live.changed();
   }
 
   void addPointsToSelectionStrokes(Color color, PointModel point, SelectionTool tool) {

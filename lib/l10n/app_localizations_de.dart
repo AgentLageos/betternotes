@@ -381,6 +381,12 @@ class AppLocalizationsDe extends AppLocalizations {
   String get lines_will_tend_to => 'Linien tendieren parallel zu XY zu verlaufen';
 
   @override
+  String get shape_recognition => 'Formerkennung';
+
+  @override
+  String get shape_recognition_hint => 'Stift am Ende eines Strichs still halten, um Linien, Rechtecke, Dreiecke und Kreise in saubere Formen umzuwandeln';
+
+  @override
   String get input => 'Eingabe';
 
   @override
