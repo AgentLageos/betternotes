@@ -617,6 +617,23 @@ class AppLocalizationsDe extends AppLocalizations {
   String get pdf_unsupported => 'PDF-Import ist auf dieser Plattform noch nicht verfügbar.';
 
   @override
+  String get pdf_import_as_images => 'PDFs als Bilder importieren (alter Import)';
+
+  @override
+  String get pdf_import_as_images_hint => 'Rendert jede Seite einmal in ein Bild, wie vor pdfium. Langsam, feste Auflösung, die PDF wird nicht in der Notiz gespeichert. Nur zum Vergleich.';
+
+  @override
+  String get pdf_resolution => 'Auflösung von als Bilder importierten PDFs';
+
+  @override
+  String get pdf_resolution_hint => 'Pixel pro PDF-Punkt. Höher ist schärfer, braucht aber mehr Speicher und importiert langsamer.';
+
+  @override
+  String pdf_importing_pages(String name, int done, int total) {
+    return '$name wird als Bilder importiert: $done / $total Seiten. Bitte die App geöffnet lassen.';
+  }
+
+  @override
   String pdf_import_done(String name) {
     return '$name importiert';
   }

@@ -56,6 +56,14 @@ void main() {
     expect(find.text('Please wait until the PDF import is finished.'), findsOneWidget);
   });
 
+  testWidgets('the old import (pages as images) shows page progress', (tester) async {
+    await pumpBanner(tester);
+    fake.set(const PdfImportState(name: 'book.pdf', path: '/x/book.pdf', done: 30, total: 300));
+    await tester.pump();
+    expect(find.textContaining('book.pdf as images: 30 / 300 pages'), findsOneWidget);
+    expect(tester.widget<LinearProgressIndicator>(find.byType(LinearProgressIndicator)).value, 0.1);
+  });
+
   testWidgets('a finished import shows a message that can be closed and blocks nothing', (tester) async {
     await pumpBanner(tester);
     fake.set(const PdfImportState(name: 'book.pdf', path: '/x/book.pdf', finished: true, notePath: 'x'));

@@ -68,3 +68,5 @@ app.*.map.json
 # pdfium binaries, downloaded by tool/fetch_pdfium.sh
 /third_party/pdfium/
 /android/app/src/main/jniLibs/*/libpdfium.so
+/rust_builder/ios/Frameworks/
+/rust_builder/macos/Frameworks/

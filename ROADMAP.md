@@ -1038,15 +1038,15 @@ pixels, compaction, password), `pdf_import_banner_test.dart`, Rust `engine::pdf`
   >1.2× beyond it (rendered 150 ms after zoom/scroll rests). Simpler than the planned ~1024 px tile
   grid; tiles only if the detail render turns out too slow on the tablet. Gate still to check on
   the tablet (no blank areas, sharp shortly after zoom ends, no lost frames while pinching).
-  Shipped binaries: Android arm64/arm/x64 (`jniLibs`), Linux x64 and Windows x64 (bundle). APK
-  +18 MB. macOS/iOS: not yet (the import says it isn't available).
+  Shipped binaries: Android arm64/arm/x64 (`jniLibs`), Linux x64 and Windows x64 (bundle), iOS
+  and macOS see R3-10. APK +18 MB.
 - [~] **R3-04** Import is instant: page count and sizes only, the PDF copied as is, the note
   written under a temporary name and renamed when complete. The banner shows a running import
   without page progress.
 - [~] **R3-05** Password-protected PDFs: the banner asks for the password (again if wrong); the
   note stores the PDF without encryption (pdfium `FPDF_SaveAsCopy` with `FPDF_REMOVE_SECURITY`),
   so it opens without asking (decided 2026-12-02, recommended in the discussion before).
-- [~] **R3-06** `pdfx` removed, and with it the developer setting "PDF import resolution".
+- [~] **R3-06** `pdfx` removed. The developer setting "PDF import resolution" came back with R3-11.
 - [~] **R3-09** Licenses of the shipped pdfium (2026-12-02): pdfium is BSD-3-Clause and contains
   libraries under permissive licenses only (MIT, BSD, Apache-2.0, zlib, libpng, Boost, Unicode v3,
   FreeType License chosen over GPLv2), all MIT-compatible. Their texts are committed in
@@ -1054,6 +1054,20 @@ pixels, compaction, password), `pdf_import_banner_test.dart`, Rust `engine::pdf`
   (`core/utils/native_licenses.dart`); FreeType's credit line is in the README and on its entry.
   Still open: notices of the Rust crates compiled into `fn_renderer` (MIT/Apache/ISC, e.g.
   i_overlay, i_triangle, libloading) are not on the license page yet.
+- [~] **R3-10** pdfium on iOS and macOS (2026-12-02, project owner chose bundling over a `pdfx`
+  fallback): `tool/fetch_pdfium.sh ios|macos` (on macOS) builds `pdfium.xcframework` (device +
+  simulator arm64/x64) and a `pdfium.framework` from the macOS library into
+  `rust_builder/{ios,macos}/Frameworks/`; the `fn_renderer` pod embeds them
+  (`vendored_frameworks`), Dart loads them from the app's `Frameworks` folder. pdfium's binaries
+  need **iOS 17 / macOS 13**, so the app's minimums were raised (from iOS 15 / macOS 10.14).
+  `ios.yml` fetches pdfium and checks the framework is in the app. **Not built yet**: no Mac
+  here; run `ios.yml` and check PDF import on a device. macOS has no CI.
+- [~] **R3-11** Developer setting "Import PDFs as images (old import)" (project owner
+  2026-12-02, for comparison): each page rendered once by pdfium into a JPEG (quality 100, like
+  pdfx did) at the "PDF import resolution" (2–6 px per point, ≤ 8192 px side), stored as the
+  page's background image; no PDF in the note. Pages written one by one with progress in the
+  banner. JPEG encoding: `jpeg-encoder` crate (MIT/Apache + IJG; IJG credit in README and license
+  page). Test: `pdf_import_test.dart`.
 - [ ] **R3-07** Text selection, links and search in PDFs via pdfium's text API (from "Later").
 - [ ] **R3-08** Fonts not embedded in a PDF: pdfium only finds system fonts on desktop Linux;
   check Android with such a PDF.

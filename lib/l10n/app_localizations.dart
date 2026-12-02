@@ -1295,6 +1295,36 @@ abstract class AppLocalizations {
   /// **'PDF import is not available on this platform yet.'**
   String get pdf_unsupported;
 
+  /// No description provided for @pdf_import_as_images.
+  ///
+  /// In en, this message translates to:
+  /// **'Import PDFs as images (old import)'**
+  String get pdf_import_as_images;
+
+  /// No description provided for @pdf_import_as_images_hint.
+  ///
+  /// In en, this message translates to:
+  /// **'Renders every page once into a picture, like before pdfium. Slow, fixed resolution, no PDF stored in the note. For comparison only.'**
+  String get pdf_import_as_images_hint;
+
+  /// No description provided for @pdf_resolution.
+  ///
+  /// In en, this message translates to:
+  /// **'Resolution of PDFs imported as images'**
+  String get pdf_resolution;
+
+  /// No description provided for @pdf_resolution_hint.
+  ///
+  /// In en, this message translates to:
+  /// **'Pixels per PDF point. Higher is sharper but uses more memory and storage and imports slower.'**
+  String get pdf_resolution_hint;
+
+  /// No description provided for @pdf_importing_pages.
+  ///
+  /// In en, this message translates to:
+  /// **'Importing {name} as images: {done} / {total} pages. Keep the app open.'**
+  String pdf_importing_pages(String name, int done, int total);
+
   /// No description provided for @pdf_import_done.
   ///
   /// In en, this message translates to:

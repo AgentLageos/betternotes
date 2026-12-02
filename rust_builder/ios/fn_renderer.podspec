@@ -20,7 +20,14 @@ A new Flutter FFI plugin project.
   s.source           = { :path => '.' }
   s.source_files = 'Classes/**/*'
   s.dependency 'Flutter'
-  s.platform = :ios, '11.0'
+  # pdfium (PDFs, M6) needs iOS 17 / macOS 13.
+  s.platform = :ios, '17.0'
+
+  # pdfium, embedded in the app and loaded at runtime (lib/features/editor/rendering/pdf_pages.dart).
+  # Built by tool/fetch_pdfium.sh ios (on macOS).
+  pdfium = File.join(__dir__, 'Frameworks', 'pdfium.xcframework')
+  raise "pdfium missing: run tool/fetch_pdfium.sh ios (on macOS)" unless File.exist?(pdfium)
+  s.vendored_frameworks = 'Frameworks/pdfium.xcframework'
 
   # Flutter.framework does not contain a i386 slice.
   s.pod_target_xcconfig = { 'DEFINES_MODULE' => 'YES', 'EXCLUDED_ARCHS[sdk=iphonesimulator*]' => 'i386' }

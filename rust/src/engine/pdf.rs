@@ -349,6 +349,21 @@ pub fn render(handle: u64, page: u32, page_width: u32, page_height: u32, x: i32,
     })
 }
 
+/// The whole page `page` (0-based) at `width` × `height` px as a JPEG of `quality` (1–100). For
+/// the old import, which stores pages as pictures (developer setting). The encoding runs on the
+/// calling thread, not the pdfium thread.
+pub fn render_jpeg(handle: u64, page: u32, width: u32, height: u32, quality: u8) -> PdfResult<Vec<u8>> {
+    if width > u16::MAX as u32 || height > u16::MAX as u32 {
+        return other(format!("JPEG too large: {width}×{height}"));
+    }
+    let pixels = render(handle, page, width, height, 0, 0, width, height)?;
+    let mut out = Vec::new();
+    jpeg_encoder::Encoder::new(&mut out, quality.clamp(1, 100))
+        .encode(&pixels, width as u16, height as u16, jpeg_encoder::ColorType::Rgba)
+        .map_err(|e| PdfFailure::Other(format!("JPEG: {e}")))?;
+    Ok(out)
+}
+
 /// Whether the document is encrypted (opened with a password).
 pub fn is_encrypted(handle: u64) -> PdfResult<bool> {
     run(move |state| {
@@ -449,6 +464,9 @@ mod tests {
         assert!(white.iter().all(|&b| b == 255));
         let black = render(opened.handle, 0, 400, 200, 0, 150, 50, 50).unwrap();
         assert!(black.chunks(4).all(|p| p == [0, 0, 0, 255]));
+
+        let jpeg = render_jpeg(opened.handle, 0, 200, 100, 90).unwrap();
+        assert_eq!(&jpeg[..3], &[0xFF, 0xD8, 0xFF], "a JPEG");
 
         assert!(render(opened.handle, 1, 200, 100, 0, 0, 10, 10).is_err(), "no page 2");
         close(opened.handle);

@@ -99,6 +99,10 @@ sequenceDiagram
 
 Pages are drawn by `PdfPageImages` (`rendering/pdf_pages.dart`), see the editor UI.
 
+Developer setting "Import PDFs as images (old import)": `importPdfAsImages` renders every page
+once into a JPEG background image at the chosen resolution, like the import before M6, with page
+progress in the banner; the PDF is not stored.
+
 ## Settings
 
 ```mermaid

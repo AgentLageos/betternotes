@@ -11,6 +11,10 @@ const pdfiumLicenseFolder = 'assets/licenses/pdfium/';
 const freeTypeCredit = 'Portions of this software are copyright © The FreeType Project (www.freetype.org). '
     'All rights reserved.';
 
+/// The IJG license (libjpeg-turbo in pdfium, jpeg-encoder in the Rust library) asks binary
+/// distributions to say this in their documentation.
+const ijgCredit = 'This software is based in part on the work of the Independent JPEG Group.';
+
 /// Names shown on the license page, by file name without extension.
 const _names = {
   'abseil': 'Abseil',
@@ -50,6 +54,7 @@ Stream<LicenseEntry> nativeLicenses(AssetBundle bundle) async* {
     };
     var text = _decode((await bundle.load(file)).buffer.asUint8List());
     if (base == 'freetype') text = '$freeTypeCredit\n\n$text';
+    if (file.endsWith('libjpeg_turbo.md')) text = '$ijgCredit\n\n$text';
     yield LicenseEntryWithLineBreaks([name], text);
   }
 }

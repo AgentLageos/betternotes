@@ -48,6 +48,12 @@ pub fn pdf_render(handle: i64, page: u32, page_width: u32, page_height: u32, x: 
     Ok(pdf::render(handle as u64, page, page_width, page_height, x, y, width, height)?)
 }
 
+/// The whole page `page` (0-based) at `width` × `height` px as a JPEG of `quality` (1–100), for
+/// importing pages as pictures (the old import, developer setting).
+pub fn pdf_render_jpeg(handle: i64, page: u32, width: u32, height: u32, quality: u8) -> Result<Vec<u8>, PdfError> {
+    Ok(pdf::render_jpeg(handle as u64, page, width, height, quality)?)
+}
+
 /// Whether the PDF is encrypted.
 pub fn pdf_is_encrypted(handle: i64) -> Result<bool, PdfError> {
     Ok(pdf::is_encrypted(handle as u64)?)

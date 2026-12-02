@@ -49,6 +49,16 @@ class Settings {
   /// Coarser overview levels in the mesh renderer (R8-03, developer setting).
   final bool coarseOverview;
 
+  /// Developer setting: import PDFs the way it was before M6, each page rendered once into a
+  /// background image (at [pdfPixelsPerPoint]) instead of storing the PDF (project owner
+  /// 2026-12-02, for comparison).
+  final bool pdfImportAsImages;
+  /// Resolution of pages imported as images, in pixels per PDF point (1/72 inch); 6 = 432 dpi
+  /// (default, project owner 2026-11-29). [pdfResolutions] are the choices.
+  final int pdfPixelsPerPoint;
+  static const pdfResolutions = [2, 3, 4, 6];
+  static const defaultPdfPixelsPerPoint = 6;
+
   /// How many document tabs keep their document loaded (TB-03); the tab used longest ago is saved
   /// and unloaded beyond that. Default 5 (project owner 2026-11-30, after measuring on the tablet).
   final int loadedDocumentTabs;
@@ -78,6 +88,8 @@ class Settings {
     RendererChoice? renderer,
     bool? selectionHighlight,
     bool? coarseOverview,
+    bool? pdfImportAsImages,
+    int? pdfPixelsPerPoint,
     int? loadedDocumentTabs,
     ThemeData? theme,
     bool? restartRequest,
@@ -99,6 +111,8 @@ class Settings {
         renderer = renderer ?? RendererChoice.mesh,
         selectionHighlight = selectionHighlight ?? true,
         coarseOverview = coarseOverview ?? false,
+        pdfImportAsImages = pdfImportAsImages ?? false,
+        pdfPixelsPerPoint = pdfPixelsPerPoint ?? defaultPdfPixelsPerPoint,
         loadedDocumentTabs = loadedDocumentTabs ?? defaultLoadedDocumentTabs,
         theme = theme ?? ThemeData(colorScheme: ColorScheme.fromSeed(seedColor: Colors.blue ,brightness: Brightness.light,)),
         restartRequest = restartRequest ?? false
@@ -125,6 +139,8 @@ class Settings {
     RendererChoice? renderer,
     bool? selectionHighlight,
     bool? coarseOverview,
+    bool? pdfImportAsImages,
+    int? pdfPixelsPerPoint,
     int? loadedDocumentTabs,
     ThemeData? theme,
     bool? restartRequest,
@@ -150,6 +166,8 @@ class Settings {
       renderer: renderer ?? this.renderer,
       selectionHighlight: selectionHighlight ?? this.selectionHighlight,
       coarseOverview: coarseOverview ?? this.coarseOverview,
+      pdfImportAsImages: pdfImportAsImages ?? this.pdfImportAsImages,
+      pdfPixelsPerPoint: pdfPixelsPerPoint ?? this.pdfPixelsPerPoint,
       loadedDocumentTabs: loadedDocumentTabs ?? this.loadedDocumentTabs,
       theme: theme ?? this.theme,
       restartRequest: restartRequest ?? this.restartRequest,

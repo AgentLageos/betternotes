@@ -1,5 +1,7 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
+import 'dart:ui' show Offset;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
@@ -10,6 +12,7 @@ import '../../../core/utils/id_generator.dart';
 import '../../../src/rust/api/pdf.dart';
 import '../../editor/data/document_file.dart';
 import '../../editor/models/page/document_model.dart';
+import '../../editor/models/page/image_model.dart';
 import '../../editor/models/page/page_model.dart';
 import '../../editor/rendering/pdf_pages.dart';
 
@@ -20,6 +23,10 @@ class PdfImportState {
 
   /// Path of the PDF.
   final String path;
+
+  /// Pages done and the page count, for the old import (pages as images); 0 otherwise.
+  final int done;
+  final int total;
 
   /// Set when the import is finished: the new note (null if the PDF had no pages).
   final bool finished;
@@ -33,14 +40,14 @@ class PdfImportState {
   /// Set when the import failed.
   final Object? error;
 
-  const PdfImportState({required this.name, required this.path, this.finished = false,
+  const PdfImportState({required this.name, required this.path, this.done = 0, this.total = 0, this.finished = false,
       this.notePath, this.needsPassword = false, this.wrongPassword = false, this.error});
 
   bool get running => !finished && error == null && !needsPassword;
 
-  PdfImportState copyWith({bool? finished, String? notePath, Object? error}) =>
-      PdfImportState(name: name, path: path, finished: finished ?? this.finished, notePath: notePath ?? this.notePath,
-          error: error ?? this.error);
+  PdfImportState copyWith({int? done, int? total, bool? finished, String? notePath, Object? error}) =>
+      PdfImportState(name: name, path: path, done: done ?? this.done, total: total ?? this.total,
+          finished: finished ?? this.finished, notePath: notePath ?? this.notePath, error: error ?? this.error);
 }
 
 /// Thrown when pdfium can't be loaded on this platform.
@@ -99,7 +106,13 @@ class PdfImportNotifier extends Notifier<PdfImportState?> {
 
   Future<void> _run(String pdfPath, String? password) async {
     try {
-      final notePath = await importPdf(pdfPath, password: password, defaultPage: ref.read(editorSetupProvider)[0].defaultPage);
+      final defaultPage = ref.read(editorSetupProvider)[0].defaultPage;
+      final settings = ref.read(settingsProvider);
+      final notePath = settings.pdfImportAsImages
+          ? await importPdfAsImages(pdfPath, password: password, defaultPage: defaultPage,
+              pixelsPerPoint: settings.pdfPixelsPerPoint,
+              onProgress: (done, total) => state = state!.copyWith(done: done, total: total))
+          : await importPdf(pdfPath, password: password, defaultPage: defaultPage);
       state = state!.copyWith(finished: true, notePath: notePath);
       _hideTimer = Timer(doneMessageTime, dismiss);
     } on PdfError catch (e) {
@@ -177,6 +190,61 @@ Future<String?> importPdf(String pdfPath, {String? password, PageModel? defaultP
     if (temp != null) await _deleteIfExists(temp);
   }
 }
+
+/// The old import (before M6), as a developer setting for comparison: every page is rendered once
+/// at [pixelsPerPoint] (longest side at most [maxImageSide] px) into a JPEG that becomes the page's
+/// background image; the PDF itself is not stored. Pages are written one by one ([onProgress]),
+/// the note is renamed into place when complete. Throws a [PdfError] like [importPdf].
+Future<String?> importPdfAsImages(String pdfPath, {String? password, PageModel? defaultPage, required int pixelsPerPoint,
+    void Function(int done, int total)? onProgress}) async {
+  if (!await Pdfium.ensureLoaded()) throw PdfUnsupportedException();
+  final info = await pdfOpen(path: pdfPath, offset: 0, length: await File(pdfPath).length(), password: password);
+  String? temp;
+  try {
+    final sizes = info.pageSizes;
+    final count = sizes.length ~/ 2;
+    print('pdf_import: $pdfPath as images, $count pages, $pixelsPerPoint px per point');
+    onProgress?.call(0, count);
+    if (count == 0) return null;
+    final notePath = await _freeBnfPath(pdfPath);
+    temp = '$notePath.import.tmp';
+
+    const mmPerPoint = 25.4 / 72;
+    var document = DocumentModel(pages: const [], defaultPage: defaultPage, author: '', title: p.basenameWithoutExtension(pdfPath),
+        created: DateTime.now(), pageList: const [], pageHeights: const [], pageWidths: const []);
+    final repository = await BnfRepository.create(temp, metadata: document.toMetadata(), overwrite: true);
+    try {
+      for (var i = 0; i < count; i++) {
+        final w = sizes[2 * i], h = sizes[2 * i + 1];
+        final scale = math.min(pixelsPerPoint.toDouble(), maxImageSide / math.max(w, h));
+        final jpeg = await pdfRenderJpeg(handle: info.handle, page: i, width: math.max(1, (w * scale).round()),
+            height: math.max(1, (h * scale).round()), quality: 100);
+        final width = w * mmPerPoint, height = h * mmPerPoint;
+        final page = PageModel(pageWidth: width, pageHeight: height,
+            backgroundImage: ImageModel(width: width, height: height, position: Offset.zero, rotation: 0, encodedBytes: jpeg));
+        document = document.copyWith(
+          pageList: [...document.pageList, page.pageID],
+          pageHeights: [...document.pageHeights, height],
+          pageWidths: [...document.pageWidths, width],
+        );
+        final encoded = await encodePages([page]);
+        await repository.write(pages: encoded.pages, images: encoded.images, metadata: document.toMetadata());
+        onProgress?.call(i + 1, count);
+      }
+    } finally {
+      await repository.close();
+    }
+    await File(temp).rename(notePath);
+    temp = null;
+    return notePath;
+  } finally {
+    await pdfClose(handle: info.handle);
+    if (temp != null) await _deleteIfExists(temp);
+  }
+}
+
+/// Longest side of a page imported as an image, so it fits in a GPU texture.
+const maxImageSide = 8192;
 
 Future<void> _deleteIfExists(String path) async {
   try {

@@ -120,6 +120,30 @@ void main() {
     }
   });
 
+  test('the old import (developer setting) renders each page into a JPEG background, no PDF stored', () async {
+    final progress = <(int, int)>[];
+    final notePath = (await importPdfAsImages(await fixture('two_pages.pdf'), pixelsPerPoint: 1,
+        onProgress: (done, total) => progress.add((done, total))))!;
+    expect(progress, [(0, 2), (1, 2), (2, 2)]);
+    expect(dir.listSync().map((e) => p.basename(e.path)).toSet(), {'two_pages.pdf', 'two_pages.bnf'});
+
+    final store = await DocumentStore.open(notePath);
+    try {
+      expect(store.repository.pdfIDs, isEmpty);
+      final pages = await pagesOf(store);
+      expect(pages, hasLength(2));
+      expect(pages[1].pageWidth, closeTo(297, 0.5));
+      for (final page in pages) {
+        expect(page.pdfBackground, isNull);
+        final image = page.backgroundImage!;
+        expect(image.bytes.sublist(0, 3), [0xFF, 0xD8, 0xFF], reason: 'JPEG');
+        expect((image.width, image.height), (page.pageWidth, page.pageHeight));
+      }
+    } finally {
+      await store.close(const {});
+    }
+  });
+
   test('encoding keeps the PDF background and lists the PDF block for compaction', () async {
     final page = PageModel(pageWidth: 100, pageHeight: 50, pdfBackground: const PdfBackground(blockID: 77, pageIndex: 3));
     final encoded = await encodePages([page]);
