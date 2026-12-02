@@ -68,7 +68,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => 1322670473;
+  int get rustContentHash => -1141277118;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -166,6 +166,14 @@ abstract class RustLibApi extends BaseApi {
     required int y,
     required int width,
     required int height,
+  });
+
+  Future<Uint8List> crateApiPdfPdfRenderJpeg({
+    required PlatformInt64 handle,
+    required int page,
+    required int width,
+    required int height,
+    required int quality,
   });
 
   Future<Uint8List> crateApiPdfPdfSaveDecrypted({
@@ -780,6 +788,46 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   );
 
   @override
+  Future<Uint8List> crateApiPdfPdfRenderJpeg({
+    required PlatformInt64 handle,
+    required int page,
+    required int width,
+    required int height,
+    required int quality,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_i_64(handle, serializer);
+          sse_encode_u_32(page, serializer);
+          sse_encode_u_32(width, serializer);
+          sse_encode_u_32(height, serializer);
+          sse_encode_u_8(quality, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 20,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_list_prim_u_8_strict,
+          decodeErrorData: sse_decode_pdf_error,
+        ),
+        constMeta: kCrateApiPdfPdfRenderJpegConstMeta,
+        argValues: [handle, page, width, height, quality],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiPdfPdfRenderJpegConstMeta => const TaskConstMeta(
+    debugName: "pdf_render_jpeg",
+    argNames: ["handle", "page", "width", "height", "quality"],
+  );
+
+  @override
   Future<Uint8List> crateApiPdfPdfSaveDecrypted({
     required PlatformInt64 handle,
   }) {
@@ -791,7 +839,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 20,
+            funcId: 21,
             port: port_,
           );
         },
@@ -818,7 +866,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       SyncTask(
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 21)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 22)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_String,

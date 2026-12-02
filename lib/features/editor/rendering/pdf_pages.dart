@@ -27,6 +27,9 @@ class Pdfium {
     if (Platform.isAndroid) return 'libpdfium.so';         //from the APK's native libraries
     if (Platform.isLinux) return p.join(exeDir, 'lib', 'libpdfium.so');
     if (Platform.isWindows) return p.join(exeDir, 'pdfium.dll');
+    // Embedded by the fn_renderer pod (Runner.app/Frameworks, Runner.app/Contents/Frameworks).
+    if (Platform.isIOS) return p.join(exeDir, 'Frameworks', 'pdfium.framework', 'pdfium');
+    if (Platform.isMacOS) return p.join(p.dirname(exeDir), 'Frameworks', 'pdfium.framework', 'pdfium');
     return null;
   }
 

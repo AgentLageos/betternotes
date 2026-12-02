@@ -48,6 +48,22 @@ Future<Uint8List> pdfRender({
   height: height,
 );
 
+/// The whole page `page` (0-based) at `width` × `height` px as a JPEG of `quality` (1–100), for
+/// importing pages as pictures (the old import, developer setting).
+Future<Uint8List> pdfRenderJpeg({
+  required PlatformInt64 handle,
+  required int page,
+  required int width,
+  required int height,
+  required int quality,
+}) => RustLib.instance.api.crateApiPdfPdfRenderJpeg(
+  handle: handle,
+  page: page,
+  width: width,
+  height: height,
+  quality: quality,
+);
+
 /// Whether the PDF is encrypted.
 Future<bool> pdfIsEncrypted({required PlatformInt64 handle}) =>
     RustLib.instance.api.crateApiPdfPdfIsEncrypted(handle: handle);

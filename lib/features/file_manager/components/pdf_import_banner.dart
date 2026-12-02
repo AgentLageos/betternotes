@@ -30,6 +30,8 @@ class PdfImportBanner extends ConsumerWidget {
       message = import.wrongPassword ? text.pdf_password_wrong(import.name) : text.pdf_password_needed(import.name);
     } else if (import.finished) {
       message = text.pdf_import_done(import.name);
+    } else if (import.total > 0) {
+      message = text.pdf_importing_pages(import.name, import.done, import.total);
     } else {
       message = text.pdf_importing(import.name);
     }
@@ -67,7 +69,7 @@ class PdfImportBanner extends ConsumerWidget {
               const SizedBox(height: 8),
               Padding(
                 padding: const EdgeInsets.only(right: 12),
-                child: const LinearProgressIndicator(),
+                child: LinearProgressIndicator(value: import.total > 0 ? import.done / import.total : null),
               ),
             ],
           ],

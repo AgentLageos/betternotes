@@ -16,5 +16,6 @@ void main() {
     expect(text('FreeType (in pdfium)'), startsWith(freeTypeCredit));
     expect(text('FreeType (in pdfium)'), contains('The FreeType Project LICENSE'), reason: 'Latin-1 file decoded');
     expect(text('pdfium'), contains('The PDFium Authors'));
+    expect(entries.where((e) => e.paragraphs.any((p) => p.text == ijgCredit)), hasLength(1), reason: 'IJG credit once');
   });
 }

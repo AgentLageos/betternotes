@@ -37,8 +37,12 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: rust
+      # pdfium as an xcframework, embedded by the fn_renderer pod (M6).
+      - run: tool/fetch_pdfium.sh ios
       - run: flutter pub get
       - run: flutter build ios --release --no-codesign
+      - name: pdfium is in the app
+        run: test -f build/ios/iphoneos/Runner.app/Frameworks/pdfium.framework/pdfium
       # An .ipa is a zip with the app in Payload/.
       - name: Archive
         run: |
