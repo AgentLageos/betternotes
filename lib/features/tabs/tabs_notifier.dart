@@ -120,6 +120,18 @@ class TabsNotifier extends Notifier<TabsState> {
     state = state.copyWith(tabs: [...state.tabs]..insert(index + 1, tab), activeID: tab.id);
   }
 
+  /// Moves tab [tabID] to [index] in the strip (index in the list without the moved tab).
+  void moveTab(int tabID, int index) {
+    final from = state.tabs.indexWhere((t) => t.id == tabID);
+    if (from == -1) return;
+    final tabs = [...state.tabs];
+    final tab = tabs.removeAt(from);
+    final to = index.clamp(0, tabs.length);
+    if (to == from) return;
+    tabs.insert(to, tab);
+    state = state.copyWith(tabs: tabs);
+  }
+
   void setFolder(int tabID, String folder) {
     final tab = state.byID(tabID);
     if (tab == null || tab.folder == folder) return;
