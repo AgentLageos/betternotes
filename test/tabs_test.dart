@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'package:flutter/gestures.dart' show kLongPressTimeout;
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frognotes/core/providers/global_providers.dart';
@@ -12,7 +14,9 @@ import 'package:frognotes/features/editor/providers/editor_setup_notifier.dart';
 import 'package:frognotes/features/editor/rendering/mesh_page_renderer.dart' show meshRendererEnabledProvider;
 import 'package:frognotes/features/settings/models/settings.dart';
 import 'package:frognotes/features/settings/providers/settings_notifier.dart';
+import 'package:frognotes/features/tabs/app_shell.dart';
 import 'package:frognotes/features/tabs/tabs_notifier.dart';
+import 'package:frognotes/l10n/app_localizations.dart';
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -91,6 +95,55 @@ void main() {
     notifier().setFolder(tabs().activeID, notes);
     expect(tabs().active.folder, notes);
     expect(tabs().byID(first)!.folder, notes);
+  });
+
+  testWidgets('moving tabs keeps the active tab and every tab', (tester) async {
+    final a = tabs().activeID;
+    notifier().addFileManagerTab();
+    final b = tabs().activeID;
+    notifier().addFileManagerTab();
+    final c = tabs().activeID;
+    expect(tabs().tabs.map((t) => t.id), [a, b, c]);
+
+    notifier().moveTab(c, 0);
+    expect(tabs().tabs.map((t) => t.id), [c, a, b]);
+    notifier().moveTab(c, 2);
+    expect(tabs().tabs.map((t) => t.id), [a, b, c]);
+    notifier().moveTab(a, 99);                                   //clamped to the end
+    expect(tabs().tabs.map((t) => t.id), [b, c, a]);
+    notifier().moveTab(1234, 0);                                 //unknown tab: nothing happens
+    expect(tabs().tabs.map((t) => t.id), [b, c, a]);
+    expect(tabs().activeID, c);
+  });
+
+  testWidgets('a long press drags a tab to another place in the strip', (tester) async {
+    final a = tabs().activeID;
+    notifier().setFolder(a, p.join(notes, 'aaa'));
+    notifier().addFileManagerTab();
+    final b = tabs().activeID;
+    notifier().setFolder(b, p.join(notes, 'bbb'));
+    await tester.pumpWidget(UncontrolledProviderScope(
+      container: container,
+      child: const MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(body: TabStrip()),
+      ),
+    ));
+
+    final from = tester.getCenter(find.text('aaa'));
+    final to = tester.getCenter(find.text('bbb'));
+    final gesture = await tester.startGesture(from);
+    await tester.pump(kLongPressTimeout + const Duration(milliseconds: 50));
+    for (var i = 1; i <= 10; i++) {
+      await gesture.moveTo(Offset.lerp(from, to + const Offset(40, 0), i / 10)!);
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    await gesture.up();
+    await tester.pumpAndSettle();
+
+    expect(tabs().tabs.map((t) => t.id), [b, a]);
+    expect(tabs().activeID, b, reason: 'dragging does not switch tabs');
   });
 
   testWidgets('opening a note turns the tab into it; the same note opens only once', (tester) async {

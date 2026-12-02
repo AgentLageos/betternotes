@@ -1424,3 +1424,7 @@ document). Reopening the last tabs on start and reordering tabs come later.
   (it leaked ~14 MB per page scrolled past before). Checked on the tablet: 6th document unloads
   the first, switching back restores slides 15/16 at the same scroll position.
   Tests: `tabs_test.dart` (limit, reload at the page, file gone, lowering the setting).
+- [~] **TB-04** Reorder tabs by dragging: long press and drag on touch (a plain swipe still scrolls
+  the strip), drag at once with a mouse (desktop). `ReorderableListView` in `TabStrip`,
+  `TabsNotifier.moveTab`; the active tab and every tab's state stay. Checked on the tablet
+  2026-12-02 (drag, tap to switch afterwards). Tests: `tabs_test.dart` (moveTab, long-press drag).
