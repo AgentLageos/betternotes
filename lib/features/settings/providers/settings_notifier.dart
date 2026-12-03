@@ -211,6 +211,20 @@ class SettingsNotifier extends Notifier<Settings> {
     await file.writeAsString(jsonEncode(config), flush: true,);
   }
 
+  Future<void> setFileManagerGrid(bool value) async {
+    state = state.copyWith(fileManagerGrid: value);
+    final config = await loadConfig();
+    config['fileManagerGrid'] = value;
+    await file.writeAsString(jsonEncode(config), flush: true,);
+  }
+
+  Future<void> setThumbnailPage(ThumbnailPage value) async {
+    state = state.copyWith(thumbnailPage: value);
+    final config = await loadConfig();
+    config['thumbnailPage'] = value.name;
+    await file.writeAsString(jsonEncode(config), flush: true,);
+  }
+
 
   Future<void> setDebugMode(bool value) async {
     state = state.copyWith(debugMode: value);
@@ -335,6 +349,8 @@ class SettingsNotifier extends Notifier<Settings> {
       loadedDocumentTabs: Settings.loadedDocumentTabsChoices.contains(config['loadedDocumentTabs'])
           ? config['loadedDocumentTabs'] as int
           : Settings.defaultLoadedDocumentTabs,
+      fileManagerGrid: config['fileManagerGrid'] != false,
+      thumbnailPage: ThumbnailPage.fromConfig(config['thumbnailPage']),
       theme: ThemeData(colorScheme: ColorScheme(
         brightness: brightness,
         primary: Color(config['primary']),

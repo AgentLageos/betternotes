@@ -1870,6 +1870,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'\"{name}\" was moved or deleted.'**
   String file_gone(String name);
+
+  /// No description provided for @grid_view.
+  ///
+  /// In en, this message translates to:
+  /// **'Grid view'**
+  String get grid_view;
+
+  /// No description provided for @list_view.
+  ///
+  /// In en, this message translates to:
+  /// **'List view'**
+  String get list_view;
+
+  /// No description provided for @thumbnail_page.
+  ///
+  /// In en, this message translates to:
+  /// **'Note thumbnails'**
+  String get thumbnail_page;
+
+  /// No description provided for @thumbnail_page_hint.
+  ///
+  /// In en, this message translates to:
+  /// **'The page the file manager shows for each note'**
+  String get thumbnail_page_hint;
+
+  /// No description provided for @thumbnail_first_page.
+  ///
+  /// In en, this message translates to:
+  /// **'First page'**
+  String get thumbnail_first_page;
+
+  /// No description provided for @thumbnail_last_page.
+  ///
+  /// In en, this message translates to:
+  /// **'Last page'**
+  String get thumbnail_last_page;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {
