@@ -562,6 +562,7 @@ class PageWidgetState extends ConsumerState<PageWidget> {
 
       }
       else if (selectedTool is EraserTool) {                                                      //if erase (selectedTool==1) is selected
+        _erasing = true;
 
         eraseRadius = selectedTool.width;
         final previous = _eraserPosition;
@@ -809,6 +810,7 @@ class PageWidgetState extends ConsumerState<PageWidget> {
         }
         else {
           selectionStrokes = [];
+          _returnToPreviousTool(selectedTool);      // the lasso caught nothing: the selection is over
         }
 
 
@@ -820,6 +822,9 @@ class PageWidgetState extends ConsumerState<PageWidget> {
         newStroke = true;
         _eraserPosition = null;
       });
+
+      if (_erasing && selectedTool is EraserTool) _returnToPreviousTool(selectedTool);
+      _erasing = false;
 
 
     }
@@ -893,6 +898,10 @@ class PageWidgetState extends ConsumerState<PageWidget> {
       lastVector = null;
     }
     else {
+      // Back to the previous tool (before the await, while the pen is still down): this touch
+      // only ends the selection, its moves draw nothing with that tool (with the selection tool
+      // staying, a drag still starts a new lasso).
+      if (_returnToPreviousTool(tool)) _swallowedPointer = event.pointer;
 
       List<int>erasedStrokeIDs = erasedStrokes.map((s) => s.strokeID).toList();
 
@@ -1223,6 +1232,7 @@ class PageWidgetState extends ConsumerState<PageWidget> {
         removeTexts: activeTexts);
 
     eraserUsed = false;
+    _returnToPreviousTool(ref.read(editorSetupProvider.select((s) => s[editorIndex].tools[s[editorIndex].toolIndex])));
 
 
     activeImages = [];
@@ -1317,6 +1327,21 @@ class PageWidgetState extends ConsumerState<PageWidget> {
     // points closer than a minimum gap only move the tip; the next one replaces them
     if ((point.pos - points.last.pos).distance <= points.last.width * 0.1) _tipProvisional = true;
     points.add(point);
+  }
+
+  /// An eraser stroke is being drawn (set while erasing, cleared at pen-up).
+  bool _erasing = false;
+
+  /// After erasing or when a selection ends: back to the tool used before, if [tool] asks for it.
+  /// True if it does.
+  bool _returnToPreviousTool(Tool tool) {
+    final back = switch (tool) {
+      EraserTool(:final returnToPrevious) => returnToPrevious,
+      SelectionTool(:final returnToPrevious) => returnToPrevious,
+      _ => false,
+    };
+    if (back) unawaited(ref.read(editorSetupProvider.notifier).returnToPreviousTool(editorIndex));
+    return back;
   }
 
   /// Scratch to erase at pen-up: if the stroke just drawn is a scribble over page strokes, removes

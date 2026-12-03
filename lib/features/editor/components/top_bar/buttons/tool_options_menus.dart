@@ -66,9 +66,10 @@ mixin ToolOptionsMenus<T extends ConsumerStatefulWidget> on ConsumerState<T> {
       double tempWidth = currentWidth;
       bool finger = tool.finger;
       bool partial = tool.partial;
+      bool returnToPrevious = tool.returnToPrevious;
 
       void apply() {
-        ref.read(editorSetupProvider.notifier).setTool(editorIndex, toolIndex, tool.copyWith(width: tempWidth, finger: finger, partial: partial));
+        ref.read(editorSetupProvider.notifier).setTool(editorIndex, toolIndex, tool.copyWith(width: tempWidth, finger: finger, partial: partial, returnToPrevious: returnToPrevious));
       }
 
       showMenu(
@@ -124,6 +125,14 @@ mixin ToolOptionsMenus<T extends ConsumerStatefulWidget> on ConsumerState<T> {
                       onSelectionChanged: (v) => set(() => partial = v.first),
                     ),
 
+                    SwitchListTile(
+                      dense: true,
+                      title: Text(language.return_to_previous_tool),
+                      subtitle: Text(language.return_after_erasing_hint),
+                      value: returnToPrevious,
+                      onChanged: (v) => set(() => returnToPrevious = v),
+                    ),
+
                     const Divider(),
 
                     Text(
@@ -171,6 +180,7 @@ mixin ToolOptionsMenus<T extends ConsumerStatefulWidget> on ConsumerState<T> {
       bool finger = tool.finger;
       Color areaColor = tool.selectionColor;
       Color controlColor = tool.controlColor;
+      bool returnToPrevious = tool.returnToPrevious;
 
       Widget colorRow(String title, Color color, void Function(Color) onPicked, BuildContext menuContext) => ListTile(
             dense: true,
@@ -196,7 +206,7 @@ mixin ToolOptionsMenus<T extends ConsumerStatefulWidget> on ConsumerState<T> {
       final Size buttonSize = buttonRenderBox.size;
 
       void apply() {
-        ref.read(editorSetupProvider.notifier).setTool(editorIndex, toolIndex, tool.copyWith(shape: shape, selectionRule: selectionRule, finger: finger, selectionColor: areaColor, controlColor: controlColor));
+        ref.read(editorSetupProvider.notifier).setTool(editorIndex, toolIndex, tool.copyWith(shape: shape, selectionRule: selectionRule, finger: finger, selectionColor: areaColor, controlColor: controlColor, returnToPrevious: returnToPrevious));
         ref.read(editorSetupProvider.notifier).setSelectionMode(editorIndex, selectionRule);
       }
 
@@ -258,6 +268,16 @@ mixin ToolOptionsMenus<T extends ConsumerStatefulWidget> on ConsumerState<T> {
 
                     colorRow(language.selection_area_color, areaColor, (c) => set(() => areaColor = c), context),
                     colorRow(language.selection_control_color, controlColor, (c) => set(() => controlColor = c), context),
+
+                    const Divider(),
+
+                    SwitchListTile(
+                      dense: true,
+                      title: Text(language.return_to_previous_tool),
+                      subtitle: Text(language.return_after_selection_hint),
+                      value: returnToPrevious,
+                      onChanged: (v) => set(() => returnToPrevious = v),
+                    ),
 
                     const Divider(),
 

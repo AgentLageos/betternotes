@@ -150,6 +150,9 @@
       "shape_recognition_hint": "Stift am Ende eines Strichs still halten, um Linien, Rechtecke, Dreiecke und Kreise in saubere Formen umzuwandeln",
       "scratch_to_erase": "Wegkritzeln",
       "scratch_to_erase_hint": "Hin und her über Striche kritzeln, um sie zu löschen",
+      "return_to_previous_tool": "Zurück zum vorherigen Werkzeug",
+      "return_after_erasing_hint": "Nach dem Radieren wird wieder das vorher benutzte Werkzeug gewählt",
+      "return_after_selection_hint": "Wenn die Auswahl endet, wird wieder das vorher benutzte Werkzeug gewählt",
       "input": "Eingabe",
       "draw_with_finger": "Mit Finger zeichnen",
 

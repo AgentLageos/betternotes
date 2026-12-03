@@ -390,6 +390,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get scratch_to_erase_hint => 'Scribble back and forth over strokes to erase them';
 
   @override
+  String get return_to_previous_tool => 'Back to Previous Tool';
+
+  @override
+  String get return_after_erasing_hint => 'After erasing, the tool used before is selected again';
+
+  @override
+  String get return_after_selection_hint => 'When the selection ends, the tool used before is selected again';
+
+  @override
   String get input => 'Input';
 
   @override

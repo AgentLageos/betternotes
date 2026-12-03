@@ -51,8 +51,23 @@ class EditorSetupNotifier extends Notifier<List<EditorSetup>> {
 
 
 
+  /// The tool selected before the current one, per editor (not saved): where the eraser and the
+  /// selection tool return to ([returnToPreviousTool]).
+  final Map<int, int> _previousToolIndex = {};
+
+  /// Selects the tool that was selected before the current one, if there is one.
+  Future<void> returnToPreviousTool(int editorIndex) async {
+    if (editorIndex < 0 || editorIndex >= state.length) return;
+    final previous = _previousToolIndex[editorIndex];
+    final setup = state[editorIndex];
+    if (previous == null || previous >= setup.tools.length || previous == setup.toolIndex) return;
+    await setToolIndex(editorIndex, previous);
+  }
+
   Future<void> setToolIndex(int editorIndex, int toolIndex) async {
     if (editorIndex < 0 || editorIndex >= state.length) return;
+    final current = state[editorIndex].toolIndex;
+    if (current != toolIndex) _previousToolIndex[editorIndex] = current;
 
     final prefs = await SharedPreferences.getInstance();
     await prefs.setInt('selectedTool', toolIndex);
@@ -155,7 +170,12 @@ class EditorSetupNotifier extends Notifier<List<EditorSetup>> {
   void setSpaces(int editorIndex, List<double> spaces) =>
       updateSetup(editorIndex, (s) => s.copyWith(spaces: [...spaces]));
 
-  void setTools(int editorIndex, List<Tool> tools) => updateSetup(
+  void setTools(int editorIndex, List<Tool> tools) {
+    _previousToolIndex.remove(editorIndex);     // indexes of the old tool list
+    _setTools(editorIndex, tools);
+  }
+
+  void _setTools(int editorIndex, List<Tool> tools) => updateSetup(
       editorIndex, (s) => s.copyWith(tools: [...tools], toolIndex: s.toolIndex.clamp(0, tools.length - 1)));
 
   void setTool(int editorIndex, int toolIndex, Tool tool) =>

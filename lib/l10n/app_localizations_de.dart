@@ -390,6 +390,15 @@ class AppLocalizationsDe extends AppLocalizations {
   String get scratch_to_erase_hint => 'Hin und her über Striche kritzeln, um sie zu löschen';
 
   @override
+  String get return_to_previous_tool => 'Zurück zum vorherigen Werkzeug';
+
+  @override
+  String get return_after_erasing_hint => 'Nach dem Radieren wird wieder das vorher benutzte Werkzeug gewählt';
+
+  @override
+  String get return_after_selection_hint => 'Wenn die Auswahl endet, wird wieder das vorher benutzte Werkzeug gewählt';
+
+  @override
   String get input => 'Eingabe';
 
   @override

@@ -857,6 +857,24 @@ abstract class AppLocalizations {
   /// **'Scribble back and forth over strokes to erase them'**
   String get scratch_to_erase_hint;
 
+  /// No description provided for @return_to_previous_tool.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to Previous Tool'**
+  String get return_to_previous_tool;
+
+  /// No description provided for @return_after_erasing_hint.
+  ///
+  /// In en, this message translates to:
+  /// **'After erasing, the tool used before is selected again'**
+  String get return_after_erasing_hint;
+
+  /// No description provided for @return_after_selection_hint.
+  ///
+  /// In en, this message translates to:
+  /// **'When the selection ends, the tool used before is selected again'**
+  String get return_after_selection_hint;
+
   /// No description provided for @input.
   ///
   /// In en, this message translates to:

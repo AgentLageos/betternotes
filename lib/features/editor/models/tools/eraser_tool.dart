@@ -24,24 +24,30 @@ class EraserTool extends Tool{
   /// as with the whole-stroke eraser (when the eraser touches an image's edge).
   bool partial;
 
+  /// After erasing (pen-up), the tool selected before the eraser is selected again.
+  bool returnToPrevious;
+
 
   EraserTool({
     double? width,
     Shape? shape,
     bool? partial,
+    bool? returnToPrevious,
     super.finger,
 
     super.toolID,
   })
       : width = width ?? 4.0,
         shape = shape ?? Shape.circle,
-        partial = partial ?? false
+        partial = partial ?? false,
+        returnToPrevious = returnToPrevious ?? true
   ;
 
   EraserTool copyWith({
     double? width,
     Shape? shape,
     bool? partial,
+    bool? returnToPrevious,
     bool? finger,
     int? toolID
   }) {
@@ -49,6 +55,7 @@ class EraserTool extends Tool{
         width: width ?? this.width,
         shape: shape ?? this.shape,
         partial: partial ?? this.partial,
+        returnToPrevious: returnToPrevious ?? this.returnToPrevious,
         finger: finger ?? this.finger,
         toolID: toolID ?? this.toolID
     );
@@ -66,6 +73,7 @@ class EraserTool extends Tool{
     'finger': finger,
     'shape': shape.toJson(),
     'partial': partial,
+    'returnToPrevious': returnToPrevious,
   };
 
   factory EraserTool.fromJson(Map<String, dynamic> json) => EraserTool(
@@ -73,6 +81,7 @@ class EraserTool extends Tool{
     finger: json['finger'],
     shape: ShapeExtension.fromJson(json['shape']),
     partial: json['partial'] == true,
+    returnToPrevious: json['returnToPrevious'] as bool?,
   );
 
   @override

@@ -25,8 +25,13 @@ class SelectionTool extends Tool{
   /// Colour of the controls: resize and rotate handles, the menu and its buttons (R10-03).
   Color controlColor;
 
+  /// When the selection ends (deselected, deleted, or the lasso caught nothing), the tool
+  /// selected before the selection tool is selected again.
+  bool returnToPrevious;
+
 
   SelectionTool({
+    bool? returnToPrevious,
     SelectionShape? shape,
     bool? selectionRule,
     Color? selectionColor,
@@ -37,7 +42,8 @@ class SelectionTool extends Tool{
       :shape = shape ?? SelectionShape.lasso,
       selectionRule = selectionRule ?? false,
       selectionColor = selectionColor ?? Colors.blue,
-      controlColor = controlColor ?? Colors.red
+      controlColor = controlColor ?? Colors.red,
+      returnToPrevious = returnToPrevious ?? true
   ;
 
   SelectionTool copyWith({
@@ -45,6 +51,7 @@ class SelectionTool extends Tool{
     bool? selectionRule,
     Color? selectionColor,
     Color? controlColor,
+    bool? returnToPrevious,
     bool? finger,
     int? toolID,
   }) {
@@ -53,6 +60,7 @@ class SelectionTool extends Tool{
         selectionRule: selectionRule ?? this.selectionRule,
         selectionColor: selectionColor ?? this.selectionColor,
         controlColor: controlColor ?? this.controlColor,
+        returnToPrevious: returnToPrevious ?? this.returnToPrevious,
         finger: finger ?? this.finger,
         toolID: toolID ?? this.toolID
     );
@@ -68,6 +76,7 @@ class SelectionTool extends Tool{
     'finger' : finger,
     'selectionColor': selectionColor.toARGB32(),
     'controlColor': controlColor.toARGB32(),
+    'returnToPrevious': returnToPrevious,
   };
 
   factory SelectionTool.fromJson(Map<String, dynamic> json) => SelectionTool(
@@ -76,6 +85,7 @@ class SelectionTool extends Tool{
     selectionRule: json['selctionRule'],
     selectionColor: Color(json['selectionColor']),
     controlColor: json['controlColor'] is int ? Color(json['controlColor']) : null,
+    returnToPrevious: json['returnToPrevious'] as bool?,
   );
 
 
