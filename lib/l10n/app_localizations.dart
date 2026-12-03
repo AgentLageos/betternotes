@@ -845,6 +845,36 @@ abstract class AppLocalizations {
   /// **'Hold the pen still at the end of a stroke to turn lines, rectangles, triangles and circles into clean shapes'**
   String get shape_recognition_hint;
 
+  /// No description provided for @scratch_to_erase.
+  ///
+  /// In en, this message translates to:
+  /// **'Scratch to Erase'**
+  String get scratch_to_erase;
+
+  /// No description provided for @scratch_to_erase_hint.
+  ///
+  /// In en, this message translates to:
+  /// **'Scribble back and forth over strokes to erase them'**
+  String get scratch_to_erase_hint;
+
+  /// No description provided for @return_to_previous_tool.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to Previous Tool'**
+  String get return_to_previous_tool;
+
+  /// No description provided for @return_after_erasing_hint.
+  ///
+  /// In en, this message translates to:
+  /// **'After erasing, the tool used before is selected again'**
+  String get return_after_erasing_hint;
+
+  /// No description provided for @return_after_selection_hint.
+  ///
+  /// In en, this message translates to:
+  /// **'When the selection ends, the tool used before is selected again'**
+  String get return_after_selection_hint;
+
   /// No description provided for @input.
   ///
   /// In en, this message translates to:
@@ -1090,6 +1120,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Adjust Stroke Width'**
   String get adjust_stroke_width;
+
+  /// No description provided for @stroke_width.
+  ///
+  /// In en, this message translates to:
+  /// **'Stroke Width'**
+  String get stroke_width;
 
   /// No description provided for @select_color.
   ///

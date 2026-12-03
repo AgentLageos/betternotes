@@ -384,6 +384,21 @@ class AppLocalizationsEn extends AppLocalizations {
   String get shape_recognition_hint => 'Hold the pen still at the end of a stroke to turn lines, rectangles, triangles and circles into clean shapes';
 
   @override
+  String get scratch_to_erase => 'Scratch to Erase';
+
+  @override
+  String get scratch_to_erase_hint => 'Scribble back and forth over strokes to erase them';
+
+  @override
+  String get return_to_previous_tool => 'Back to Previous Tool';
+
+  @override
+  String get return_after_erasing_hint => 'After erasing, the tool used before is selected again';
+
+  @override
+  String get return_after_selection_hint => 'When the selection ends, the tool used before is selected again';
+
+  @override
   String get input => 'Input';
 
   @override
@@ -505,6 +520,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get adjust_stroke_width => 'Adjust Stroke Width';
+
+  @override
+  String get stroke_width => 'Stroke Width';
 
   @override
   String get select_color => 'Select Color';

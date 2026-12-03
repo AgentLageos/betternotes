@@ -77,6 +77,7 @@ step):
 | Tool | Committed at pen-up |
 |---|---|
 | Pen, shape, line | `activeStrokes` → `pendingStrokes` (still painted live) → `modifyElements(add)`; pending strokes are dropped once the renderer shows them. |
+| Pen, scratch to erase (option) | A stroke that swings back and forth ≥ 4 times (`isScratch`) over page strokes removes the strokes lying mostly inside it that it touches (`scratchedStrokes`, `editing/scratch_erase.dart`) — `modifyElements(remove)`, one undo step — and isn't drawn. Covering nothing, it stays ink. |
 | Line curve | Stays open with handles; committed as a shape stroke on a touch next to it or a tool switch. |
 | Eraser | `modifyElements(remove erasedStrokes, images, texts)`; partial eraser also adds the cut pieces at their stroke's position. Text boxes it touches go as a whole. |
 | Selection (lasso) | Strokes/images/text boxes inside the lasso (`Lasso.inside`) become the selection; they are hidden on the page and drawn live. Move/rotate are a matrix until pen-up, then applied to the points (and to text boxes' corner and angle); scaling changes font size and width of text boxes (side handles only the width, the text rewraps); delete/copy/colour come from the selection menu. |
@@ -85,7 +86,7 @@ step):
 
 Tools, colours and widths live in `editorSetupProvider` (`EditorSetup`: `tools`, `colors`,
 `widths` and the selected indexes), stored in `config/editor_setup.json`. The geometry helpers in
-`lib/features/editor/editing/` (`Lasso`, `partial_erase.dart`, `LineCurve`) are pure and tested on
+`lib/features/editor/editing/` (`Lasso`, `partial_erase.dart`, `scratch_erase.dart`, `LineCurve`) are pure and tested on
 their own.
 
 ## Painting: two layers

@@ -38,7 +38,7 @@ class LaserTool extends Tool{
   })
       : color = color ?? Colors.red,
         iconColor = iconColor ?? Colors.black,
-        width = width ?? 0.4,
+        width = width ?? 2.0,
         leaveTrail = leaveTrail ?? true,
         end = end ?? LaserEnd.fade,
         fadeOutDuration = fadeOutDuration ?? 4

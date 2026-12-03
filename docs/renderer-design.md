@@ -275,6 +275,10 @@ mesh build in Dart 90 ms on the tablet. Auto-zoom 1×↔8×, 12 s, 4 s period.
 - **Smoothing:** a Catmull-Rom curve through the input points, subdivided finely enough to look
   smooth at maximum zoom (meshes are not rebuilt per zoom level). G1 has to be re-checked with the
   denser meshes.
+  *Changed 2026-12-03:* a cubic B-spline over the input points (ends exact) instead. The stylus
+  samples every ~4 ms with a few hundredths of a mm of noise; in fast strokes that is a sample
+  every 0.4–0.6 mm, and a curve through every sample zigzagged by several degrees per sample,
+  visible as small cuts in the outline zoomed in. The B-spline averages neighbouring samples.
 - **Joins:** round at sharp turns (no miter spikes). **Caps:** round.
 - **Pressure → width:** today's formula for now; tuning is separate.
 - **Dotted strokes:** one mesh per dash along the same smoothed path.

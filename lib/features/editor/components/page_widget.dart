@@ -28,6 +28,8 @@ import 'package:frognotes/features/editor/components/selection_drawer.dart';
 
 import '../models/tools/line_tool.dart';
 import '../editing/line_curve.dart';
+import '../editing/fountain_pen.dart';
+import '../editing/scratch_erase.dart';
 import '../editing/shape_recognition.dart';
 import '../providers/document_notifier.dart';
 import 'package:frognotes/core/utils/id_generator.dart';
@@ -549,17 +551,10 @@ class PageWidgetState extends ConsumerState<PageWidget> {
           addPointsToActiveStrokes(color, PointModel(pos: localPosition, width: event.kind == PointerDeviceKind.touch ? width : _pressureWidth(width, event.pressure)), ink: StrokeInk.pencil);
         }
         else if (selectedTool.penType == PenType.fountain) {
-          double pressure = width*((event.pressure)*1.5);
-          if(activeStrokes.isNotEmpty && activeStrokes.last.points.isNotEmpty){
-            if (pressure-activeStrokes.last.points.last.width>0.1) {
-              pressure = activeStrokes.last.points.last.width+0.1;
-            } else if(pressure-activeStrokes.last.points.last.width<-0.1) {
-              pressure = activeStrokes.last.points.last.width-0.1;
-            }
-          }
-
-
-          addPointsToActiveStrokes(color, PointModel(pos: localPosition, width: pressure));
+          // pressure curve, smoothed over the distance moved (see FountainPen)
+          final previous = _lastFixedPoint;
+          final pressure = normalizedPressure(event.pressure, event.pressureMin, event.pressureMax);
+          addPointsToActiveStrokes(color, PointModel(pos: localPosition, width: FountainPen.nextWidth(width, pressure, previous, localPosition)));
 
         }
         if (selectedTool.shapeRecognition) _watchHold(event.pointer, localPosition);
@@ -567,6 +562,7 @@ class PageWidgetState extends ConsumerState<PageWidget> {
 
       }
       else if (selectedTool is EraserTool) {                                                      //if erase (selectedTool==1) is selected
+        _erasing = true;
 
         eraseRadius = selectedTool.width;
         final previous = _eraserPosition;
@@ -693,6 +689,9 @@ class PageWidgetState extends ConsumerState<PageWidget> {
         }
         setState(() {});
       }
+      else if (activeStrokes.isNotEmpty && selectedTool is PenTool && selectedTool.scratchToErase && _scratchErase()) {
+        // the scribble erased what it covered and is not drawn
+      }
       else if (activeStrokes.isNotEmpty && (selectedTool is PenTool || selectedTool is ShapeTool || selectedTool is LineTool)) {
         final committed = activeStrokes;
         pendingStrokes = [...pendingStrokes, ...committed];
@@ -811,6 +810,7 @@ class PageWidgetState extends ConsumerState<PageWidget> {
         }
         else {
           selectionStrokes = [];
+          _returnToPreviousTool(selectedTool);      // the lasso caught nothing: the selection is over
         }
 
 
@@ -822,6 +822,9 @@ class PageWidgetState extends ConsumerState<PageWidget> {
         newStroke = true;
         _eraserPosition = null;
       });
+
+      if (_erasing && selectedTool is EraserTool) _returnToPreviousTool(selectedTool);
+      _erasing = false;
 
 
     }
@@ -895,6 +898,10 @@ class PageWidgetState extends ConsumerState<PageWidget> {
       lastVector = null;
     }
     else {
+      // Back to the previous tool (before the await, while the pen is still down): this touch
+      // only ends the selection, its moves draw nothing with that tool (with the selection tool
+      // staying, a drag still starts a new lasso).
+      if (_returnToPreviousTool(tool)) _swallowedPointer = event.pointer;
 
       List<int>erasedStrokeIDs = erasedStrokes.map((s) => s.strokeID).toList();
 
@@ -1225,6 +1232,7 @@ class PageWidgetState extends ConsumerState<PageWidget> {
         removeTexts: activeTexts);
 
     eraserUsed = false;
+    _returnToPreviousTool(ref.read(editorSetupProvider.select((s) => s[editorIndex].tools[s[editorIndex].toolIndex])));
 
 
     activeImages = [];
@@ -1283,22 +1291,81 @@ class PageWidgetState extends ConsumerState<PageWidget> {
   /// pen's rule; used by the pencil).
   double _pressureWidth(double width, double pressure) {
     var w = width * pressure * 1.5;
-    if (activeStrokes.isNotEmpty && activeStrokes.last.points.isNotEmpty) {
-      final last = activeStrokes.last.points.last.width;
+    final previous = _lastFixedPoint;
+    if (previous != null) {
+      final last = previous.width;
       w = w.clamp(last - 0.1, last + 0.1);
     }
     return max(0.05, w);
+  }
+
+  /// Whether the last point of the stroke being drawn is the pen tip: a position closer than the
+  /// minimum gap to the point before it, replaced by the next one. So the stroke always reaches
+  /// the pen, and ends exactly where it was lifted.
+  bool _tipProvisional = false;
+
+  /// The last point of the stroke being drawn that stays (not the provisional tip).
+  PointModel? get _lastFixedPoint {
+    if (activeStrokes.isEmpty) return null;
+    final points = activeStrokes.last.points;
+    if (_tipProvisional && points.length >= 2) return points[points.length - 2];
+    return points.isEmpty ? null : points.last;
   }
 
   void addPointsToActiveStrokes(Color color, PointModel point, {StrokeInk ink = StrokeInk.pen}) {
     if(activeStrokes.isEmpty) {
       activeStrokes = [];
       activeStrokes.add(Stroke(color: color, width: -1, points: [point], ink: ink));
+      _tipProvisional = false;
+      return;
     }
-    else if ((point.pos-activeStrokes.last.points.last.pos).distance > activeStrokes.last.points.last.width*0.1){               //only add new point when the gap exceeds a minimum distance
-      activeStrokes.last.points.add(point);
+    final points = activeStrokes.last.points;
+    if (_tipProvisional) {
+      points.removeLast();
+      _tipProvisional = false;
     }
+    // points closer than a minimum gap only move the tip; the next one replaces them
+    if ((point.pos - points.last.pos).distance <= points.last.width * 0.1) _tipProvisional = true;
+    points.add(point);
+  }
 
+  /// An eraser stroke is being drawn (set while erasing, cleared at pen-up).
+  bool _erasing = false;
+
+  /// After erasing or when a selection ends: back to the tool used before, if [tool] asks for it.
+  /// True if it does.
+  bool _returnToPreviousTool(Tool tool) {
+    final back = switch (tool) {
+      EraserTool(:final returnToPrevious) => returnToPrevious,
+      SelectionTool(:final returnToPrevious) => returnToPrevious,
+      _ => false,
+    };
+    if (back) unawaited(ref.read(editorSetupProvider.notifier).returnToPreviousTool(editorIndex));
+    return back;
+  }
+
+  /// Scratch to erase at pen-up: if the stroke just drawn is a scribble over page strokes, removes
+  /// them (one undo step) and drops the scribble. False if it is ordinary ink.
+  bool _scratchErase() {
+    if (activeStrokes.length != 1) return false;
+    final scribble = activeStrokes.single;
+    if (scribble.kind != StrokeKind.freehand || scribble.points.isEmpty) return false;
+    final page = ref.read(documentProvider(docID)).pages.firstWhere((p) => p.pageID == pageID);
+    final width = scribble.points.map((p) => p.width).reduce((a, b) => a + b) / scribble.points.length;
+    final scratched = scratchedStrokes([for (final p in scribble.points) p.pos], width, page.strokes);
+    if (scratched == null) return false;
+    activeStrokes = [];
+    // hidden right away; shown again (as nothing) once the document has the change
+    erasedStrokes = [...erasedStrokes, ...scratched];
+    setState(() {});
+    HapticFeedback.lightImpact();
+    unawaited(ref.read(documentProvider(docID).notifier)
+        .modifyElements(pageID, [], [], [for (final s in scratched) s.strokeID], [])
+        .whenComplete(() {
+      if (!mounted) return;
+      setState(() => erasedStrokes = [for (final s in erasedStrokes) if (!scratched.contains(s)) s]);
+    }));
+    return true;
   }
 
   /// Restarts the hold timer of shape recognition unless the pen still rests near where it stopped.

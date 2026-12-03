@@ -12,6 +12,7 @@ import 'package:frognotes/features/editor/models/page/page_model.dart';
 import 'package:frognotes/features/editor/models/page/point.dart';
 import 'package:frognotes/features/editor/models/page/stroke.dart';
 import 'package:frognotes/features/editor/models/tools/eraser_tool.dart';
+import 'package:frognotes/features/editor/models/tools/selection_tool.dart';
 import 'package:frognotes/features/editor/providers/editor_setup_notifier.dart';
 import 'package:frognotes/features/editor/rendering/mesh_page_renderer.dart' show meshRendererEnabledProvider;
 import 'package:frognotes/features/settings/models/settings.dart';
@@ -21,6 +22,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:frognotes/features/editor/models/tools/pen_tool.dart';
 
 /// ROADMAP FX-01: the eraser's faster hit test (set of erased IDs, cached bounding boxes) erases
 /// exactly the strokes the previous one did. The reference below is the previous code, applied at
@@ -212,5 +215,59 @@ void main() {
 
     await tester.pumpWidget(const SizedBox());
     await tester.runAsync(() => container.read(openDocumentsProvider.notifier).close(docID));
+  });
+
+  for (final back in [true, false]) {
+    testWidgets('after erasing, the tool before the eraser is selected again (option ${back ? 'on' : 'off'})', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final line = Stroke(color: Colors.black, width: -1, points: [
+        for (var x = 20.0; x <= 180; x += 1) PointModel(pos: Offset(x, 50), width: 0.5),
+      ]);
+      final page = PageModel(pageWidth: 210, pageHeight: 297, strokes: [line]);
+      final path = p.join(dir.path, 'doc.bnf');
+      late int docID;
+      await tester.runAsync(() async {
+        await (await createDocumentFile(path, DocumentModel(
+          pages: [page], created: DateTime(2026), author: 'a', title: 't',
+          pageList: [page.pageID], pageHeights: [page.pageHeight],
+        ))).close();
+        docID = (await container.read(openDocumentsProvider.notifier).open(path))!;
+        await container.read(documentProvider(docID).notifier).loadWindowPages();
+      });
+      final setup = container.read(editorSetupProvider.notifier);
+      setup.state = [EditorSetup(tools: [PenTool(), EraserTool(width: 2, returnToPrevious: back)], toolIndex: 0)];
+      await tester.runAsync(() => setup.setToolIndex(0, 1));      // pen -> eraser
+
+      await tester.pumpWidget(UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(home: Material(child: PageWidget(docID: docID, pageIndex: 0, pageID: page.pageID))),
+      ));
+      await tester.pump();
+      final origin = tester.getTopLeft(find.descendant(of: find.byType(PageWidget), matching: find.byType(Stack)).first);
+      final gesture = await tester.startGesture(origin + const Offset(100, 40), kind: PointerDeviceKind.stylus);
+      await gesture.moveTo(origin + const Offset(100, 60));
+      await tester.runAsync(() async {
+        await gesture.up();
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      });
+      await tester.pump();
+
+      expect(container.read(documentProvider(docID)).loadedPage(page.pageID)!.strokes, isEmpty, reason: 'the line is erased');
+      expect(container.read(editorSetupProvider)[0].toolIndex, back ? 0 : 1);
+
+      await tester.pumpWidget(const SizedBox());
+      await tester.runAsync(() => container.read(openDocumentsProvider.notifier).close(docID));
+    });
+  }
+
+  test('the return option is on by default and stored with the eraser and the selection tool', () {
+    expect(EraserTool().returnToPrevious, isTrue);
+    expect(EraserTool.fromJson(EraserTool(returnToPrevious: false).toJson()).returnToPrevious, isFalse);
+    final old = EraserTool().toJson()..remove('returnToPrevious');
+    expect(EraserTool.fromJson(old).returnToPrevious, isTrue);
+    expect(SelectionTool().returnToPrevious, isTrue);
+    expect(SelectionTool.fromJson(SelectionTool(returnToPrevious: false).toJson()).returnToPrevious, isFalse);
+    final oldSelection = SelectionTool().toJson()..remove('returnToPrevious');
+    expect(SelectionTool.fromJson(oldSelection).returnToPrevious, isTrue);
   });
 }

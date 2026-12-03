@@ -60,6 +60,9 @@ class LaserTrail {
   Timer? _wakeUp;
   bool _disposed = false;
 
+  /// Whether the last point of the stroke being drawn is the provisional pen tip.
+  bool _tipProvisional = false;
+
   /// Adds a pen position to the stroke being drawn (or moves its only point without a trail).
   void addPoint(Color color, PointModel point, LaserTool tool) {
     if (strokes.isEmpty) strokes.add(Stroke(color: color, width: -1, points: []));
@@ -70,15 +73,19 @@ class LaserTrail {
         : null;
     final now = _now();
 
-    if (points.isEmpty ||
-        tool.leaveTrail && (point.pos - points.last.pos).distance > points.last.width * 0.1) {
-      points.add(point);           //with a trail only when the gap exceeds a minimum distance
-      trail?.times.add(now);
-    } else if (!tool.leaveTrail) {
+    if (points.isNotEmpty && !tool.leaveTrail) {
       points.last = points.last.copyWith(pos: point.pos);
       if (trail != null) trail.times.last = now;
     } else {
-      return;
+      // A position closer than a minimum gap to the last point only moves the tip (replaced by
+      // the next one), so the trail always reaches the pen.
+      if (_tipProvisional && points.isNotEmpty) {
+        points.removeLast();
+        trail?.times.removeLast();
+      }
+      _tipProvisional = points.isNotEmpty && (point.pos - points.last.pos).distance <= points.last.width * 0.1;
+      points.add(point);
+      trail?.times.add(now);
     }
     onChanged();
     if (trail != null) _scheduleFrame();
@@ -88,6 +95,7 @@ class LaserTrail {
   void finish(Color color, LaserTool tool) {
     if (strokes.isEmpty) return;
     final stroke = strokes.last;
+    _tipProvisional = false;
     _finished.add(stroke.strokeID);
     switch (tool.end) {
       case LaserEnd.fade:

@@ -384,6 +384,21 @@ class AppLocalizationsDe extends AppLocalizations {
   String get shape_recognition_hint => 'Stift am Ende eines Strichs still halten, um Linien, Rechtecke, Dreiecke und Kreise in saubere Formen umzuwandeln';
 
   @override
+  String get scratch_to_erase => 'Wegkritzeln';
+
+  @override
+  String get scratch_to_erase_hint => 'Hin und her über Striche kritzeln, um sie zu löschen';
+
+  @override
+  String get return_to_previous_tool => 'Zurück zum vorherigen Werkzeug';
+
+  @override
+  String get return_after_erasing_hint => 'Nach dem Radieren wird wieder das vorher benutzte Werkzeug gewählt';
+
+  @override
+  String get return_after_selection_hint => 'Wenn die Auswahl endet, wird wieder das vorher benutzte Werkzeug gewählt';
+
+  @override
   String get input => 'Eingabe';
 
   @override
@@ -505,6 +520,9 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get adjust_stroke_width => 'Linienbreite anpassen';
+
+  @override
+  String get stroke_width => 'Linienbreite';
 
   @override
   String get select_color => 'Farbe auswählen';

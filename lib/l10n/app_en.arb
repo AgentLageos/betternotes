@@ -153,6 +153,11 @@
   "lines_will_tend_to" : "Lines will tend to run parallel to XY",
   "shape_recognition": "Shape Recognition",
   "shape_recognition_hint": "Hold the pen still at the end of a stroke to turn lines, rectangles, triangles and circles into clean shapes",
+  "scratch_to_erase": "Scratch to Erase",
+  "scratch_to_erase_hint": "Scribble back and forth over strokes to erase them",
+  "return_to_previous_tool": "Back to Previous Tool",
+  "return_after_erasing_hint": "After erasing, the tool used before is selected again",
+  "return_after_selection_hint": "When the selection ends, the tool used before is selected again",
   "input": "Input",
   "draw_with_finger": "Draw with Finger",
 
@@ -199,6 +204,7 @@
 
 
   "adjust_stroke_width": "Adjust Stroke Width",
+  "stroke_width": "Stroke Width",
   "select_color": "Select Color",
 
   "gallery": "Gallery",
