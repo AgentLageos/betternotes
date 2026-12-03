@@ -28,6 +28,7 @@ import 'package:frognotes/features/editor/components/selection_drawer.dart';
 
 import '../models/tools/line_tool.dart';
 import '../editing/line_curve.dart';
+import '../editing/fountain_pen.dart';
 import '../editing/scratch_erase.dart';
 import '../editing/shape_recognition.dart';
 import '../providers/document_notifier.dart';
@@ -550,17 +551,10 @@ class PageWidgetState extends ConsumerState<PageWidget> {
           addPointsToActiveStrokes(color, PointModel(pos: localPosition, width: event.kind == PointerDeviceKind.touch ? width : _pressureWidth(width, event.pressure)), ink: StrokeInk.pencil);
         }
         else if (selectedTool.penType == PenType.fountain) {
-          double pressure = width*((event.pressure)*1.5);
-          if(activeStrokes.isNotEmpty && activeStrokes.last.points.isNotEmpty){
-            if (pressure-activeStrokes.last.points.last.width>0.1) {
-              pressure = activeStrokes.last.points.last.width+0.1;
-            } else if(pressure-activeStrokes.last.points.last.width<-0.1) {
-              pressure = activeStrokes.last.points.last.width-0.1;
-            }
-          }
-
-
-          addPointsToActiveStrokes(color, PointModel(pos: localPosition, width: pressure));
+          // pressure curve, smoothed over the distance moved (see FountainPen)
+          final previous = activeStrokes.isNotEmpty && activeStrokes.last.points.isNotEmpty ? activeStrokes.last.points.last : null;
+          final pressure = normalizedPressure(event.pressure, event.pressureMin, event.pressureMax);
+          addPointsToActiveStrokes(color, PointModel(pos: localPosition, width: FountainPen.nextWidth(width, pressure, previous, localPosition)));
 
         }
         if (selectedTool.shapeRecognition) _watchHold(event.pointer, localPosition);
@@ -666,6 +660,7 @@ class PageWidgetState extends ConsumerState<PageWidget> {
 
 
     activePointers.remove(event.pointer);
+    final snapped = _shapeSnapped;
     if (event.pointer == _holdPointer) {
       _cancelHold();
       _shapeSnapped = false;
@@ -673,6 +668,17 @@ class PageWidgetState extends ConsumerState<PageWidget> {
 
     final setup = ref.read(editorSetupProvider.select((setup) => setup[editorIndex]));
     final selectedTool = setup.tools[setup.toolIndex];
+
+    // the fountain pen's stroke narrows at its end like ink leaving the nib (not a snapped shape)
+    if (selectedTool is PenTool && selectedTool.penType == PenType.fountain && !selectedTool.finger && !snapped && activeStrokes.isNotEmpty) {
+      final points = activeStrokes.last.points;
+      final tapered = FountainPen.taperEnd(points, setup.widths[setup.widthIndex]);
+      if (!identical(tapered, points)) {
+        points
+          ..clear()
+          ..addAll(tapered);
+      }
+    }
 
 
     _applySelectionTransform();           //end of a move / rotation: into the points
