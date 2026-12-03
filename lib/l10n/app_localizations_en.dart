@@ -931,4 +931,22 @@ class AppLocalizationsEn extends AppLocalizations {
   String file_gone(String name) {
     return '\"$name\" was moved or deleted.';
   }
+
+  @override
+  String get grid_view => 'Grid view';
+
+  @override
+  String get list_view => 'List view';
+
+  @override
+  String get thumbnail_page => 'Note thumbnails';
+
+  @override
+  String get thumbnail_page_hint => 'The page the file manager shows for each note';
+
+  @override
+  String get thumbnail_first_page => 'First page';
+
+  @override
+  String get thumbnail_last_page => 'Last page';
 }

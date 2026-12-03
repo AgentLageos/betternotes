@@ -76,6 +76,21 @@ class GeneralSettings extends ConsumerWidget {
             },
           ),
         ),
+
+        ListTile(
+          title: Text(language.thumbnail_page),
+          subtitle: Text(language.thumbnail_page_hint),
+          trailing: DropdownButton<ThumbnailPage>(
+            value: ref.watch(settingsProvider.select((s) => s.thumbnailPage)),
+            items: [
+              DropdownMenuItem(value: ThumbnailPage.first, child: Text(language.thumbnail_first_page)),
+              DropdownMenuItem(value: ThumbnailPage.last, child: Text(language.thumbnail_last_page)),
+            ],
+            onChanged: (value) {
+              if (value != null) ref.read(settingsProvider.notifier).setThumbnailPage(value);
+            },
+          ),
+        ),
       ],
     );
   }

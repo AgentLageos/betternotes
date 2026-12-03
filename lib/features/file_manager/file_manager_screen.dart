@@ -73,7 +73,7 @@ class _FileManagerState extends ConsumerState<FileManager> {
     try {
 
 
-      final list = dir.listSync();
+      final list = _sorted(dir.listSync());
       setState(() {
         currentDir = dir;
         files = list;
@@ -107,7 +107,7 @@ class _FileManagerState extends ConsumerState<FileManager> {
     }
     final List<FileSystemEntity> list;
     try {
-      list = dir.listSync();
+      list = _sorted(dir.listSync());
     } catch (e) {
       print("file_manager_screen: refresh of ${dir.path} failed: $e");
       return;
@@ -120,6 +120,15 @@ class _FileManagerState extends ConsumerState<FileManager> {
       if (mode == 1 && selectedFiles.isEmpty) mode = 0;
       copyFiles = {for (final f in copyFiles) if (f.existsSync() || paths.contains(f.path)) f};
       if ((mode == 2 || mode == 3) && copyFiles.isEmpty) mode = 0;
+    });
+  }
+
+  /// Folders first, then files, each by name (case-insensitive).
+  static List<FileSystemEntity> _sorted(List<FileSystemEntity> list) {
+    final isDir = {for (final f in list) f.path: f is Directory};
+    return list..sort((a, b) {
+      if (isDir[a.path] != isDir[b.path]) return isDir[a.path]! ? -1 : 1;
+      return path.basename(a.path).toLowerCase().compareTo(path.basename(b.path).toLowerCase());
     });
   }
 

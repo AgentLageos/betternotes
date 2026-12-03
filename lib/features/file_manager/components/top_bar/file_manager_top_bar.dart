@@ -2,6 +2,8 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:frognotes/features/settings/settings.dart';
+import 'package:frognotes/core/providers/global_providers.dart';
+import 'package:frognotes/l10n/app_localizations.dart';
 
 
 import 'package:frognotes/features/file_manager/components/buttons/create_new_file_button.dart';
@@ -123,6 +125,17 @@ class FileManagerTopBar extends ConsumerWidget implements PreferredSizeWidget {
                       ),
 
                     SizedBox(width: 6),
+
+                    Builder(builder: (context) {
+                      final grid = ref.watch(settingsProvider.select((s) => s.fileManagerGrid));
+                      final text = AppLocalizations.of(context)!;
+                      return IconButton(
+                        icon: Icon(grid ? Icons.view_list : Icons.grid_view),
+                        tooltip: grid ? text.list_view : text.grid_view,
+                        color: Theme.of(context).colorScheme.onPrimary,
+                        onPressed: () => ref.read(settingsProvider.notifier).setFileManagerGrid(!grid),
+                      );
+                    }),
 
                     IconButton(
                       icon: const Icon(Icons.settings),
