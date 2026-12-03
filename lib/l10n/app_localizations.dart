@@ -455,6 +455,12 @@ abstract class AppLocalizations {
   /// **'Laser'**
   String get toolbar_laser;
 
+  /// No description provided for @toolbar_text.
+  ///
+  /// In en, this message translates to:
+  /// **'Text'**
+  String get toolbar_text;
+
   /// No description provided for @toolbar_new_width.
   ///
   /// In en, this message translates to:
@@ -586,18 +592,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Mesh renderer: fewer vertices when zoomed far out; small loops look angular'**
   String get coarse_overview_hint;
-
-  /// No description provided for @pdf_resolution.
-  ///
-  /// In en, this message translates to:
-  /// **'PDF import resolution'**
-  String get pdf_resolution;
-
-  /// No description provided for @pdf_resolution_hint.
-  ///
-  /// In en, this message translates to:
-  /// **'Pixels per PDF point for newly imported pages. Higher is sharper but uses more memory and storage and imports slower.'**
-  String get pdf_resolution_hint;
 
   /// No description provided for @manage_app_permissions.
   ///
@@ -983,6 +977,12 @@ abstract class AppLocalizations {
   /// **'Snap to Grid'**
   String get snap_to_grid;
 
+  /// No description provided for @text_font_size.
+  ///
+  /// In en, this message translates to:
+  /// **'Font size'**
+  String get text_font_size;
+
   /// No description provided for @laser_width.
   ///
   /// In en, this message translates to:
@@ -1271,17 +1271,71 @@ abstract class AppLocalizations {
   /// **'The PDF could not be imported.\n\n{error}'**
   String import_pdf_failed(String error);
 
-  /// No description provided for @pdf_import_progress.
+  /// No description provided for @pdf_importing.
   ///
   /// In en, this message translates to:
-  /// **'Importing {name}: {done} / {total} pages. Keep the app open.'**
-  String pdf_import_progress(String name, int done, int total);
+  /// **'Importing {name}… Keep the app open.'**
+  String pdf_importing(String name);
 
-  /// No description provided for @pdf_import_opening.
+  /// No description provided for @pdf_password_needed.
   ///
   /// In en, this message translates to:
-  /// **'Opening {name}…'**
-  String pdf_import_opening(String name);
+  /// **'{name} is password-protected.'**
+  String pdf_password_needed(String name);
+
+  /// No description provided for @pdf_password_wrong.
+  ///
+  /// In en, this message translates to:
+  /// **'Wrong password for {name}.'**
+  String pdf_password_wrong(String name);
+
+  /// No description provided for @pdf_password_enter.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter password'**
+  String get pdf_password_enter;
+
+  /// No description provided for @pdf_password.
+  ///
+  /// In en, this message translates to:
+  /// **'Password'**
+  String get pdf_password;
+
+  /// No description provided for @pdf_unsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'PDF import is not available on this platform yet.'**
+  String get pdf_unsupported;
+
+  /// No description provided for @pdf_import_as_images.
+  ///
+  /// In en, this message translates to:
+  /// **'Import PDFs as images (old import)'**
+  String get pdf_import_as_images;
+
+  /// No description provided for @pdf_import_as_images_hint.
+  ///
+  /// In en, this message translates to:
+  /// **'Renders every page once into a picture, like before pdfium. Slow, fixed resolution, no PDF stored in the note. For comparison only.'**
+  String get pdf_import_as_images_hint;
+
+  /// No description provided for @pdf_resolution.
+  ///
+  /// In en, this message translates to:
+  /// **'Resolution of PDFs imported as images'**
+  String get pdf_resolution;
+
+  /// No description provided for @pdf_resolution_hint.
+  ///
+  /// In en, this message translates to:
+  /// **'Pixels per PDF point. Higher is sharper but uses more memory and storage and imports slower.'**
+  String get pdf_resolution_hint;
+
+  /// No description provided for @pdf_importing_pages.
+  ///
+  /// In en, this message translates to:
+  /// **'Importing {name} as images: {done} / {total} pages. Keep the app open.'**
+  String pdf_importing_pages(String name, int done, int total);
 
   /// No description provided for @pdf_import_done.
   ///

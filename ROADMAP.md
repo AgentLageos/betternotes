@@ -46,7 +46,7 @@ status when work is done, and record new decisions in the "Decisions" section.
 | D5 | **(replaced 2026-11-26 by D15)** Rust returns RGBA pixel buffers; Dart creates `ui.Image` via `decodeImageFromPixels`. No external textures for now. | Works on all platforms incl. web, no platform glue. With CPU rasterization the GPU upload is needed anyway, so textures would gain little. |
 | D6 | **(replaced 2026-11-26 by D15)** Rasterizer: `tiny-skia` (CPU only). | GPU stacks are unreliable, especially on Linux. Tiles parallelize well on CPU. |
 | D7 | Rust draws everything, including the stroke currently being drawn. | Same code for live and committed strokes, so no visible switch from vector to raster. Gated by a latency measurement (R2-04). |
-| D8 | Imported PDFs are stored as original bytes inside the `.bnf` and rendered on demand by pdfium (`pdfium-render`) in Rust. | Text/vector information preserved, sharp at every zoom, instant import, small saves, lossless PDF export later. pdfium is BSD/Apache (compatible with MIT); MuPDF (AGPL) and Poppler (GPL) are not. |
+| D8 | Imported PDFs are stored as original bytes inside the `.bnf` and rendered on demand by pdfium in Rust (own bindings of the few functions used, loaded with `libloading`; prebuilt binaries from pdfium-binaries via `tool/fetch_pdfium.sh`, 2026-12-02). | Text/vector information preserved, sharp at every zoom, instant import, small saves, lossless PDF export later. pdfium is BSD/Apache (compatible with MIT); MuPDF (AGPL) and Poppler (GPL) are not. |
 | D9 | `.bnf` stays an append-only block store with an index, generalized to typed entries (page / pdf / image). | The existing lazy-loading design fits embedded blobs naturally. |
 | D10 | Rust code documented at a medium level: the Dart/Rust API is explained, internals get normal comments. | |
 | D11 | **(suspended, to be rediscussed)** The whole editor canvas is drawn by Rust, including the stroke being drawn, selections, previews and images. Flutter only draws UI chrome (toolbars, menus, dialogs). Supersedes the staged R1/R2 split. | Wet and dry ink must come from one renderer, or the handoff at pen-up is visible (found in the R1-06 texture spike). See `docs/renderer-design.md`. |
@@ -1020,20 +1020,57 @@ thread; R7-05 passes with **~8k-vertex chunks**.
 
 ### M6: PDFs (right after the stroke renderer)
 
-- [ ] **R3-01** Embedded PDF blocks in `.bnf` v2 (`pdf` entry type). Import copies the PDF once;
-  pages store a background reference `(pdfBlockId, pageNumber)`. Page background becomes one of:
-  none / image / pdf page, plus optional line pattern.
-- [ ] **R3-02** Page size from the PDF page's crop box in mm; handle `/Rotate` and crop box offset.
-- [ ] **R3-03** pdfium in Rust on a dedicated thread: base image per page (never removed) plus
-  sharper tiles (~1024 px) for zoomed-in areas. Ship prebuilt pdfium binaries per platform.
-  Gate first (real PDF on the tablet): no blank areas over seen pages, sharp shortly after zoom
-  ends, no lost frames while pinching.
-- [ ] **R3-04** Import becomes instant (only page count and sizes are read). Resolves TODO items
-  "import pdf without loading the entire file / progress screen" and "temp pages while loading
-  are always A4".
-- [ ] **R3-05** Password-protected PDFs (from TODO.txt). Open decision: ask for the password on
-  every open, or store the PDF decrypted inside the `.bnf`.
-- [ ] **R3-06** Remove `pdfx` (it doesn't support Linux anyway).
+Built 2026-12-02 on branch `feature/reopen-position` (project owner: "lets introduce the proper pdf
+import"). Checked on the tablet: `systh_teil_1.pdf` (369 pages, 22.6 MB) imports in ~2 s (before:
+every page rendered at import), opens and scrolls with the pages rendered by pdfium. Zoom detail
+still to check by the project owner. Tests: `pdf_import_test.dart` (real pdfium: import, sizes,
+pixels, compaction, password), `pdf_import_banner_test.dart`, Rust `engine::pdf` tests.
+
+- [~] **R3-01** Embedded PDF blocks in `.bnf` v2 (`pdf` entry type, streamed in from the file).
+  Pages store a PDF background `(pdfBlockID, pageIndex)`; background kind byte: none / image /
+  PDF page. Page blocks list the PDF block with their image blocks, so compaction on close drops
+  a PDF no page uses (`docs/bnf-format.md`).
+- [~] **R3-02** Page size from pdfium's page size (after `/Rotate` and crop box), in mm. pdfium's
+  `FPDF_RenderPageBitmap` applies rotation and crop box when drawing.
+- [~] **R3-03** pdfium in Rust on a dedicated thread (`rust/src/engine/pdf.rs`), reading the PDF
+  block by byte range from the `.bnf` (custom file access). Per page a base picture at fit-width
+  resolution, plus one detail picture of the visible part at screen resolution once zoomed in
+  >1.2× beyond it (rendered 150 ms after zoom/scroll rests). Simpler than the planned ~1024 px tile
+  grid; tiles only if the detail render turns out too slow on the tablet. Gate still to check on
+  the tablet (no blank areas, sharp shortly after zoom ends, no lost frames while pinching).
+  Shipped binaries: Android arm64/arm/x64 (`jniLibs`), Linux x64 and Windows x64 (bundle), iOS
+  and macOS see R3-10. APK +18 MB.
+- [~] **R3-04** Import is instant: page count and sizes only, the PDF copied as is, the note
+  written under a temporary name and renamed when complete. The banner shows a running import
+  without page progress.
+- [~] **R3-05** Password-protected PDFs: the banner asks for the password (again if wrong); the
+  note stores the PDF without encryption (pdfium `FPDF_SaveAsCopy` with `FPDF_REMOVE_SECURITY`),
+  so it opens without asking (decided 2026-12-02, recommended in the discussion before).
+- [~] **R3-06** `pdfx` removed. The developer setting "PDF import resolution" came back with R3-11.
+- [~] **R3-09** Licenses of the shipped pdfium (2026-12-02): pdfium is BSD-3-Clause and contains
+  libraries under permissive licenses only (MIT, BSD, Apache-2.0, zlib, libpng, Boost, Unicode v3,
+  FreeType License chosen over GPLv2), all MIT-compatible. Their texts are committed in
+  `assets/licenses/pdfium/` (refreshed by `tool/fetch_pdfium.sh`) and shown on the license page
+  (`core/utils/native_licenses.dart`); FreeType's credit line is in the README and on its entry.
+  Still open: notices of the Rust crates compiled into `fn_renderer` (MIT/Apache/ISC, e.g.
+  i_overlay, i_triangle, libloading) are not on the license page yet.
+- [~] **R3-10** pdfium on iOS and macOS (2026-12-02, project owner chose bundling over a `pdfx`
+  fallback): `tool/fetch_pdfium.sh ios|macos` (on macOS) builds `pdfium.xcframework` (device +
+  simulator arm64/x64) and a `pdfium.framework` from the macOS library into
+  `rust_builder/{ios,macos}/Frameworks/`; the `fn_renderer` pod embeds them
+  (`vendored_frameworks`), Dart loads them from the app's `Frameworks` folder. pdfium's binaries
+  need **iOS 17 / macOS 13**, so the app's minimums were raised (from iOS 15 / macOS 10.14).
+  `ios.yml` fetches pdfium and checks the framework is in the app. **Not built yet**: no Mac
+  here; run `ios.yml` and check PDF import on a device. macOS has no CI.
+- [~] **R3-11** Developer setting "Import PDFs as images (old import)" (project owner
+  2026-12-02, for comparison): each page rendered once by pdfium into a JPEG (quality 100, like
+  pdfx did) at the "PDF import resolution" (2–6 px per point, ≤ 8192 px side), stored as the
+  page's background image; no PDF in the note. Pages written one by one with progress in the
+  banner. JPEG encoding: `jpeg-encoder` crate (MIT/Apache + IJG; IJG credit in README and license
+  page). Test: `pdf_import_test.dart`.
+- [ ] **R3-07** Text selection, links and search in PDFs via pdfium's text API (from "Later").
+- [ ] **R3-08** Fonts not embedded in a PDF: pdfium only finds system fonts on desktop Linux;
+  check Android with such a PDF.
 
 ### M7: Other platforms
 
@@ -1051,7 +1088,6 @@ thread; R7-05 passes with **~8k-vertex chunks**.
 - Highlighter (choose and measure the transparency technique first, design doc §4.6).
 - Partial eraser (cut strokes where the eraser passes).
 - Lossless PDF export: copy the original PDF pages and draw strokes on top as vectors.
-- Text search and selection in PDFs via pdfium's text API.
 - Move `.bnf` reading/writing into Rust (Rust already holds page data).
 
 ### Notes on the done items (tile renderer, R0/R1)
@@ -1417,7 +1453,7 @@ document). Reopening the last tabs on start and reordering tabs come later.
 - [~] **TB-03** Only a few documents loaded: setting "Loaded document tabs" (general settings,
   1–10, **default 5**, project owner 2026-11-30). Beyond it the document tab used longest ago (never
   the active one) is saved and closed but stays in the strip; shown again, it reopens at its page
-  and zoom/scroll (editor hands its matrix to `tabsProvider` when disposed). A file moved or
+  and zoom/scroll (since 2026-12-02 stored in the file for every document, see DV-01). A file moved or
   deleted meanwhile: message, the tab shows its file manager. Lowering the setting unloads at once.
   Measured on the tablet 2026-11-30 before deciding the default: dense perf test documents cost
   ~70–90 MB each when opened, ~150 MB after use; a PDF note only its loaded pages after M-01
@@ -1428,3 +1464,31 @@ document). Reopening the last tabs on start and reordering tabs come later.
   the strip), drag at once with a mouse (desktop). `ReorderableListView` in `TabStrip`,
   `TabsNotifier.moveTab`; the active tab and every tab's state stay. Checked on the tablet
   2026-12-02 (drag, tap to switch afterwards). Tests: `tabs_test.dart` (moveTab, long-press drag).
+
+## Feature benchmark items (docs/feature-benchmark.md)
+
+Started 2026-12-02, branch `feature/reopen-position`. The `.bnf` format may change without
+migration (the app is experimental, project owner 2026-12-02).
+
+- [~] **DV-01** Documents reopen where they were left: page, scroll position and zoom. Stored in
+  the metadata (`currentPage`, `view` = zoom and the document point at the editor's centre in mm,
+  so it fits other screen sizes and orientations); `open()` reads only that page, its neighbours
+  load while the editor already shows (reading the 3 dense perf pages kept the open spinner ~350 ms). Replaces the in-memory `TabView` of TB-03. Also: the red spacer above the loaded pages
+  only shows in debug mode. Tests: `tabs_test.dart` (reopen at page and view). To check on the
+  tablet by the project owner.
+- [~] **TX-01** Text tool (2026-12-02): a tap opens a text box (or the one under it) for typing; the
+  text gets the toolbar colour and the tool's font size (points, menu on the tool). Boxes are page
+  elements like images: stored in the page record (`bnf-format.md`), in the undo history
+  (`ModifyElementsCommand.addedTexts/removedTexts`), taken by the eraser as a whole, selected by
+  the lasso (move, rotate, scale, delete, copy, recolour). Drawn by the page layer above images and
+  markers (a highlighter goes under typed text, as on PDFs), under the ink. The default toolbar has the tool; toolbars saved before get it once.
+  **Performance (measured on the tablet, `tool/text_perf_test.dart` writes `build/perf_text.bnf`:
+  10 pages, 17 boxes and ~2,900 characters each):** first layout of a page 6–13 ms on the UI thread
+  → 1–2 dropped frames per page change while scrolling (6 frames over budget, max build 25 ms);
+  with layout limited to ~2 ms per frame (`TextLayouts`) 0 frames over budget. Raster of text
+  pages 2.5–8.7 ms (fine at 120 Hz). Typing 200 characters into a long box: no frame over budget
+  (max build 2.9 ms). On this machine (test font): layout 1.7 ms per page, paint 0.1 ms, encode and
+  decode 0.4 ms, a keystroke's relayout 0.1 ms. Not measured: zooming (needs a pinch). Tests:
+  `text_tool_test.dart`. To check on the tablet by the project owner. Open: font choice,
+  bold/italic, alignment, a resize handle while typing; system font, so line breaks can differ
+  between devices until a font is bundled.

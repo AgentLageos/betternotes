@@ -182,6 +182,20 @@ class SettingsNotifier extends Notifier<Settings> {
     await file.writeAsString(jsonEncode(config), flush: true,);
   }
 
+  Future<void> setPdfImportAsImages(bool value) async {
+    state = state.copyWith(pdfImportAsImages: value);
+    final config = await loadConfig();
+    config['pdfImportAsImages'] = value;
+    await file.writeAsString(jsonEncode(config), flush: true,);
+  }
+
+  Future<void> setPdfPixelsPerPoint(int value) async {
+    state = state.copyWith(pdfPixelsPerPoint: value);
+    final config = await loadConfig();
+    config['pdfPixelsPerPoint'] = value;
+    await file.writeAsString(jsonEncode(config), flush: true,);
+  }
+
   Future<void> setCoarseOverview(bool value) async {
     state = state.copyWith(coarseOverview: value);
     ref.read(meshCoarseOverviewProvider.notifier).set(value);
@@ -194,13 +208,6 @@ class SettingsNotifier extends Notifier<Settings> {
     state = state.copyWith(loadedDocumentTabs: value);
     final config = await loadConfig();
     config['loadedDocumentTabs'] = value;
-    await file.writeAsString(jsonEncode(config), flush: true,);
-  }
-
-  Future<void> setPdfPixelsPerPoint(int value) async {
-    state = state.copyWith(pdfPixelsPerPoint: value);
-    final config = await loadConfig();
-    config['pdfPixelsPerPoint'] = value;
     await file.writeAsString(jsonEncode(config), flush: true,);
   }
 
@@ -321,6 +328,7 @@ class SettingsNotifier extends Notifier<Settings> {
       showPageNumbers: config['showPageNumbers'] != false,
       pageNumberColor: config['pageNumberColor'] is int ? Color(config['pageNumberColor']) : null,
       coarseOverview: config['coarseOverview'] == true,
+      pdfImportAsImages: config['pdfImportAsImages'] == true,
       pdfPixelsPerPoint: Settings.pdfResolutions.contains(config['pdfPixelsPerPoint'])
           ? config['pdfPixelsPerPoint'] as int
           : Settings.defaultPdfPixelsPerPoint,

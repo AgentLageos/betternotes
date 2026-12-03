@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'page_model.dart';
 import '../commands/command.dart';
+import 'document_view.dart';
 import 'package:frognotes/core/utils/id_generator.dart';
 
 
@@ -126,8 +127,9 @@ class DocumentModel {
     return id == null ? null : loadedPage(id);
   }
 
-  /// Metadata stored in the `.bnf` file (the repository adds `modified`).
-  Map<String, dynamic> toMetadata() {
+  /// Metadata stored in the `.bnf` file (the repository adds `modified`), with the editor's
+  /// [view] if there is one.
+  Map<String, dynamic> toMetadata({DocumentView? view}) {
     return {
       'title': title,
       'author': author,
@@ -136,6 +138,17 @@ class DocumentModel {
       'pageHeights': pageHeights,
       'pageWidths': pageWidths,
       'pageList': pageList,
+      'currentPage': currentPageIndex,
+      if (view != null) 'view': view.toJson(),
     };
+  }
+
+  /// Top of page [index] in the document's layout (mm): the pages above it plus their gaps.
+  double pageTop(int index) {
+    var top = 0.0;
+    for (var i = 0; i < index && i < pageHeights.length; i++) {
+      top += pageHeights[i] + 2 * DocumentView.pageGap;
+    }
+    return top;
   }
 }

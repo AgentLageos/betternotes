@@ -145,7 +145,7 @@ sequenceDiagram
     OD->>DS: DocumentStore.open(path)
     DS->>BR: BnfRepository.open (header, root, metadata, index)
     OD->>OD: read metadata, drop listed-but-missing pages
-    OD->>DS: loadPages(first lazyLoadRange + 1 pages)
+    OD->>DS: loadPages(stored currentPage; its neighbours start as placeholders)
     OD->>OD: DocumentModel, _opened[docID], keep provider alive
     OD-->>FM: docID
     FM->>FM: the tab now shows docID: Editor(docID)

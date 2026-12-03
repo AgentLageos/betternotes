@@ -9,7 +9,7 @@ Uint8List bytes(int length, int seed) =>
     Uint8List.fromList([for (var i = 0; i < length; i++) (i * 31 + seed) & 0xFF]);
 
 BnfPageRecord page(int id, {int length = 100, int seed = 0, List<int> images = const []}) =>
-    BnfPageRecord(id: id, data: bytes(length, seed), imageIDs: images);
+    BnfPageRecord(id: id, data: bytes(length, seed), blockIDs: images);
 
 Map<String, dynamic> meta(List<int> pageList) => {'title': 't', 'pageList': pageList};
 
@@ -42,7 +42,7 @@ void main() {
     final pages = await repo.readPages([1, 2, 3]);
     expect(pages.keys, unorderedEquals([1, 2]));
     expect(pages[1]!.data, bytes(100, 1));
-    expect(pages[2]!.imageIDs, [9]);
+    expect(pages[2]!.blockIDs, [9]);
     expect(await repo.readImage(9), bytes(50, 9));
     expect(await repo.readImage(10), isNull);
     expect(repo.garbageBytes, 0);

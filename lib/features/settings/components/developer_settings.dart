@@ -74,24 +74,34 @@ class _DeveloperSettingsState extends ConsumerState<DeveloperSettings> {
         ),
         const SizedBox(height: 12),
 
-
-        ListTile(
-          title: Text(language.pdf_resolution),
-          subtitle: Text(language.pdf_resolution_hint),
+        // Old PDF import (pages as images) for comparison; the resolution only applies to it.
+        SwitchListTile(
+          title: Text(language.pdf_import_as_images),
+          subtitle: Text(language.pdf_import_as_images_hint),
+          value: settings.pdfImportAsImages,
+          onChanged: (value) async {
+            await ref.read(settingsProvider.notifier).setPdfImportAsImages(value);
+          },
         ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: SegmentedButton<int>(
-            segments: [
-              for (final r in Settings.pdfResolutions)
-                ButtonSegment(value: r, label: Text('$r× (${r * 72} dpi)')),
-            ],
-            selected: {settings.pdfPixelsPerPoint},
-            onSelectionChanged: (value) async {
-              await ref.read(settingsProvider.notifier).setPdfPixelsPerPoint(value.first);
-            },
+        if (settings.pdfImportAsImages) ...[
+          ListTile(
+            title: Text(language.pdf_resolution),
+            subtitle: Text(language.pdf_resolution_hint),
           ),
-        ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: SegmentedButton<int>(
+              segments: [
+                for (final r in Settings.pdfResolutions)
+                  ButtonSegment(value: r, label: Text('$r× (${r * 72} dpi)')),
+              ],
+              selected: {settings.pdfPixelsPerPoint},
+              onSelectionChanged: (value) async {
+                await ref.read(settingsProvider.notifier).setPdfPixelsPerPoint(value.first);
+              },
+            ),
+          ),
+        ],
 
         const SizedBox(height: 20),
 

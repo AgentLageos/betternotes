@@ -1,5 +1,6 @@
 
 import 'package:frognotes/core/utils/perf_log.dart';
+import 'dart:async';
 import 'dart:ui' as ui;
 
 import 'package:frognotes/core/utils/draw_strokes.dart';
@@ -13,10 +14,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/providers/global_providers.dart';
 import '../models/page/page_model.dart';
 import '../models/page/image_model.dart';
+import '../models/page/text_box_model.dart';
 import '../models/page/tile.dart';
 import '../rendering/page_tiles.dart';
 import '../rendering/mesh_page_renderer.dart';
 import '../rendering/decoded_images.dart';
+import '../rendering/pdf_pages.dart';
 import '../rendering/pencil_grain.dart';
 import 'laser_trail.dart';
 import '../editing/line_curve.dart';
@@ -73,14 +76,16 @@ class _Notifier extends ChangeNotifier {
 
 /// The selection being edited (R10-03): its strokes are drawn with [transform] (move and rotate
 /// change only the matrix, so the strokes' meshes are reused while dragging), on top of a wider
-/// copy in [highlight] colour if set; its images are drawn at their current place.
+/// copy in [highlight] colour if set; its images are drawn at their current place, its text boxes
+/// through [transform] like the strokes (no new layout while dragging).
 class LiveSelection {
   final List<Stroke> strokes;
   final Matrix4 transform;
   final List<ImageModel> images;
+  final List<TextBoxModel> texts;
   final Color? highlight;
 
-  const LiveSelection({required this.strokes, required this.transform, required this.images, this.highlight});
+  const LiveSelection({required this.strokes, required this.transform, required this.images, this.texts = const [], this.highlight});
 }
 
 
@@ -91,6 +96,8 @@ class DrawerWidget extends ConsumerStatefulWidget {
   final List<Stroke> erasedStrokes;
   /// Images not drawn by the page (selected; the live layer draws them where they are moved).
   final List<ImageModel> erasedImages;
+  /// Text boxes not drawn by the page (selected, or open for typing).
+  final Set<int> hiddenTextIDs;
 
   const DrawerWidget({
     super.key,
@@ -99,6 +106,7 @@ class DrawerWidget extends ConsumerStatefulWidget {
     required this.live,
     required this.erasedStrokes,
     this.erasedImages = const [],
+    this.hiddenTextIDs = const {},
   });
 
 
@@ -123,6 +131,84 @@ class DrawerWidgetState extends ConsumerState<DrawerWidget> {
 
   /// Hidden stroke IDs last sent to Rust.
   Set<int> _hidden = const {};
+
+  // ============================================================
+  // PDF background (M6)
+  // ============================================================
+
+  /// Pictures of the page's PDF background, while it has one.
+  PdfPageImages? _pdf;
+  Listenable? _viewport;
+  Timer? _detailTimer;
+
+  /// Detail is rendered once zooming/scrolling has rested this long.
+  static const _detailDelay = Duration(milliseconds: 150);
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final viewport = EditorViewport.of(context);
+    if (!identical(viewport, _viewport)) {
+      _viewport?.removeListener(_viewChanged);
+      _viewport = viewport;
+      viewport?.addListener(_viewChanged);
+    }
+  }
+
+  /// The pictures for [page]'s PDF background (null without one); the base picture is rendered for
+  /// fit-width zoom on this screen.
+  PdfPageImages? _pdfFor(PageModel page) {
+    final background = page.pdfBackground;
+    final current = _pdf;
+    if (current != null && current.background == background && current.pageSize == Size(page.pageWidth, page.pageHeight)) {
+      return current;
+    }
+    current?.dispose();
+    _pdf = null;
+    if (background == null) return null;
+    final store = ref.read(documentProvider(docID).notifier).store;
+    final pdf = _pdf = PdfPageImages(pdfs: PdfDocuments.of(docID, store), background: background,
+        pageSize: Size(page.pageWidth, page.pageHeight));
+    final screen = MediaQuery.sizeOf(context).width * MediaQuery.devicePixelRatioOf(context);
+    unawaited(pdf.ensureBase(screen / page.pageWidth));
+    WidgetsBinding.instance.addPostFrameCallback((_) => _updateDetail());     //opened zoomed in
+    return pdf;
+  }
+
+  void _viewChanged() {
+    if (_pdf == null) return;
+    _detailTimer?.cancel();
+    _detailTimer = Timer(_detailDelay, _updateDetail);
+  }
+
+  /// Asks for detail of the part of the page on screen at the current zoom.
+  void _updateDetail() {
+    final pdf = _pdf;
+    if (pdf == null || !mounted) return;
+    final box = context.findRenderObject();
+    if (box is! RenderBox || !box.attached || !box.hasSize) return;
+    final toScreen = box.getTransformTo(null);
+    final pageRect = Offset.zero & pdf.pageSize;
+    final screen = Offset.zero & MediaQuery.sizeOf(context);
+    final visibleOnScreen = MatrixUtils.transformRect(toScreen, pageRect).intersect(screen);
+    if (visibleOnScreen.isEmpty || visibleOnScreen.width <= 0 || visibleOnScreen.height <= 0) {
+      pdf.showDetail(Rect.zero, 0);
+      return;
+    }
+    final toPage = Matrix4.tryInvert(toScreen);
+    if (toPage == null) return;
+    final visible = MatrixUtils.transformRect(toPage, visibleOnScreen).intersect(pageRect);
+    final pxPerMm = toScreen.getMaxScaleOnAxis() * MediaQuery.devicePixelRatioOf(context);
+    pdf.showDetail(visible, pxPerMm);
+  }
+
+  @override
+  void dispose() {
+    _detailTimer?.cancel();
+    _viewport?.removeListener(_viewChanged);
+    _pdf?.dispose();
+    super.dispose();
+  }
 
   /// Strokes being erased or moved by a selection are drawn as active strokes (or not at all), so
   /// the page meshes must not contain them.
@@ -169,8 +255,10 @@ class DrawerWidgetState extends ConsumerState<DrawerWidget> {
                 docID: docID,
                 erasedStrokes: List.unmodifiable(erasedStrokes),
                 hiddenImageIDs: {for (final image in widget.erasedImages) image.imageID},
+                hiddenTextIDs: widget.hiddenTextIDs,
                 page: page,
                 debugMode: debugMode,
+                pdf: _pdfFor(page),
               ),
             ),
           ),
@@ -230,6 +318,8 @@ class PagePainter extends CustomPainter {
   final List<Stroke> erasedStrokes;
   /// Images drawn by [LivePainter] instead (selected and being moved).
   final Set<int> hiddenImageIDs;
+  /// Text boxes drawn elsewhere (selected) or not at all (open in the text field).
+  final Set<int> hiddenTextIDs;
   final PageModel page;
   final bool debugMode;
   /// Live strokes whose markers this painter draws (mesh renderer only).
@@ -238,6 +328,8 @@ class PagePainter extends CustomPainter {
   final int docID;
   /// The live markers when this painter was created (a rebuild that changed them repaints).
   final List<Stroke> _liveMarkers;
+  /// The page's PDF background, drawn under everything else (repaints when its pictures change).
+  final PdfPageImages? pdf;
 
   PagePainter({
     required this.tiles,
@@ -248,20 +340,25 @@ class PagePainter extends CustomPainter {
     this.docID = 0,
     required this.erasedStrokes,
     this.hiddenImageIDs = const {},
+    this.hiddenTextIDs = const {},
     required this.page,
     required this.debugMode,
+    this.pdf,
   }) : _liveMarkers = live?.markers() ?? const [],
        // the grain: pencil chunks drawn plain until their texture is ready (ET-04)
        // decoded images: pages repaint when a picture is ready
-       super(repaint: Listenable.merge([meshes, live?.markerChanges, if (meshes != null) PencilGrain.instance, DecodedImages.instance]));
+       super(repaint: Listenable.merge([meshes, live?.markerChanges, if (meshes != null) PencilGrain.instance, DecodedImages.instance, pdf,
+         if (page.texts.isNotEmpty) TextLayouts.instance]));
 
   @override
   void paint(Canvas canvas, Size size) {
     PerfLog.count('page paint');
+    pdf?.paint(canvas);                           //PDF page under everything
     meshes?.paintBackground(canvas);              //background (line pattern)
     _paintTileBackgrounds(canvas);
     _paintImages(canvas);                         //images lie between background and ink
-    _paintMarkers(canvas, size);                  //markers under the ink
+    _paintMarkers(canvas, size);                  //markers under text and ink (a highlighter)
+    _paintTexts(canvas);                          //typed text above markers, under the ink
     meshes?.paintInk(canvas);                     //ink
     final redrawIDs = _paintTileInk(canvas);
     if (redrawIDs.isNotEmpty) {
@@ -336,6 +433,26 @@ class PagePainter extends CustomPainter {
     }
   }
 
+  /// The text boxes that are laid out; the others are laid out over the next frames
+  /// ([TextLayouts], which repaints this page then). Timed in BN_MEASURE builds.
+  void _paintTexts(Canvas canvas) {
+    if (page.texts.isEmpty) return;
+    final start = PerfLog.enabled ? PerfLog.now() : 0.0;
+    var waiting = 0;
+    for (final text in page.texts) {
+      if (hiddenTextIDs.contains(text.textID)) continue;
+      if (TextLayouts.instance.ready(text)) {
+        text.paint(canvas);
+      } else {
+        waiting++;
+      }
+    }
+    if (PerfLog.enabled) {
+      PerfLog.log('page ${page.pageID} texts: ${page.texts.length - waiting} of ${page.texts.length} boxes painted '
+          'in ${(PerfLog.now() - start).toStringAsFixed(2)} ms');
+    }
+  }
+
   /// Dart renderer: ink of every tile, except tiles touched by an erased stroke. Returns the IDs of
   /// the other strokes in those skipped tiles; they are drawn directly instead.
   Set<int> _paintTileInk(Canvas canvas) {
@@ -369,9 +486,11 @@ class PagePainter extends CustomPainter {
       !identical(tiles, oldDelegate.tiles) ||
       tilesVersion != oldDelegate.tilesVersion ||
       !identical(meshes, oldDelegate.meshes) ||
+      !identical(pdf, oldDelegate.pdf) ||
       debugMode != oldDelegate.debugMode ||
       !_sameStrokes(_liveMarkers, oldDelegate._liveMarkers) ||
       !setEquals(hiddenImageIDs, oldDelegate.hiddenImageIDs) ||
+      !setEquals(hiddenTextIDs, oldDelegate.hiddenTextIDs) ||
       !_sameStrokes(erasedStrokes, oldDelegate.erasedStrokes);
 
   static bool _sameStrokes(List<Stroke> a, List<Stroke> b) {
@@ -477,9 +596,12 @@ class LivePainter extends CustomPainter {
     for (final image in selection.images) {
       _drawImage(canvas, image);
     }
-    if (selection.strokes.isEmpty) return;
+    if (selection.strokes.isEmpty && selection.texts.isEmpty) return;
     canvas.save();
     canvas.transform(selection.transform.storage);
+    for (final text in selection.texts) {
+      text.paint(canvas);
+    }
     final highlight = selection.highlight;
     if (highlight != null) {
       canvas.saveLayer(null, _layerPaint(highlightOpacity));

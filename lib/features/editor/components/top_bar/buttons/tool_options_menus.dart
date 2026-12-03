@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:frognotes/features/editor/models/tools/eraser_tool.dart';
 import 'package:frognotes/features/editor/models/tools/laser_tool.dart';
+import 'package:frognotes/features/editor/models/tools/text_tool.dart';
 import 'package:frognotes/features/editor/models/tools/pen_tool.dart';
 import 'package:frognotes/features/editor/models/tools/selection_tool.dart';
 import '../../../models/tools/line_tool.dart';
@@ -35,6 +36,8 @@ mixin ToolOptionsMenus<T extends ConsumerStatefulWidget> on ConsumerState<T> {
         _showLineSetupDialog(toolIndex, buttonKey);
       case LaserTool():
         _showLaserSetupDialog(toolIndex, buttonKey);
+      case TextTool():
+        _showTextSetupDialog(toolIndex, buttonKey);
     }
 
 
@@ -644,6 +647,49 @@ mixin ToolOptionsMenus<T extends ConsumerStatefulWidget> on ConsumerState<T> {
     } else {
       return;
     }
+  }
+
+  /// Text tool: the font size (points).
+  void _showTextSetupDialog(int toolIndex, GlobalKey buttonKey) {
+    final language = AppLocalizations.of(context)!;
+    final tool = ref.read(editorSetupProvider)[editorIndex].tools[toolIndex];
+    if (tool is! TextTool) return;
+    final box = buttonKey.currentContext!.findRenderObject() as RenderBox;
+    final position = box.localToGlobal(Offset.zero);
+    showMenu(
+      context: context,
+      position: RelativeRect.fromLTRB(position.dx, position.dy + box.size.height, position.dx + box.size.width, position.dy),
+      items: [
+        PopupMenuItem(
+          enabled: false,
+          child: Builder(
+            builder: (context) => Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(language.text_font_size, style: const TextStyle(fontWeight: FontWeight.bold)),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    for (final size in TextTool.fontSizes)
+                      ChoiceChip(
+                        label: Text('${size.round()} pt'),
+                        selected: tool.fontSize == size,
+                        onSelected: (_) {
+                          ref.read(editorSetupProvider.notifier).setTool(editorIndex, toolIndex, tool.copyWith(fontSize: size));
+                          Navigator.of(context).pop();
+                        },
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
   }
 
   void _showLaserSetupDialog(int toolIndex, GlobalKey buttonKey) {

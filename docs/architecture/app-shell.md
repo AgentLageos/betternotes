@@ -33,7 +33,8 @@ tab (saving its document). There is always at least one tab. Tabs are reordered 
 All tabs stay built (inactive ones offstage, tickers off), so each keeps its folder, selection,
 zoom and scroll. Only the "loaded document tabs" setting (default 5) keep their document open: beyond
 it the document tab used longest ago is saved and unloaded (`AppTab.docID` null, `docPath` kept);
-shown again, it reopens at its page and zoom (`TabView`). `tabsProvider` only maps tabs to docIDs; documents are opened and closed through
+shown again, it reopens at its page and zoom, which closing stored in the file (`view` in the
+`.bnf` metadata, like every document). `tabsProvider` only maps tabs to docIDs; documents are opened and closed through
 `openDocumentsProvider`, so the PDF import's temporary document is never a tab. A note that is open
 in a tab already is shown there instead of being opened twice; renaming, moving or deleting a file
 that is open in a tab (or a folder containing one) is blocked (`blockedByOpenTab`); copy and export
@@ -74,28 +75,33 @@ Opening notes and file operations are blocked while a PDF import runs.
 ## PDF import
 
 `PdfImportNotifier` runs in a provider (not a widget), so it continues while the user browses or
-opens the settings. Each PDF page becomes a page whose `backgroundImage` is the rendered page
-(`pdfx`). This is a stopgap until PDFs are stored and rendered by pdfium in Rust (D8, M6).
+opens the settings. The PDF is copied unchanged into the new note as a `pdf` block; each PDF page
+becomes a page with a `pdfBackground` (block ID, page index) in the PDF page's size (D8, M6).
+Only the page count and sizes are read (pdfium in Rust), so the import takes as long as copying
+the file. A password-protected PDF waits in the banner for its password; the note then stores a
+copy without encryption (R3-05).
 
 ```mermaid
 sequenceDiagram
     participant FM as File manager
-    participant PI as PdfImportNotifier
-    participant OD as OpenDocumentsNotifier
-    participant DN as DocumentNotifier
+    participant PI as importPdf
+    participant R as Rust (pdfium thread)
+    participant BR as BnfRepository
 
     FM->>PI: start(pdfPath)
-    PI->>PI: open PDF (pdfx), free name "x.bnf" / "x (1).bnf"
-    PI->>PI: createDocumentFile(empty document)
-    PI->>OD: open(notePath) → docID
-    loop each PDF page
-        PI->>PI: render at pdfPixelsPerPoint (≤ 8192 px side)
-        PI->>DN: modifyPages([page with backgroundImage]) + saveDoc
-        PI-->>FM: state.done = i (banner progress)
-    end
-    PI->>OD: close(docID)
+    PI->>R: pdfOpen(pdfPath, password?) → page sizes
+    Note over PI,R: password missing/wrong → banner asks, retry(password)
+    PI->>R: pdfSaveDecrypted (only with a password) → temp file
+    PI->>BR: create "x.bnf.import.tmp" + write(pages, pdfFiles: {id: pdf})
+    PI->>PI: rename to free name "x.bnf" / "x (1).bnf"
     PI-->>FM: finished (banner for 4 s) or error
 ```
+
+Pages are drawn by `PdfPageImages` (`rendering/pdf_pages.dart`), see the editor UI.
+
+Developer setting "Import PDFs as images (old import)": `importPdfAsImages` renders every page
+once into a JPEG background image at the chosen resolution, like the import before M6, with page
+progress in the banner; the PDF is not stored.
 
 ## Settings
 
@@ -107,7 +113,7 @@ flowchart LR
         E["Editor (renderer, selection highlight, …)"]
         DOC["Document (default page)"]
         STO["Storage (notes folder, backup)"]
-        DEV["Developer (debug mode, coarse overview, PDF resolution)"]
+        DEV["Developer (debug mode, coarse overview)"]
         AB["About (licenses)"]
     end
     pages --> SN["SettingsNotifier<br/>Settings (immutable)"]

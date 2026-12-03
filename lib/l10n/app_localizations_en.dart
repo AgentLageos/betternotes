@@ -189,6 +189,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get toolbar_laser => 'Laser';
 
   @override
+  String get toolbar_text => 'Text';
+
+  @override
   String get toolbar_new_width => 'Width';
 
   @override
@@ -253,12 +256,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get coarse_overview_hint => 'Mesh renderer: fewer vertices when zoomed far out; small loops look angular';
-
-  @override
-  String get pdf_resolution => 'PDF import resolution';
-
-  @override
-  String get pdf_resolution_hint => 'Pixels per PDF point for newly imported pages. Higher is sharper but uses more memory and storage and imports slower.';
 
   @override
   String get manage_app_permissions => 'Manage App Permissions';
@@ -453,6 +450,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get snap_to_grid => 'Snap to Grid';
 
   @override
+  String get text_font_size => 'Font size';
+
+  @override
   String get laser_width => 'Laser Width';
 
   @override
@@ -599,13 +599,44 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String pdf_import_progress(String name, int done, int total) {
-    return 'Importing $name: $done / $total pages. Keep the app open.';
+  String pdf_importing(String name) {
+    return 'Importing $name… Keep the app open.';
   }
 
   @override
-  String pdf_import_opening(String name) {
-    return 'Opening $name…';
+  String pdf_password_needed(String name) {
+    return '$name is password-protected.';
+  }
+
+  @override
+  String pdf_password_wrong(String name) {
+    return 'Wrong password for $name.';
+  }
+
+  @override
+  String get pdf_password_enter => 'Enter password';
+
+  @override
+  String get pdf_password => 'Password';
+
+  @override
+  String get pdf_unsupported => 'PDF import is not available on this platform yet.';
+
+  @override
+  String get pdf_import_as_images => 'Import PDFs as images (old import)';
+
+  @override
+  String get pdf_import_as_images_hint => 'Renders every page once into a picture, like before pdfium. Slow, fixed resolution, no PDF stored in the note. For comparison only.';
+
+  @override
+  String get pdf_resolution => 'Resolution of PDFs imported as images';
+
+  @override
+  String get pdf_resolution_hint => 'Pixels per PDF point. Higher is sharper but uses more memory and storage and imports slower.';
+
+  @override
+  String pdf_importing_pages(String name, int done, int total) {
+    return 'Importing $name as images: $done / $total pages. Keep the app open.';
   }
 
   @override

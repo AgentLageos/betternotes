@@ -18,6 +18,8 @@ import 'package:frognotes/features/editor/models/tools/shape_tool.dart';
 import 'package:frognotes/features/editor/models/tools/pen_tool.dart';
 import 'package:frognotes/features/editor/models/tools/tool.dart';
 import 'package:frognotes/features/editor/models/page/image_model.dart';
+import 'package:frognotes/features/editor/models/page/text_box_model.dart';
+import 'package:frognotes/features/editor/models/tools/text_tool.dart';
 
 import 'package:frognotes/features/editor/models/page/stroke.dart';
 import 'package:frognotes/features/editor/models/page/point.dart';
@@ -30,6 +32,7 @@ import '../editing/shape_recognition.dart';
 import '../providers/document_notifier.dart';
 import 'package:frognotes/core/utils/id_generator.dart';
 import '../rendering/page_tiles.dart';
+import '../rendering/pdf_pages.dart' show EditorViewport;
 import '../rendering/dart_page_renderer.dart';
 
 
@@ -114,6 +117,7 @@ class PageWidgetState extends ConsumerState<PageWidget> {
             strokes: activeStrokes,
             transform: _selectionTransform,
             images: activeImages,
+            texts: activeTexts,
             // no highlight while scaling: its copies would be rebuilt on every move too
             highlight: ref.read(settingsProvider).selectionHighlight && selectionOperation != 2 && selectionOperation != 3
                 ? _selectionColor
@@ -149,6 +153,12 @@ class PageWidgetState extends ConsumerState<PageWidget> {
     activeStrokes = [
       for (final stroke in activeStrokes)
         stroke.copyWith(points: [for (final p in stroke.points) p.copyWith(pos: MatrixUtils.transformPoint(m, p.pos))]),
+    ];
+    // move and rotation only: the box turns about its corner by the matrix's angle
+    final angle = atan2(m.storage[1], m.storage[0]);
+    activeTexts = [
+      for (final text in activeTexts)
+        text.copyWith(position: MatrixUtils.transformPoint(m, text.position), rotation: text.rotation + angle),
     ];
     _selectionTransform = Matrix4.identity();
   }
@@ -199,6 +209,42 @@ class PageWidgetState extends ConsumerState<PageWidget> {
 
   List<ImageModel> erasedImages = [];
 
+  /// Selected text boxes (hidden on the page, drawn by the live layer while selected).
+  List<TextBoxModel> activeTexts = [];
+
+  /// Text boxes the eraser touched during the current drag (hidden, removed at pen-up).
+  List<TextBoxModel> erasedTexts = [];
+
+  // ------------------------------------------------------------ text tool
+
+  /// The text box open for typing (as it was when opened; [_textIsNew] if it isn't on the page
+  /// yet), shown as a text field instead of on the page.
+  TextBoxModel? _editingText;
+  /// [_editingText] as it was opened (the field may have been recoloured since).
+  TextBoxModel? _textOriginal;
+  bool _textIsNew = false;
+  /// True from the start of [_commitText] until the document has the result: the field stays (read
+  /// only), so neither the old text nor a gap shows meanwhile.
+  bool _textCommitting = false;
+  final TextEditingController _textController = TextEditingController();
+  late final FocusNode _textFocus = FocusNode()..addListener(() {
+    if (!_textFocus.hasFocus) _commitText();
+  });
+  /// A touch with the text tool: its pointer, where it started (global) and whether its down
+  /// closed the text box being typed (then its up opens nothing).
+  int? _textPointer;
+  Offset _textDown = Offset.zero;
+  bool _textClosedOnDown = false;
+  /// A touch that moves less than this (logical pixels) is a tap.
+  static const double _tapSlop = 12;
+  /// Screen pixels per mm while the box is open. The field is laid out at screen size and scaled
+  /// back by this inside the page: under the page's zoom Flutter would draw the field's selection
+  /// handles and menu zoomed too (13× on the tablet at fit width).
+  double _textScale = 1;
+  Listenable? _viewport;
+  /// The app going to the background closes the open text box, so its text is saved.
+  late final AppLifecycleListener _lifecycle = AppLifecycleListener(onHide: _commitText);
+
   int get docID => widget.docID;
   final int editorIndex = 0;
 
@@ -237,7 +283,36 @@ class PageWidgetState extends ConsumerState<PageWidget> {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _lifecycle;
+    final viewport = EditorViewport.of(context);
+    if (!identical(viewport, _viewport)) {
+      _viewport?.removeListener(_viewChanged);
+      _viewport = viewport;
+      viewport?.addListener(_viewChanged);
+    }
+  }
+
+  /// Zoom changed while a text box is open: the field follows the new scale.
+  void _viewChanged() {
+    if (_editingText == null) return;
+    final scale = _screenScale();
+    if ((scale - _textScale).abs() > _textScale * 0.001) setState(() => _textScale = scale);
+  }
+
+  /// Logical screen pixels per mm of the page.
+  double _screenScale() {
+    final box = _canvasKey.currentContext?.findRenderObject() as RenderBox?;
+    if (box == null || !box.attached) return 1;
+    final scale = box.getTransformTo(null).getMaxScaleOnAxis();
+    return scale > 0 ? scale : 1;
+  }
+
+  @override
   void dispose() {
+    _viewport?.removeListener(_viewChanged);
+    _lifecycle.dispose();
     final curve = _curve;
     if (curve != null && _curveOpen) {
       // Leaving the page with an open curve keeps it (as if tapped next to it).
@@ -246,6 +321,18 @@ class PageWidgetState extends ConsumerState<PageWidget> {
         print('page_widget: committing the open curve failed: $e');
       }));
     }
+    final editing = _editingText;
+    if (editing != null && !_textCommitting) {
+      // Leaving the page while typing keeps the text.
+      final (add, remove) = _textResult(_textOriginal ?? editing, editing, _textController.text, _textIsNew);
+      if (add != null || remove != null) {
+        unawaited(_documentNotifier.modifyElements(pageID, [], [], [], [], addTexts: [?add], removeTexts: [?remove]).catchError((Object e) {
+          print('page_widget: committing the text failed: $e');
+        }));
+      }
+    }
+    _textFocus.dispose();
+    _textController.dispose();
     _holdTimer?.cancel();
     activeStrokes.clear();
     _laser.dispose();
@@ -262,6 +349,12 @@ class PageWidgetState extends ConsumerState<PageWidget> {
     // Another tool (or the line tool changed in its menu): an open curve is committed.
     ref.listen(editorSetupProvider.select((s) => s[editorIndex].tools[s[editorIndex].toolIndex]), (_, tool) {
       if (_curve != null && (_curveOpen || tool.toolID != _curveToolID)) _commitCurve();
+      if (tool is! TextTool) _commitText();
+    });
+    // A colour picked while typing recolours the open text box.
+    ref.listen(editorSetupProvider.select((s) => s[editorIndex].colors[s[editorIndex].colorIndex]), (_, color) {
+      final editing = _editingText;
+      if (editing != null && !_textCommitting) setState(() => _editingText = editing.copyWith(color: color));
     });
 
 
@@ -330,17 +423,34 @@ class PageWidgetState extends ConsumerState<PageWidget> {
                     handleSelectionStart(event, selectedTool);
                     return;
                   }
+                  // the current tool: the page doesn't rebuild when the tool changes
+                  final textTool = ref.read(editorSetupProvider.select((s) => s[editorIndex].tools[s[editorIndex].toolIndex])) is TextTool;
+                  if (_editingText != null || textTool) {
+                    _textPointerDown(event);
+                    if (textTool) return;
+                  }
 
                   activePointers.add(event.pointer);
                   _pointerMove(event, activePointers.length);
                 },
                 onPointerMove: (event) {_pointerMove(event, activePointers.length);},
-                onPointerUp: _pointerUp,
+                onPointerUp: (event) {
+                  if (event.pointer == _textPointer) {
+                    _textPointerUp(event);
+                    return;
+                  }
+                  _pointerUp(event);
+                },
                 behavior: HitTestBehavior.opaque,
 
                 child: Stack(
                     children: [
-                      DrawerWidget(pageID: pageID, docID: docID, live: _live, erasedStrokes: erasedStrokes, erasedImages: selectionActive ? erasedImages : const []),
+                      DrawerWidget(pageID: pageID, docID: docID, live: _live, erasedStrokes: erasedStrokes, erasedImages: selectionActive ? erasedImages : const [],
+                          hiddenTextIDs: {
+                            if (selectionActive) for (final t in activeTexts) t.textID,
+                            for (final t in erasedTexts) t.textID,
+                            ?_editingText?.textID,
+                          }),
                       //VVV  displaying selection outline and selection menu   VVV
                       SelectionDrawer(repaint: _live, controlColor: _selectionControlColor, applyColor: penColor, width: pageWidth, height: pageHeight, selectionStrokes: selectionStrokes, selectionActive: selectionActive, selectionOperation: selectionOperation, selectionColor: selectionColor, deleteSelection: () { deleteSelection(); }, copySelection: () { copySelection();}, colorSelection: () { colorSelection(ref); },),
                       //displaying pagenumber (and pageid in debug mode), NEEDS TO BE HERE SO STYLUS IS RECOGNIZED OVER TEXT AND DOESNT GET OVERLAYED WHILE ERASING
@@ -387,6 +497,7 @@ class PageWidgetState extends ConsumerState<PageWidget> {
                   ),
                 ),
               ),
+            if (_editingText case final editing?) _textField(editing),
           ],
         ),
       );
@@ -483,6 +594,15 @@ class PageWidgetState extends ConsumerState<PageWidget> {
           erasedImages.add(img);
 
           ref.read(documentProvider(docID).notifier).modifyElementsExecute(pageID,[], [], [], [img.imageID]);
+        }
+
+        final erasedTextIDs = {for (final t in erasedTexts) t.textID};
+        for (final text in page.texts) {
+          if (erasedTextIDs.contains(text.textID)) continue;
+          final corners = text.corners;
+          if (steps.any((center) => text.contains(center) || circleIntersectsPolygonEdge(center, eraseRadius, corners))) {
+            erasedTexts.add(text);
+          }
         }
 
         setState(() {});
@@ -582,19 +702,20 @@ class PageWidgetState extends ConsumerState<PageWidget> {
           setState(() => pendingStrokes = [for (final s in pendingStrokes) if (!committed.contains(s)) s]);
         }));
       }
-      else if ((erasedImages.isNotEmpty || erasedStrokes.isNotEmpty) && selectedTool is EraserTool) {
+      else if ((erasedImages.isNotEmpty || erasedStrokes.isNotEmpty || erasedTexts.isNotEmpty) && selectedTool is EraserTool) {
         Set<int>idsToRemove = erasedStrokes.map((s) => s.strokeID).toSet();
         _eraserPosition = null;
         if (_erasePieces.isNotEmpty || selectedTool.partial) {
           // The pieces stay in the live layer until the change is rendered (the await).
           final (pieces, indexes) = _placePieces(idsToRemove);
           await ref.read(documentProvider(docID).notifier).modifyElements(pageID, pieces, [], idsToRemove.toList(), erasedImages,
-              addStrokeIndexes: indexes);
+              addStrokeIndexes: indexes, removeTexts: erasedTexts);
           _erasePieces = [];
         } else {
-          await ref.read(documentProvider(docID).notifier).modifyElements(pageID, [], [], idsToRemove.toList(), erasedImages);
+          await ref.read(documentProvider(docID).notifier).modifyElements(pageID, [], [], idsToRemove.toList(), erasedImages, removeTexts: erasedTexts);
         }
         erasedImages = [];
+        erasedTexts = [];
         erasedStrokes =[];
       }
 
@@ -667,8 +788,19 @@ class PageWidgetState extends ConsumerState<PageWidget> {
         }
 
 
+        for (final text in page.texts) {
+          final textBounds = text.bounds;
+          if (!selectionBounds.overlaps(textBounds)) continue;
+          final corners = text.corners;
+          final outline = Stroke(color: Colors.white, width: 0, points: [for (final c in [...corners, corners.first]) PointModel(pos: c, width: 0)]);
+          if (setup.selectionMode ? lasso.touches(outline) : lasso.inside(outline)) {
+            activeTexts.add(text);
+            selectionHighlight = adjustSelectionHighlight(selectionHighlight, textBounds);
+          }
+        }
+
         selectionStrokes.last.points.clear();
-        if(activeStrokes.isNotEmpty || activeImages.isNotEmpty){
+        if(activeStrokes.isNotEmpty || activeImages.isNotEmpty || activeTexts.isNotEmpty){
 
           selectionStrokes.last.points.add(PointModel(pos: selectionHighlight.topLeft, width: 0.3));
           selectionStrokes.last.points.add(PointModel(pos: selectionHighlight.bottomLeft, width: 0.3));
@@ -771,7 +903,8 @@ class PageWidgetState extends ConsumerState<PageWidget> {
         copiedAddedImages.add(i);
       }
 
-      await ref.read(documentProvider(docID).notifier).modifyElements(pageID, activeStrokes, copiedAddedImages, erasedStrokeIDs, erasedImages);
+      await ref.read(documentProvider(docID).notifier).modifyElements(pageID, activeStrokes, copiedAddedImages, erasedStrokeIDs, erasedImages,
+          addTexts: activeTexts);
 
 
       oldPosition = Offset(0,0);
@@ -784,6 +917,7 @@ class PageWidgetState extends ConsumerState<PageWidget> {
       scaleCenter = null;
       activeImages = [];
       erasedImages = [];
+      activeTexts = [];
       // Rebuild so DrawerWidget sees the cleared lists (the mesh renderer would keep the
       // selected strokes hidden otherwise).
       if (mounted) setState(() {});
@@ -967,6 +1101,16 @@ class PageWidgetState extends ConsumerState<PageWidget> {
           return image.copyWith(position: topLeft, width: bottomRight.dx - topLeft.dx, height: bottomRight.dy - topLeft.dy);
         }(),
     ];
+    // Text boxes get wider or narrower along the box's own width (the text rewraps); the font stays.
+    activeTexts = [
+      for (final text in activeTexts)
+        () {
+          final boxAxis = Offset(cos(text.rotation), sin(text.rotation));
+          final share = (boxAxis.dx * axis.dx + boxAxis.dy * axis.dy).abs();
+          final factor = 1 + (k.abs() - 1) * share;
+          return text.copyWith(position: scaled(text.position), width: max(text.width * factor, TextBoxModel.minWidth));
+        }(),
+    ];
   }
 
   void scaleSelectionXY(Offset currentPosition) {
@@ -1009,6 +1153,13 @@ class PageWidgetState extends ConsumerState<PageWidget> {
           final bottomRight = scalePointXY(image.position + Offset(image.width, image.height), center, scaleX, scaleY);
           return image.copyWith(position: topLeft, width: bottomRight.dx - topLeft.dx, height: bottomRight.dy - topLeft.dy);
         }(),
+    ];
+    // Text boxes scale as a whole (font and width) by the mean factor.
+    final factor = sqrt((scaleX * scaleY).abs());
+    activeTexts = [
+      for (final text in activeTexts)
+        text.copyWith(position: scalePointXY(text.position, center, scaleX, scaleY),
+            width: max(text.width * factor, TextBoxModel.minWidth), fontSize: max(text.fontSize * factor, 0.5)),
     ];
 
     lastVector = vector;
@@ -1070,12 +1221,14 @@ class PageWidgetState extends ConsumerState<PageWidget> {
   Future<void> deleteSelection() async {
     final idsToRemove = activeStrokes.map((s) => s.strokeID).toList();
 
-    await ref.read(documentProvider(docID).notifier).modifyElements(pageID, [], [], idsToRemove.toList(), activeImages);
+    await ref.read(documentProvider(docID).notifier).modifyElements(pageID, [], [], idsToRemove.toList(), activeImages,
+        removeTexts: activeTexts);
 
     eraserUsed = false;
 
 
     activeImages = [];
+    activeTexts = [];
     selectionActive = false;
     selectionStrokes = [];
     erasedStrokes = [];
@@ -1099,6 +1252,8 @@ class PageWidgetState extends ConsumerState<PageWidget> {
     activeImages = activeImages.map((s) => s.copy()).toList();
     erasedImages = [];
 
+    activeTexts = activeTexts.map((t) => t.copy()).toList();     //added to the page when the selection ends
+
 
 
     oldPosition = Offset(1,1);
@@ -1118,6 +1273,7 @@ class PageWidgetState extends ConsumerState<PageWidget> {
     print("page_widget: color");
     final color = ref.read(editorSetupProvider)[editorIndex].colors[ref.read(editorSetupProvider)[editorIndex].colorIndex];
     activeStrokes = [for (final s in activeStrokes) s.copyWith(color: color)];
+    activeTexts = [for (final t in activeTexts) t.copyWith(color: color)];
     setState(() {});
   }
 
@@ -1439,6 +1595,138 @@ class PageWidgetState extends ConsumerState<PageWidget> {
   }
 
   /// Draws a line tool curve (ET-03) from where the pen went down to [pos].
+  // ============================================================
+  // Text tool
+  // ============================================================
+
+  /// Page position (mm) of a pointer event.
+  Offset? _pagePosition(PointerEvent event) {
+    final box = _canvasKey.currentContext?.findRenderObject() as RenderBox?;
+    return box?.globalToLocal(event.position);
+  }
+
+  /// A touch on the page while typing or with the text tool: one outside the open text box closes
+  /// it (its field takes touches inside). What the touch opens is decided at its up, so scrolling
+  /// with a finger still works.
+  void _textPointerDown(PointerEvent event) {
+    _textPointer = event.pointer;
+    _textDown = event.position;
+    _textClosedOnDown = false;
+    if (_editingText != null) {
+      _textClosedOnDown = true;
+      _commitText();
+    }
+  }
+
+  void _textPointerUp(PointerEvent event) {
+    _textPointer = null;
+    final setup = ref.read(editorSetupProvider)[editorIndex];
+    final tool = setup.tools[setup.toolIndex];
+    if (tool is! TextTool || (event.position - _textDown).distance > _tapSlop || _editingText != null) return;
+    final pos = _pagePosition(event);
+    if (pos == null) return;
+    final page = ref.read(documentProvider(docID)).loadedPage(pageID);
+    if (page == null) return;
+    // A tap on a text box opens it; a tap elsewhere opens a new one, unless it closed one.
+    final hit = page.texts.reversed.where((t) => t.contains(pos, slop: 1)).firstOrNull;
+    if (hit != null) {
+      _openText(hit, isNew: false, cursorAt: pos);
+    } else if (!_textClosedOnDown) {
+      final fontSize = TextBoxModel.pointsToMm(tool.fontSize);
+      // the tap marks the middle of the first line; the box reaches to 10 mm before the right edge
+      final position = Offset(pos.dx, max(0, pos.dy - fontSize * TextBoxModel.lineHeight / 2));
+      final width = max(TextBoxModel.minWidth, page.pageWidth - 10 - position.dx);
+      _openText(TextBoxModel(position: position, width: width, text: '', fontSize: fontSize,
+          color: setup.colors[setup.colorIndex]), isNew: true);
+    }
+  }
+
+  /// Opens [text] for typing, with the cursor at [cursorAt] (page position) or at the end.
+  void _openText(TextBoxModel text, {required bool isNew, Offset? cursorAt}) {
+    _textController.text = text.text;
+    final offset = cursorAt == null
+        ? text.text.length
+        : text.painter.getPositionForOffset(text.toLocal(cursorAt)).offset;
+    _textController.selection = TextSelection.collapsed(offset: offset);
+    setState(() {
+      _editingText = text;
+      _textOriginal = text;
+      _textIsNew = isNew;
+      _textScale = _screenScale();
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _editingText?.textID == text.textID) _textFocus.requestFocus();
+    });
+  }
+
+  /// What closing the box opened as [original], shown as [shown] (maybe recoloured), with [text]
+  /// changes: the box to add (or to replace the original) and the box to remove. An emptied box is
+  /// removed; an unchanged one changes nothing.
+  static (TextBoxModel?, TextBoxModel?) _textResult(TextBoxModel original, TextBoxModel shown, String text, bool isNew) {
+    if (text.trim().isEmpty) return (null, isNew ? null : original);
+    if (!isNew && text == original.text && shown.color == original.color) return (null, null);
+    return (shown.copyWith(text: text), null);
+  }
+
+  /// Closes the open text box: its text goes into the document (one undo step).
+  Future<void> _commitText() async {
+    final editing = _editingText;
+    if (editing == null || _textCommitting) return;
+    _textCommitting = true;
+    if (_textFocus.hasFocus) _textFocus.unfocus();
+    final (add, remove) = _textResult(_textOriginal ?? editing, editing, _textController.text, _textIsNew);
+    try {
+      if (add != null || remove != null) {
+        await _documentNotifier.modifyElements(pageID, [], [], [], [], addTexts: [?add], removeTexts: [?remove]);
+      }
+    } finally {
+      _textCommitting = false;
+      if (mounted && identical(_editingText, editing)) setState(() => _editingText = null);
+    }
+  }
+
+  /// The field for typing into [text]: at the box's place, in its style, so the text looks the same
+  /// while typing and on the page. Laid out in screen pixels ([_textScale] per mm) and scaled back
+  /// into the page, so its handles and menu have their normal size.
+  Widget _textField(TextBoxModel text) {
+    final s = _textScale;
+    const frame = 1.0;      //the box outline lies this far outside the text (mm)
+    const cursorWidth = 2.0;
+    // The field wraps its text this much before its right edge (RenderEditable's caret margin:
+    // 1 pixel plus the cursor), so it gets that much more width; the lines then break where they
+    // do on the page.
+    const caretMargin = 1 + cursorWidth;
+    final transform = Matrix4.translationValues(text.position.dx, text.position.dy, 0)
+      ..rotateZ(text.rotation)
+      ..translateByDouble(-frame, -frame, 0, 1)
+      ..scaleByDouble(1 / s, 1 / s, 1, 1);
+    return Positioned(
+      left: 0,
+      top: 0,
+      width: (text.width + 2 * frame) * s + caretMargin,
+      child: Transform(
+        transform: transform,
+        child: Container(
+          padding: EdgeInsets.all((frame - 0.2) * s),
+          decoration: BoxDecoration(border: Border.all(color: Colors.blue, width: 0.2 * s)),
+          child: MediaQuery.withNoTextScaling(
+            child: TextField(
+              controller: _textController,
+              focusNode: _textFocus,
+              readOnly: _textCommitting,
+              maxLines: null,
+              keyboardType: TextInputType.multiline,
+              style: TextBoxModel.style(text.fontSize * s, text.color),
+              cursorColor: text.color,
+              cursorWidth: cursorWidth,
+              decoration: const InputDecoration.collapsed(hintText: null),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   void _drawCurve(LineTool tool, Color color, double width, Offset pos) {
     final grid = tool.gridSize;
     final p = tool.snapToGrid ? Offset((pos.dx / grid).roundToDouble() * grid, (pos.dy / grid).roundToDouble() * grid) : pos;

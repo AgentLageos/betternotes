@@ -8,6 +8,7 @@ import 'package:frognotes/core/providers/global_providers.dart';
 import 'package:frognotes/core/providers/platform_notifier.dart';
 import 'package:frognotes/features/editor/data/document_file.dart';
 import 'package:frognotes/features/editor/models/page/document_model.dart';
+import 'package:frognotes/features/editor/models/page/document_view.dart';
 import 'package:frognotes/features/editor/models/page/editor_setup.dart';
 import 'package:frognotes/features/editor/models/page/page_model.dart';
 import 'package:frognotes/features/editor/providers/editor_setup_notifier.dart';
@@ -57,6 +58,13 @@ void main() {
       pageWidths: [for (final page in list) page.pageWidth],
     ))).close();
     return path;
+  }
+
+  /// Waits (real time) until [done].
+  Future<void> until(bool Function() done) async {
+    for (var i = 0; i < 200 && !done(); i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    }
   }
 
   setUp(() async {
@@ -187,6 +195,30 @@ void main() {
     });
   });
 
+  testWidgets('a document reopens at the page and view it was closed at', (tester) async {
+    await tester.runAsync(() async {
+      final path = await createNote('first', pages: 8);
+      final tab = tabs().activeID;
+      await notifier().openDocument(tab, path);
+      final docID = tabs().active.docID!;
+      final doc = container.read(documentProvider(docID).notifier);
+      expect(doc.view, isNull, reason: 'a new document has no stored view');
+      await doc.setCurrentPageIndex(5);
+      doc.view = const DocumentView(zoom: 2.5, x: -12, y: 900);
+      await notifier().closeDocumentOf(docID);
+
+      await notifier().openDocument(tab, path);
+      final reopened = container.read(documentProvider(tabs().active.docID!));
+      expect(reopened.currentPageIndex, 5);
+      expect(reopened.pages.map((page) => page.pageID), reopened.pageList.sublist(4, 7), reason: 'the window around page 5');
+      expect(reopened.pages.map((page) => page.isTemp), [true, false, true], reason: 'only page 5 is read when opening');
+      await until(() => container.read(documentProvider(tabs().active.docID!)).pages.every((page) => !page.isTemp));
+      expect(reopened.placeholderHeight, reopened.pageTop(4));
+      expect(container.read(documentProvider(tabs().active.docID!).notifier).view,
+          const DocumentView(zoom: 2.5, x: -12, y: 900));
+    });
+  });
+
   testWidgets('closing tabs: the active one hands over to its neighbour, the last one is replaced', (tester) async {
     await tester.runAsync(() async {
       final path = await createNote('first');
@@ -234,13 +266,6 @@ void main() {
       final tab = tabs().activeID;
       await notifier().openDocument(tab, path);
       return tab;
-    }
-
-    /// Waits (real time) until [done].
-    Future<void> until(bool Function() done) async {
-      for (var i = 0; i < 200 && !done(); i++) {
-        await Future<void>.delayed(const Duration(milliseconds: 10));
-      }
     }
 
     testWidgets('the tab used longest ago is unloaded and reloads at its page when shown', (tester) async {

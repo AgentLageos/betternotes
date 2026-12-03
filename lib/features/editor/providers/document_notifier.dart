@@ -13,9 +13,11 @@ import '../models/commands/modify_elements_command.dart';
 import '../models/commands/modify_pages_command.dart';
 import '../models/commands/undo_history.dart';
 import '../models/page/document_model.dart';
+import '../models/page/document_view.dart';
 import '../models/page/image_model.dart';
 import '../models/page/page_model.dart';
 import '../models/page/stroke.dart';
+import '../models/page/text_box_model.dart';
 import '../rendering/page_renderer.dart';
 import '../rendering/mesh_page_renderer.dart';
 import 'open_documents_notifier.dart';
@@ -40,13 +42,16 @@ class DocumentNotifier extends Notifier<DocumentModel> {
   /// Pages within this distance of the current page are loaded.
   static const int lazyLoadRange = 1;
 
-  /// Vertical gap above and below each page (in mm), used for the placeholder height.
-  static const double distanceBetweenPages = 12;
+  /// Where the editor shows the document (zoom and centre), saved with the metadata so the
+  /// document reopens there. Read from the file on open, kept current by the editor. Not part of
+  /// the state: it changes on every scroll and nothing needs to rebuild for it.
+  DocumentView? view;
 
   @override
   DocumentModel build() {
     final opened = ref.read(openDocumentsProvider.notifier).takeOpened(docID);
     _store = opened.store;
+    view = opened.view;
     print("document_notifier: doc $docID uses the ${switch (renderer) { MeshPageRenderer() => 'mesh', _ => 'Dart' }} renderer");
     // The decoded pictures of the loaded pages' images are kept; others are freed (DecodedImages).
     _pinImages(opened.document.pages);
@@ -71,15 +76,16 @@ class DocumentNotifier extends Notifier<DocumentModel> {
   PageRenderer get _renderer => renderer;
 
   // ============================================================
-  // Elements (strokes, images)
+  // Elements (strokes, images, text boxes)
   // ============================================================
 
-  /// Adds and removes strokes/images on page [pageID] and records it for undo.
+  /// Adds and removes strokes/images/text boxes on page [pageID] and records it for undo. A text
+  /// box in [addTexts] replaces the one with its ID (editing a text is one undo step).
   /// Works on pages outside the loaded window too (they are read from and saved to the file).
   /// Added strokes are appended (drawn on top), or go to [addStrokeIndexes] (positions in the
   /// stroke list after the change, same order as [addStrokes]).
   Future<void> modifyElements(int pageID, List<Stroke> addStrokes, List<ImageModel> addImages, List<int> removeStrokeIDs, List<ImageModel> removeImages,
-      {List<int>? addStrokeIndexes}) async {
+      {List<int>? addStrokeIndexes, List<TextBoxModel> addTexts = const [], List<TextBoxModel> removeTexts = const []}) async {
     final page = await _currentPage(pageID);
     if (page == null || !ref.mounted) {
       print("document_notifier: modifyElements: page $pageID not found");
@@ -96,10 +102,22 @@ class DocumentNotifier extends Notifier<DocumentModel> {
     }
     final removeImageIDs = removeImages.map((s) => s.imageID).toList();
     final removeImageIndexes = [for (final img in removeImages) page.images.indexWhere((i) => i.imageID == img.imageID)];
+    // A replaced text box (same ID as an added one) counts as removed, so undo brings it back.
+    final removeTextIDs = {for (final t in [...removeTexts, ...addTexts]) t.textID};
+    final removedTexts = <TextBoxModel>[];
+    final removedTextIndexes = <int>[];
+    for (var i = 0; i < page.texts.length; i++) {
+      if (!removeTextIDs.contains(page.texts[i].textID)) continue;
+      removedTexts.add(page.texts[i]);
+      removedTextIndexes.add(i);
+    }
 
-    _addCommands([ModifyElementsCommand(addedStrokes: addStrokes, addedImages: addImages, removedStrokes: removeStrokes, removedImages: removeImages,
-        removedStrokeIndexes: removeStrokeIndexes, removedImageIndexes: removeImageIndexes, addedStrokeIndexes: addStrokeIndexes, pageID: pageID)]);
-    await modifyElementsExecute(pageID, addStrokes, addImages, removeStrokeIDs, removeImageIDs, addStrokeIndexes: addStrokeIndexes);
+    final command = ModifyElementsCommand(addedStrokes: addStrokes, addedImages: addImages, removedStrokes: removeStrokes, removedImages: removeImages,
+        removedStrokeIndexes: removeStrokeIndexes, removedImageIndexes: removeImageIndexes, addedStrokeIndexes: addStrokeIndexes,
+        addedTexts: addTexts, removedTexts: removedTexts, removedTextIndexes: removedTextIndexes, pageID: pageID);
+    _addCommands([command]);
+    await modifyElementsExecute(pageID, addStrokes, addImages, removeStrokeIDs, removeImageIDs, addStrokeIndexes: addStrokeIndexes,
+        addTexts: addTexts, removeTextIDs: [for (final t in removeTexts) t.textID], addTextIndexes: _textIndexesAfter(command));
   }
 
   /// Applies a stroke/image change to page [pageID] without recording it (used by undo/redo).
@@ -112,10 +130,13 @@ class DocumentNotifier extends Notifier<DocumentModel> {
   /// with the same ID. That allows applying it to the file and, if the page got loaded meanwhile,
   /// to the loaded window as well.
   Future<void> modifyElementsExecute(int pageID, List<Stroke> addStrokes, List<ImageModel> addImages, List<int> removeStrokeIDs, List<int> removeImageIDs,
-      {List<int>? addStrokeIndexes, List<int>? addImageIndexes}) async {
+      {List<int>? addStrokeIndexes, List<int>? addImageIndexes,
+      List<TextBoxModel> addTexts = const [], List<int> removeTextIDs = const [], List<int>? addTextIndexes}) async {
     final addedStrokeIDs = {for (final s in addStrokes) s.strokeID};
     final addedImageIDs = {for (final i in addImages) i.imageID};
+    final changedTextIDs = {...removeTextIDs, for (final t in addTexts) t.textID};
     PageModel apply(PageModel page) => page.copyWith(
+      texts: changedTextIDs.isEmpty ? null : _insertAt(page.texts.where((t) => !changedTextIDs.contains(t.textID)).toList(), addTexts, addTextIndexes),
       images: _insertAt(page.images.where((img) => !removeImageIDs.contains(img.imageID) && !addedImageIDs.contains(img.imageID)).toList(), addImages, addImageIndexes),
       strokes: _insertAt(page.strokes.where((stroke) => !removeStrokeIDs.contains(stroke.strokeID) && !addedStrokeIDs.contains(stroke.strokeID)).toList(), addStrokes, addStrokeIndexes),
     );
@@ -289,13 +310,8 @@ class DocumentNotifier extends Notifier<DocumentModel> {
     PerfLog.log('setCurrentPageIndex: window ${(saveStart - start).toStringAsFixed(1)} ms, save call '
         '${(hideStart - saveStart).toStringAsFixed(1)} ms, hidePages ${(PerfLog.now() - hideStart).toStringAsFixed(1)} ms');
 
-    double placeholderHeight = 0;
-    for (int i = 0; i < currentPage - lazyLoadRange && i < doc.pageHeights.length; i++) {
-      placeholderHeight += doc.pageHeights[i] + 2 * distanceBetweenPages;
-    }
-
     state = doc.copyWith(
-      placeholderHeight: placeholderHeight,
+      placeholderHeight: doc.pageTop(currentPage - lazyLoadRange),
       currentPageIndex: currentPage,
       pages: newPages,
     );
@@ -520,7 +536,9 @@ class DocumentNotifier extends Notifier<DocumentModel> {
     if (command is ModifyElementsCommand) {
       await modifyElementsExecute(command.pageID, command.removedStrokes, command.removedImages,
           [for (final s in command.addedStrokes) s.strokeID], [for (final i in command.addedImages) i.imageID],
-          addStrokeIndexes: command.removedStrokeIndexes, addImageIndexes: command.removedImageIndexes);
+          addStrokeIndexes: command.removedStrokeIndexes, addImageIndexes: command.removedImageIndexes,
+          addTexts: command.removedTexts, addTextIndexes: command.removedTextIndexes,
+          removeTextIDs: [for (final t in command.addedTexts) t.textID]);
     } else if (command is ModifyPagesCommand) {
       await modifyPagesExecute(command.removePages, command.removePageIndexes,
           [for (final p in command.addPages) p.pageID]);
@@ -537,13 +555,25 @@ class DocumentNotifier extends Notifier<DocumentModel> {
     if (command is ModifyElementsCommand) {
       await modifyElementsExecute(command.pageID, command.addedStrokes, command.addedImages,
           [for (final s in command.removedStrokes) s.strokeID], [for (final i in command.removedImages) i.imageID],
-          addStrokeIndexes: command.addedStrokeIndexes);
+          addStrokeIndexes: command.addedStrokeIndexes,
+          addTexts: command.addedTexts, removeTextIDs: [for (final t in command.removedTexts) t.textID],
+          addTextIndexes: _textIndexesAfter(command));
     } else if (command is ModifyPagesCommand) {
       await modifyPagesExecute(command.addPages, command.addPageIndexes,
           [for (final p in command.removePages) p.pageID]);
     }
     if (ref.mounted) state = state.copyWith(commandIndex: doc.commandIndex + 1);
   });
+
+  /// Where [command] puts its added text boxes: an edited box stays at its place in the drawing
+  /// order, new ones go on top (-1).
+  static List<int> _textIndexesAfter(ModifyElementsCommand command) => [
+        for (final t in command.addedTexts)
+          switch (command.removedTexts.indexWhere((r) => r.textID == t.textID)) {
+            -1 => -1,
+            final i => command.removedTextIndexes[i],
+          },
+      ];
 
   Future<void> _exclusive(Future<void> Function() action) async {
     if (_undoRedoRunning) return;
@@ -561,7 +591,7 @@ class DocumentNotifier extends Notifier<DocumentModel> {
 
   /// Saves [pages] (unchanged ones are skipped) and the document metadata.
   Future<void> saveDoc(List<PageModel> pages) =>
-      _store.save(pages, () => ref.mounted ? state.toMetadata() : null);
+      _store.save(pages, () => ref.mounted ? state.toMetadata(view: view) : null);
 
   /// Saves all loaded pages.
   Future<void> save() => saveDoc(state.pages);

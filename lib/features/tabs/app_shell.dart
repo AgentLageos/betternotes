@@ -53,7 +53,7 @@ class AppShell extends ConsumerWidget {
                       child: TickerMode(
                         enabled: tab.id == active.id,
                         child: tab.isLoaded
-                            ? Editor(key: ValueKey(('doc', tab.docID)), docID: tab.docID!, tabID: tab.id)
+                            ? Editor(key: ValueKey(('doc', tab.docID)), docID: tab.docID!)
                             : tab.isDocument
                                 // unloaded (TB-03): opened again when shown
                                 ? const Scaffold(body: Center(child: CircularProgressIndicator()))

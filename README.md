@@ -32,8 +32,10 @@ It isn't attached to releases.
    ```bash
    git clone https://github.com/AgentLageos/frognotes.git
    ```
-3. Install dependencies:
+3. Download pdfium (prebuilt, pinned and checksummed; used for PDFs) and install dependencies.
+   On macOS this also prepares pdfium for iOS and macOS builds (the app needs iOS 17 / macOS 13):
    ```bash
+   tool/fetch_pdfium.sh
    flutter pub get
    ```
 4. Run the app:
@@ -56,7 +58,9 @@ This project utilizes several open-source packages, including:
 - [Permission Handler](https://pub.dev/packages/permission_handler) - Permission management
 - [Intl](https://pub.dev/packages/intl) - Localization
 - [flutter_rust_bridge](https://pub.dev/packages/flutter_rust_bridge) - Dart ↔ Rust bindings for the renderer
-- [pdfx](https://pub.dev/packages/pdfx) - PDF import
+- [pdfium](https://pdfium.googlesource.com/pdfium/) via [pdfium-binaries](https://github.com/bblanchon/pdfium-binaries) - PDF rendering. pdfium (BSD-3-Clause) contains further libraries under permissive licenses (MIT, BSD, Apache-2.0, zlib, libpng, Boost, Unicode, FreeType License); all texts are in [`assets/licenses/pdfium/`](assets/licenses/pdfium) and on the app's license page (Settings → About).
+  Portions of this software are copyright © The FreeType Project (www.freetype.org). All rights reserved.
+  This software is based in part on the work of the Independent JPEG Group.
 - [Image Picker](https://pub.dev/packages/image_picker) - Image import
 - [archive](https://pub.dev/packages/archive) - Zip archives
 - [flutter_colorpicker](https://pub.dev/packages/flutter_colorpicker) - Colour picker

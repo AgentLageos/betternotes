@@ -19,7 +19,8 @@ Future<EncodedPages> encodePages(Iterable<PageModel> pages) async {
   for (final page in pages) {
     if (page.isTemp) continue;
     final encoded = await page.encode();
-    records.add(BnfPageRecord(id: page.pageID, data: encoded.bytes, imageIDs: encoded.images.keys.toList()));
+    records.add(BnfPageRecord(id: page.pageID, data: encoded.bytes,
+        blockIDs: [...encoded.images.keys, ?encoded.pdfBlockID]));
     images.addAll(encoded.images);
   }
   return (pages: records, images: images);

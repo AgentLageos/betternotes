@@ -189,6 +189,9 @@ class AppLocalizationsDe extends AppLocalizations {
   String get toolbar_laser => 'Laser';
 
   @override
+  String get toolbar_text => 'Text';
+
+  @override
   String get toolbar_new_width => 'Breite';
 
   @override
@@ -253,12 +256,6 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get coarse_overview_hint => 'Mesh-Renderer: weniger Vertices bei starkem Herauszoomen; kleine Schleifen wirken eckig';
-
-  @override
-  String get pdf_resolution => 'Auflösung beim PDF-Import';
-
-  @override
-  String get pdf_resolution_hint => 'Pixel pro PDF-Punkt für neu importierte Seiten. Höher ist schärfer, braucht aber mehr Speicher und importiert langsamer.';
 
   @override
   String get manage_app_permissions => 'App Berechtigungen Verwalten';
@@ -453,6 +450,9 @@ class AppLocalizationsDe extends AppLocalizations {
   String get snap_to_grid => 'Anpassen an Gitter';
 
   @override
+  String get text_font_size => 'Schriftgröße';
+
+  @override
   String get laser_width => 'Laser Breite';
 
   @override
@@ -599,13 +599,44 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String pdf_import_progress(String name, int done, int total) {
-    return '$name wird importiert: $done / $total Seiten. Bitte die App geöffnet lassen.';
+  String pdf_importing(String name) {
+    return '$name wird importiert… Bitte die App geöffnet lassen.';
   }
 
   @override
-  String pdf_import_opening(String name) {
-    return '$name wird geöffnet…';
+  String pdf_password_needed(String name) {
+    return '$name ist passwortgeschützt.';
+  }
+
+  @override
+  String pdf_password_wrong(String name) {
+    return 'Falsches Passwort für $name.';
+  }
+
+  @override
+  String get pdf_password_enter => 'Passwort eingeben';
+
+  @override
+  String get pdf_password => 'Passwort';
+
+  @override
+  String get pdf_unsupported => 'PDF-Import ist auf dieser Plattform noch nicht verfügbar.';
+
+  @override
+  String get pdf_import_as_images => 'PDFs als Bilder importieren (alter Import)';
+
+  @override
+  String get pdf_import_as_images_hint => 'Rendert jede Seite einmal in ein Bild, wie vor pdfium. Langsam, feste Auflösung, die PDF wird nicht in der Notiz gespeichert. Nur zum Vergleich.';
+
+  @override
+  String get pdf_resolution => 'Auflösung von als Bilder importierten PDFs';
+
+  @override
+  String get pdf_resolution_hint => 'Pixel pro PDF-Punkt. Höher ist schärfer, braucht aber mehr Speicher und importiert langsamer.';
+
+  @override
+  String pdf_importing_pages(String name, int done, int total) {
+    return '$name wird als Bilder importiert: $done / $total Seiten. Bitte die App geöffnet lassen.';
   }
 
   @override

@@ -64,12 +64,6 @@ class TabsState {
   TabsState replace(AppTab tab) => copyWith(tabs: [for (final t in tabs) t.id == tab.id ? tab : t]);
 }
 
-/// Where a document tab was (page and zoom/scroll), kept while it is unloaded.
-class TabView {
-  int? pageIndex;
-  Matrix4? transform;
-}
-
 /// The tabs of the app shell. Documents are opened and closed through [openDocumentsProvider];
 /// this only tracks which tab shows which document. Documents opened elsewhere (the PDF import's
 /// note) never show up here.
@@ -84,8 +78,6 @@ class TabsNotifier extends Notifier<TabsState> {
 
   /// Tab IDs, least recently used first.
   final List<int> _used = [];
-
-  final Map<int, TabView> _views = {};
 
   @override
   TabsState build() {
@@ -153,7 +145,6 @@ class TabsNotifier extends Notifier<TabsState> {
       activate(existing.id);
       return true;
     }
-    _views.remove(tabID);         //a new document starts at its beginning
     return _load(tabID, path);
   }
 
@@ -173,7 +164,6 @@ class TabsNotifier extends Notifier<TabsState> {
     if (_loading.contains(tab.id)) return;      //already being loaded
     final current = state.byID(tab.id);
     if (current != null && current.docPath == path && !current.isLoaded) {
-      _views.remove(tab.id);
       state = state.replace(current.withoutDocument());
     }
     final context = scaffoldMessengerKey.currentContext;
@@ -190,13 +180,8 @@ class TabsNotifier extends Notifier<TabsState> {
     try {
       final docID = await ref.read(openDocumentsProvider.notifier).open(path);
       if (docID == null) return false;
-      final notifier = ref.read(documentProvider(docID).notifier);
-      final pageIndex = _views[tabID]?.pageIndex;
-      if (pageIndex != null && pageIndex > 0 && pageIndex < ref.read(documentProvider(docID)).pageList.length) {
-        unawaited(notifier.setCurrentPageIndex(pageIndex));      //loads the window around it
-      } else {
-        unawaited(notifier.loadWindowPages());                   //pages load while the editor opens
-      }
+      // Opens at the page it was left on (stored in the file); its window is mostly read already.
+      unawaited(ref.read(documentProvider(docID).notifier).loadWindowPages());
 
       final tab = state.byID(tabID);
       if (tab == null || tab.isLoaded || (tab.docPath != null && tab.docPath != path)) {
@@ -236,8 +221,7 @@ class TabsNotifier extends Notifier<TabsState> {
     if (tab == null || !tab.isLoaded || !_closing.add(tabID)) return;
     final docID = tab.docID!;
     print('tabs: unloading tab $tabID (${tab.docPath})');
-    // The editor goes away with this and leaves its zoom/scroll in the view (rememberTransform).
-    (_views[tabID] ??= TabView()).pageIndex = ref.read(documentProvider(docID)).currentPageIndex;
+    // Closing saves where the document was (page, zoom, scroll); reloading opens it there.
     state = state.replace(tab.unloaded());
     try {
       await ref.read(openDocumentsProvider.notifier).close(docID);
@@ -247,24 +231,12 @@ class TabsNotifier extends Notifier<TabsState> {
     }
   }
 
-  /// Called by a tab's editor when it goes away: its zoom/scroll, used when the tab reloads.
-  void rememberTransform(int tabID, Matrix4 transform) => (_views[tabID] ??= TabView()).transform = transform;
-
-  /// The zoom/scroll to start tab [tabID]'s editor with (after a reload), once.
-  Matrix4? takeTransform(int tabID) {
-    final view = _views[tabID];
-    final transform = view?.transform;
-    view?.transform = null;
-    return transform;
-  }
-
   /// Saves and closes the document of tab [tabID]; the tab shows its file manager again.
   Future<void> closeDocument(int tabID) async {
     final tab = state.byID(tabID);
     if (tab == null || !tab.isDocument) return;
     if (!tab.isLoaded) {
       if (_closing.contains(tabID)) return;      //being unloaded; the file is saved by that
-      _views.remove(tabID);
       state = state.replace(tab.withoutDocument());
       return;
     }
@@ -277,8 +249,6 @@ class TabsNotifier extends Notifier<TabsState> {
       _closing.remove(tabID);
       final current = state.byID(tabID);
       if (current != null && current.docID == tab.docID) state = state.replace(current.withoutDocument());
-      // Set after the editor is gone: it leaves its zoom/scroll when disposed.
-      WidgetsBinding.instance.addPostFrameCallback((_) => _views.remove(tabID));
     }
   }
 
@@ -297,7 +267,6 @@ class TabsNotifier extends Notifier<TabsState> {
     final tabs = [...state.tabs]..removeAt(index);
     if (tabs.isEmpty) tabs.add(AppTab(id: _nextID++, folder: state.tabs[index].folder));
     _used.remove(tabID);
-    _views.remove(tabID);
     if (state.activeID == tabID) {
       state = state.copyWith(tabs: tabs);
       activate(tabs[(index - 1).clamp(0, tabs.length - 1)].id);

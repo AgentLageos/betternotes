@@ -4,11 +4,28 @@ import 'package:archive/archive.dart';
 import 'package:frognotes/features/editor/models/page/point.dart';
 import 'package:flutter/material.dart';
 import 'image_model.dart';
+import 'text_box_model.dart';
 import 'stroke.dart';
 import 'package:frognotes/core/utils/id_generator.dart';
 
 
 
+
+/// A page of an embedded PDF shown as a page's background (M6, D8): the `.bnf` block holding the
+/// PDF and the page in it (0-based). The PDF draws itself at the page's size (its own aspect).
+@immutable
+class PdfBackground {
+  const PdfBackground({required this.blockID, required this.pageIndex});
+
+  final int blockID;
+  final int pageIndex;
+
+  @override
+  bool operator ==(Object other) => other is PdfBackground && other.blockID == blockID && other.pageIndex == pageIndex;
+
+  @override
+  int get hashCode => Object.hash(blockID, pageIndex);
+}
 
 /// A page decoded without its images ([PageModel.decodeWithoutImages]): the page and the encoded
 /// records of its images and background image.
@@ -20,6 +37,8 @@ class PageModel {
   final List<Stroke> strokes;
   final List<Stroke> backgroundStrokes;
   final List<ImageModel> images;
+  /// Text boxes, drawn above the images and markers and under the ink.
+  final List<TextBoxModel> texts;
   final double pageHeight;
   final double pageWidth;
   final Color pageColor;
@@ -29,6 +48,10 @@ class PageModel {
   final List<double> horizontalSpaces;
 
   final ImageModel? backgroundImage;
+
+  /// A PDF page under everything else on the page (imported PDFs). A page has either this or
+  /// [backgroundImage].
+  final PdfBackground? pdfBackground;
 
   /// Placeholder for a page that is not loaded (outside the lazy-loading window).
   final bool isTemp;
@@ -40,16 +63,19 @@ class PageModel {
     List<Stroke>? strokes,
     List<Stroke>? backgroundStrokes,
     List<ImageModel>? images,
+    List<TextBoxModel>? texts,
     double? pageHeight,
     double? pageWidth,
     Color? pageColor,
     bool? isTemp,
     int? pageID,
     this.backgroundImage,
+    this.pdfBackground,
   }) :  pageID = pageID ?? IdGenerator.next(),
         strokes = List.unmodifiable([for (final s in strokes ?? const <Stroke>[]) s.frozen()]),
         backgroundStrokes = List.unmodifiable([for (final s in backgroundStrokes ?? const <Stroke>[]) s.frozen()]),
         images = List.unmodifiable(images ?? const <ImageModel>[]),
+        texts = List.unmodifiable(texts ?? const <TextBoxModel>[]),
         pageHeight = pageHeight ?? 297,
         pageWidth = pageWidth ?? 210,
         pageColor = pageColor ?? Colors.white,
@@ -61,6 +87,7 @@ class PageModel {
     List<Stroke>? strokes,
     List<Stroke>? backgroundStrokes,
     List<ImageModel>? images,
+    List<TextBoxModel>? texts,
     double? pageHeight,
     double? pageWidth,
     Color? pageColor,
@@ -69,11 +96,13 @@ class PageModel {
     List<double>? horizontalSpaces,
     bool? isTemp,
     ImageModel? backgroundImage,
+    PdfBackground? pdfBackground,
   }) {
     return PageModel(
       strokes: strokes ?? this.strokes,
       backgroundStrokes: backgroundStrokes ?? this.backgroundStrokes,
       images: images ?? this.images,
+      texts: texts ?? this.texts,
       pageHeight: pageHeight ?? this.pageHeight,
       pageWidth: pageWidth ?? this.pageWidth,
       pageColor: pageColor?? this.pageColor,
@@ -82,6 +111,7 @@ class PageModel {
       horizontalSpaces: horizontalSpaces ?? this.horizontalSpaces,
       isTemp: isTemp ?? this.isTemp,
       backgroundImage: backgroundImage ?? this.backgroundImage,
+      pdfBackground: pdfBackground ?? this.pdfBackground,
     );
   }
 
@@ -189,8 +219,9 @@ class PageModel {
 
 
   /// Encodes the page for a `.bnf` page record.
-  /// Returns the record bytes and the image blocks (block ID -> encoded image) the page references.
-  Future<({Uint8List bytes, Map<int, Uint8List> images})> encode() async {
+  /// Returns the record bytes, the image blocks (block ID -> encoded image) the page references and
+  /// the PDF block of its [pdfBackground], if any.
+  Future<({Uint8List bytes, Map<int, Uint8List> images, int? pdfBlockID})> encode() async {
     final builder = BytesBuilder();
     final pageIdData = ByteData(8)..setUint64(0, pageID, Endian.little);
     builder.add(pageIdData.buffer.asUint8List());
@@ -246,14 +277,30 @@ class PageModel {
       builder.add(encoded.bytes);
       imageBlocks[encoded.blockID] = encoded.image;
     }
+    // Background: 0 none, 1 image placement, 2 PDF page (u64 block ID, u32 page index).
     final backgroundImage = this.backgroundImage;
-    builder.addByte(backgroundImage == null ? 0 : 1);
-    if (backgroundImage != null) {
+    final pdfBackground = this.pdfBackground;
+    if (pdfBackground != null) {
+      builder.addByte(2);
+      builder.add((ByteData(12)
+            ..setUint64(0, pdfBackground.blockID, Endian.little)
+            ..setUint32(8, pdfBackground.pageIndex, Endian.little))
+          .buffer
+          .asUint8List());
+    } else if (backgroundImage != null) {
+      builder.addByte(1);
       final encoded = await backgroundImage.encode();
       builder.add(encoded.bytes);
       imageBlocks[encoded.blockID] = encoded.image;
+    } else {
+      builder.addByte(0);
     }
-    return (bytes: builder.takeBytes(), images: imageBlocks);
+    // Text boxes: u32 count, then each box (TextBoxModel.encode).
+    builder.add((ByteData(4)..setUint32(0, texts.length, Endian.little)).buffer.asUint8List());
+    for (final text in texts) {
+      builder.add(text.encode());
+    }
+    return (bytes: builder.takeBytes(), images: imageBlocks, pdfBlockID: pdfBackground?.blockID);
   }
 
 
@@ -341,11 +388,30 @@ class PageModel {
     }
 
     Uint8List? backgroundImage;
-    final hasBackgroundImage = data.getUint8(offset) == 1;
+    PdfBackground? pdfBackground;
+    final backgroundKind = data.getUint8(offset);
     offset += 1;
-    if (hasBackgroundImage) {
+    if (backgroundKind == 1) {
       backgroundImage = bytes.sublist(offset, offset + ImageModel.encodedLength);
       offset += ImageModel.encodedLength;
+    } else if (backgroundKind == 2) {
+      pdfBackground = PdfBackground(
+        blockID: data.getUint64(offset, Endian.little),
+        pageIndex: data.getUint32(offset + 8, Endian.little),
+      );
+      offset += 12;
+    }
+
+    // Pages written before text boxes existed end here.
+    final texts = <TextBoxModel>[];
+    if (offset < bytes.length) {
+      final textCount = data.getUint32(offset, Endian.little);
+      offset += 4;
+      for (int i = 0; i < textCount; i++) {
+        final (text, next) = TextBoxModel.decode(data, offset);
+        texts.add(text);
+        offset = next;
+      }
     }
 
     for (final stroke in strokes) {
@@ -364,6 +430,8 @@ class PageModel {
       pageID: pageID,
       verticalSpaces: verticalSpaces,
       horizontalSpaces: horizontalSpaces,
+      pdfBackground: pdfBackground,
+      texts: texts,
     );
     return (page: page, images: images, backgroundImage: backgroundImage);
   }

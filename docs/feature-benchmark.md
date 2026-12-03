@@ -22,8 +22,9 @@ these.
   `.bnf` files are read by range instead of whole, so page count doesn't limit the app.
 - The GPU mesh renderer (Rust) keeps strokes sharp at every zoom level, with no blurry tiles
   while zooming, also on dense pages.
-- PDF import runs in the background with progress, so the app stays usable during large
-  imports. (Instant import, without rendering every page up front, comes with M6.)
+- PDF import is instant: the PDF is stored unchanged inside the note and pages are rendered by
+  pdfium when shown, sharp at every zoom. A 369-page, 22.6 MB PDF imports in about 2 s on the
+  tablet. Password-protected PDFs import too (asked once).
 
 ### Your files stay your files
 - Notes are plain files in plain folders on disk, in a notes folder the user picks, not in a
@@ -72,20 +73,21 @@ these.
 Grouped by how much a daily user would miss each one.
 
 ### 1. Basics people expect on day one
-- **Text boxes.** Pages can't hold typed text at all. Probably the biggest single gap.
+- **Text boxes** exist now (text tool, 2026-12-02): typed text in boxes with font size and colour,
+  movable, scalable and erasable like other elements. Missing for now: fonts to choose from,
+  bold/italic, alignment, a handle to resize the box while typing.
 - **Page management.** The top bar only adds and deletes the current page. Missing: a page grid
   with thumbnails, reordering, duplicating, moving pages between documents, go to page,
   bookmarks and an outline.
 - **Export and sharing.** Export copies `.bnf` files to a folder. There is no export to PDF or
   images, so notes can't be sent to anyone who doesn't use BetterNotes. (Lossless PDF export is
   under *Later / optional* in the roadmap.)
-- **Reopen where you left off**: last scroll position and zoom, the documents that were open.
-  Already in TODO.txt / PLANNED_FEATURES.txt.
+- **Reopen the documents that were open** when the app was closed. (Documents already reopen at
+  their last page, scroll position and zoom.)
 
 ### 2. PDFs
-- Imported PDF pages are flat images (pdfx stopgap): no text selection, no links, no search,
-  slow import. M6 (pdfium in Rust) addresses most of this.
-- **Password-protected PDFs** (R3-05). One of the reasons the project exists, still open.
+- No text selection, links or search in imported PDFs yet. The original PDF is stored in the note
+  now (M6), so these build on pdfium's text API without format changes.
 
 ### 3. Page variety
 - Backgrounds are lined only (spacing, line width, colour). Expected: grid, dotted, Cornell,
@@ -97,8 +99,6 @@ Grouped by how much a daily user would miss each one.
 ### 4. Organising
 - No thumbnails in the file manager (planned), no favourites or recent documents, no search
   across documents.
-- No tabs for several open documents (planned; per-document state from P4-03 already supports
-  it).
 
 ### 5. Writing aids
 - **Zoom window**: a magnified strip for writing small text. Widely used on tablets and more
@@ -124,7 +124,7 @@ the ink, plus the PDF features the project was started for.
 2. PDF export: until it exists, notes can't leave the app.
 3. Text boxes.
 4. M6 PDFs including password-protected PDFs (already next on the roadmap).
-5. Quick wins: grid and dotted backgrounds, reopen at the last position, file manager
+5. Quick wins: grid and dotted backgrounds, reopen the last open documents, file manager
    thumbnails.
 
 OCR, audio, cloud sync and AI stay out of scope; the local, open-file approach is a deliberate

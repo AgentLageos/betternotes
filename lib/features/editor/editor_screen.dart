@@ -14,8 +14,9 @@ import 'components/document_widget.dart';
 
 
 import 'package:frognotes/core/providers/global_providers.dart';
-import 'package:frognotes/features/tabs/tabs_notifier.dart' show TabsNotifier;
+import 'package:frognotes/features/editor/models/page/document_view.dart';
 import 'package:frognotes/features/editor/rendering/mesh_page_renderer.dart';
+import 'package:frognotes/features/editor/rendering/pdf_pages.dart' show EditorViewport;
 import 'package:frognotes/core/utils/perf_log.dart';
 
 
@@ -26,13 +27,10 @@ final editorIndex = 0;
 class Editor extends ConsumerStatefulWidget {
 
 
-  const Editor({super.key, required this.docID, required this.tabID});
+  const Editor({super.key, required this.docID});
 
   /// The document this editor shows (one editor per document tab).
   final int docID;
-
-  /// The tab showing it: keeps the zoom/scroll while the document is unloaded (TB-03).
-  final int tabID;
 
 
   @override
@@ -84,16 +82,11 @@ class _EditorState extends ConsumerState<Editor> with WidgetsBindingObserver {
 
     pathToFile = ref.read(documentProvider(docID)).pathToFile;
     print("editor: pathToFile: $pathToFile");
-    // A reloaded tab (TB-03) starts where it was, a new one at fit width.
-    final transform = _tabs.takeTransform(widget.tabID);
+    // The document opens where it was left (view stored in the file), else at fit width.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      setState(() {
-        if (transform != null) {
-          _customTransformationController.value = transform;
-        } else {
-          adjustZoom();
-        }
-      });
+      if (!mounted) return;
+      setState(_restoreView);
+      _customTransformationController.addListener(_rememberView);
     });
 
 
@@ -154,7 +147,7 @@ class _EditorState extends ConsumerState<Editor> with WidgetsBindingObserver {
                     maxScale: maxScale,
                     child: SizedBox(
                         width: constraints.maxWidth,
-                        child: DocumentWidget(docID: docID)
+                        child: EditorViewport(transform: _customTransformationController, child: DocumentWidget(docID: docID)),
                     ),
                   ),
                 ),
@@ -185,16 +178,49 @@ class _EditorState extends ConsumerState<Editor> with WidgetsBindingObserver {
 
 
 
-  late final TabsNotifier _tabs = ref.read(tabsProvider.notifier);
+  late final _documentNotifier = ref.read(documentProvider(docID).notifier);
+
+  /// Shows the view stored in the document, or the current page at fit width.
+  void _restoreView() {
+    final view = _documentNotifier.view;
+    final screenWidth = MediaQuery.of(context).size.width;
+    if (view == null) {
+      final zoom = (screenWidth - 2 * zoomedInSideSpace) / currentPageWidth;
+      final doc = ref.read(documentProvider(docID));
+      _customTransformationController.value = Matrix4.identity()
+        ..translateByDouble(0, -zoom * doc.pageTop(doc.currentPageIndex), 0, 1)
+        ..scaleByDouble(zoom, zoom, zoom, 1);
+      return;
+    }
+    final zoom = view.zoom.clamp(minScale, maxScale);
+    // Inverse of _rememberView; the horizontal limits are applied by _onTransformationChanged.
+    _customTransformationController.value = Matrix4.identity()
+      ..translateByDouble(screenWidth / 2 - zoom * (view.x + screenWidth / 2), middle - zoom * view.y, 0, 1)
+      ..scaleByDouble(zoom, zoom, zoom, 1);
+  }
+
+  /// Keeps the document's view current (saved with the document): zoom and the document point at
+  /// the centre of the editor, see [DocumentView].
+  void _rememberView() {
+    if (!mounted) return;
+    final matrix = _customTransformationController.value;
+    final zoom = matrix.getMaxScaleOnAxis();
+    final screenWidth = MediaQuery.of(context).size.width;
+    _documentNotifier.view = DocumentView(
+      zoom: zoom,
+      x: (screenWidth / 2 - matrix.getTranslation().x) / zoom - screenWidth / 2,
+      y: (middle - matrix.getTranslation().y) / zoom,
+    );
+  }
 
   @override
   void dispose() {
-    _tabs.rememberTransform(widget.tabID, _customTransformationController.value.clone());
     WidgetsBinding.instance.removeObserver(this);
 
     _customTransformationController
         .removeListener(_onTransformationChanged);
     _customTransformationController.removeListener(_updateDetailLevel);
+    _customTransformationController.removeListener(_rememberView);
     _customTransformationController.dispose();
 
     _scrollController.dispose();
@@ -212,19 +238,6 @@ class _EditorState extends ConsumerState<Editor> with WidgetsBindingObserver {
       _lastOrientation = currentOrientation;
       _onOrientationChanged(currentOrientation);
     }
-  }
-
-  void adjustZoom() {
-    final double pageWidth = currentPageWidth;
-    double translateX = _customTransformationController.value.getTranslation().x;
-    double translateY = _customTransformationController.value.getTranslation().y;
-    double zoom = (MediaQuery.of(context).size.width - 2*zoomedInSideSpace) / pageWidth;
-    final matrix = Matrix4.identity()
-      ..translate(translateX, translateY)
-      ..scale(zoom);
-
-    _customTransformationController.value = matrix;
-
   }
 
   void doubleTap(Offset position) {
