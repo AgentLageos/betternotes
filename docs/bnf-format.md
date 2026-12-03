@@ -94,7 +94,7 @@ u8   background kind, then:
        0  nothing
        1  one image placement (56 bytes)
        2  PDF page: u64 PDF block ID, u32 page index (0-based)
-u32  n,  n × text box                     text boxes (drawn above images, under ink)
+u32  n,  n × text box                     text boxes (drawn above images and markers, under ink)
 ```
 
 A PDF background fills the page; the page's size is the PDF page's shown size (after its

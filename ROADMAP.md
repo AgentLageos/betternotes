@@ -1481,7 +1481,7 @@ migration (the app is experimental, project owner 2026-12-02).
   elements like images: stored in the page record (`bnf-format.md`), in the undo history
   (`ModifyElementsCommand.addedTexts/removedTexts`), taken by the eraser as a whole, selected by
   the lasso (move, rotate, scale, delete, copy, recolour). Drawn by the page layer above images and
-  under markers and ink. The default toolbar has the tool; toolbars saved before get it once.
+  markers (a highlighter goes under typed text, as on PDFs), under the ink. The default toolbar has the tool; toolbars saved before get it once.
   **Performance (measured on the tablet, `tool/text_perf_test.dart` writes `build/perf_text.bnf`:
   10 pages, 17 boxes and ~2,900 characters each):** first layout of a page 6–13 ms on the UI thread
   → 1–2 dropped frames per page change while scrolling (6 frames over budget, max build 25 ms);
