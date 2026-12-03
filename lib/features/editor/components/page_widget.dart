@@ -552,7 +552,7 @@ class PageWidgetState extends ConsumerState<PageWidget> {
         }
         else if (selectedTool.penType == PenType.fountain) {
           // pressure curve, smoothed over the distance moved (see FountainPen)
-          final previous = activeStrokes.isNotEmpty && activeStrokes.last.points.isNotEmpty ? activeStrokes.last.points.last : null;
+          final previous = _lastFixedPoint;
           final pressure = normalizedPressure(event.pressure, event.pressureMin, event.pressureMax);
           addPointsToActiveStrokes(color, PointModel(pos: localPosition, width: FountainPen.nextWidth(width, pressure, previous, localPosition)));
 
@@ -660,7 +660,6 @@ class PageWidgetState extends ConsumerState<PageWidget> {
 
 
     activePointers.remove(event.pointer);
-    final snapped = _shapeSnapped;
     if (event.pointer == _holdPointer) {
       _cancelHold();
       _shapeSnapped = false;
@@ -668,17 +667,6 @@ class PageWidgetState extends ConsumerState<PageWidget> {
 
     final setup = ref.read(editorSetupProvider.select((setup) => setup[editorIndex]));
     final selectedTool = setup.tools[setup.toolIndex];
-
-    // the fountain pen's stroke narrows at its end like ink leaving the nib (not a snapped shape)
-    if (selectedTool is PenTool && selectedTool.penType == PenType.fountain && !selectedTool.finger && !snapped && activeStrokes.isNotEmpty) {
-      final points = activeStrokes.last.points;
-      final tapered = FountainPen.taperEnd(points, setup.widths[setup.widthIndex]);
-      if (!identical(tapered, points)) {
-        points
-          ..clear()
-          ..addAll(tapered);
-      }
-    }
 
 
     _applySelectionTransform();           //end of a move / rotation: into the points
@@ -1293,22 +1281,42 @@ class PageWidgetState extends ConsumerState<PageWidget> {
   /// pen's rule; used by the pencil).
   double _pressureWidth(double width, double pressure) {
     var w = width * pressure * 1.5;
-    if (activeStrokes.isNotEmpty && activeStrokes.last.points.isNotEmpty) {
-      final last = activeStrokes.last.points.last.width;
+    final previous = _lastFixedPoint;
+    if (previous != null) {
+      final last = previous.width;
       w = w.clamp(last - 0.1, last + 0.1);
     }
     return max(0.05, w);
+  }
+
+  /// Whether the last point of the stroke being drawn is the pen tip: a position closer than the
+  /// minimum gap to the point before it, replaced by the next one. So the stroke always reaches
+  /// the pen, and ends exactly where it was lifted.
+  bool _tipProvisional = false;
+
+  /// The last point of the stroke being drawn that stays (not the provisional tip).
+  PointModel? get _lastFixedPoint {
+    if (activeStrokes.isEmpty) return null;
+    final points = activeStrokes.last.points;
+    if (_tipProvisional && points.length >= 2) return points[points.length - 2];
+    return points.isEmpty ? null : points.last;
   }
 
   void addPointsToActiveStrokes(Color color, PointModel point, {StrokeInk ink = StrokeInk.pen}) {
     if(activeStrokes.isEmpty) {
       activeStrokes = [];
       activeStrokes.add(Stroke(color: color, width: -1, points: [point], ink: ink));
+      _tipProvisional = false;
+      return;
     }
-    else if ((point.pos-activeStrokes.last.points.last.pos).distance > activeStrokes.last.points.last.width*0.1){               //only add new point when the gap exceeds a minimum distance
-      activeStrokes.last.points.add(point);
+    final points = activeStrokes.last.points;
+    if (_tipProvisional) {
+      points.removeLast();
+      _tipProvisional = false;
     }
-
+    // points closer than a minimum gap only move the tip; the next one replaces them
+    if ((point.pos - points.last.pos).distance <= points.last.width * 0.1) _tipProvisional = true;
+    points.add(point);
   }
 
   /// Scratch to erase at pen-up: if the stroke just drawn is a scribble over page strokes, removes

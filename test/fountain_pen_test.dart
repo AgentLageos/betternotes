@@ -39,30 +39,6 @@ void main() {
     expect(points.every((p) => (p.width - w).abs() < 1e-9), isTrue);
   });
 
-  group('taperEnd', () {
-    final stroke = [for (var i = 0; i <= 100; i++) PointModel(pos: Offset(i * 0.1, 0), width: 0.4)];
-
-    test('narrows the last part of the stroke towards the end', () {
-      final tapered = FountainPen.taperEnd(stroke, 0.4);
-      expect(tapered.first.width, 0.4);
-      expect(tapered.last.width, closeTo(0.4 * FountainPen.taperTo, 1e-9));
-      // over 2.5 × the width (1 mm): points before that are untouched
-      expect(tapered[stroke.length - 12].width, 0.4);
-      for (var i = stroke.length - 10; i < stroke.length; i++) {
-        expect(tapered[i].width, lessThanOrEqualTo(tapered[i - 1].width));
-      }
-      // the original list is left alone
-      expect(stroke.last.width, 0.4);
-    });
-
-    test('dots and very short strokes stay as they are', () {
-      final dot = [PointModel(pos: Offset.zero, width: 0.4)];
-      expect(FountainPen.taperEnd(dot, 0.4), same(dot));
-      final comma = [for (var i = 0; i < 5; i++) PointModel(pos: Offset(i * 0.1, 0), width: 0.4)];
-      expect(FountainPen.taperEnd(comma, 0.4), same(comma));
-    });
-  });
-
   test('pressure is normalized from the device range', () {
     expect(normalizedPressure(0.5, 0, 1), 0.5);
     expect(normalizedPressure(2, 0, 4), 0.5);

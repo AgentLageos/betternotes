@@ -12,8 +12,8 @@ import '../models/page/point.dart';
 ///   the distance moved ([smoothingLength]), not per input point. Before, each point could change
 ///   by at most 0.1 mm, so the result depended on the writing speed (point density) and the pen
 ///   width: thin pens jumped, thick pens hardly reacted.
-/// - **Tapered end:** at pen-up the last bit of the stroke narrows ([taperEnd]) like ink leaving
-///   the nib, instead of stopping at whatever the last pressure was.
+///
+/// Nothing changes a stroke after pen-up: what was drawn is what stays.
 class FountainPen {
   static const minRatio = 0.35;
   static const maxRatio = 1.5;
@@ -33,32 +33,6 @@ class FountainPen {
     final d = (pos - previous.pos).distance;
     final a = 1 - math.exp(-d / smoothingLength(width));
     return previous.width + (target - previous.width) * a;
-  }
-
-  /// Share of the width left at the very end of a taper.
-  static const taperTo = 0.45;
-
-  /// [points] with the last part narrowing to [taperTo] of its width: over 2.5 × the pen
-  /// [width], at most a fifth of the stroke. Strokes shorter than twice the width (dots, commas)
-  /// stay as they are.
-  static List<PointModel> taperEnd(List<PointModel> points, double width) {
-    if (points.length < 3) return points;
-    var total = 0.0;
-    for (var i = 1; i < points.length; i++) {
-      total += (points[i].pos - points[i - 1].pos).distance;
-    }
-    if (total < 2 * width) return points;
-    final taper = math.min(2.5 * width, total * 0.2);
-    final out = [...points];
-    var fromEnd = 0.0;
-    for (var i = points.length - 1; i >= 0; i--) {
-      if (i < points.length - 1) fromEnd += (points[i + 1].pos - points[i].pos).distance;
-      if (fromEnd >= taper) break;
-      final t = fromEnd / taper; // 0 at the end, 1 where the taper starts
-      final factor = taperTo + (1 - taperTo) * math.sqrt(t);
-      out[i] = PointModel(pos: points[i].pos, width: points[i].width * factor);
-    }
-    return out;
   }
 }
 

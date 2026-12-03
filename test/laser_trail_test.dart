@@ -113,4 +113,17 @@ void main() {
     expect(LaserTool.fromJson({...old, 'fadeOut': false}).end, LaserEnd.instant);
     expect(LaserTool.fromJson({...old, 'fadeOut': true}).end, LaserEnd.fade);
   });
+
+  testWidgets('the trail reaches the pen: close positions move the tip instead of being dropped', (tester) async {
+    trail = LaserTrail(onChanged: () => changes++, clock: () => now);
+    // width 1: the minimum gap is 0.1
+    for (final pos in [const Offset(0, 0), const Offset(5, 0), const Offset(5.03, 0), const Offset(5.06, 0)]) {
+      trail.addPoint(Colors.red, PointModel(pos: pos, width: 1), tool);
+    }
+    // the last two are closer than the gap to (5, 0): only the newest stays, as the tip
+    expect(trail.strokes.last.points.map((p) => p.pos), [const Offset(0, 0), const Offset(5, 0), const Offset(5.06, 0)]);
+    trail.addPoint(Colors.red, PointModel(pos: const Offset(8, 0), width: 1), tool);
+    expect(trail.strokes.last.points.map((p) => p.pos), [const Offset(0, 0), const Offset(5, 0), const Offset(8, 0)]);
+    trail.dispose();
+  });
 }
