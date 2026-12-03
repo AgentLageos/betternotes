@@ -54,6 +54,20 @@ class _DeveloperSettingsState extends ConsumerState<DeveloperSettings> {
           },
         ),
 
+        ListTile(
+          title: Text(language.loaded_pages),
+          subtitle: Text(language.loaded_pages_hint),
+          trailing: DropdownButton<int>(
+            value: settings.loadedPages,
+            items: [
+              for (final n in Settings.loadedPagesChoices) DropdownMenuItem(value: n, child: Text('$n')),
+            ],
+            onChanged: (value) {
+              if (value != null) ref.read(settingsProvider.notifier).setLoadedPages(value);
+            },
+          ),
+        ),
+
         // Renderer choice (R11-02, D21): mesh by default, classic Dart renderer as fallback.
         ListTile(
           title: Text(language.renderer),

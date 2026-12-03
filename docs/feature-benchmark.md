@@ -4,7 +4,8 @@ Where BetterNotes stands against the features people expect from a mature handwr
 it already does better, and what is worth doing next. The benchmark is the feature set of the
 best commercial note apps, used as a yardstick, not as a template to copy.
 
-As of 2026-11-30 (master at `aed7333`). Nothing here is a decision; items only go into
+As of 2026-11-30 (master at `aed7333`), updated 2026-12-03 for text boxes, M6 PDFs and file
+manager thumbnails. Nothing here is a decision; items only go into
 [ROADMAP.md](../ROADMAP.md) after discussing them.
 
 ## Why BetterNotes exists
@@ -97,7 +98,8 @@ Grouped by how much a daily user would miss each one.
   horizontal scrolling.
 
 ### 4. Organising
-- No thumbnails in the file manager (planned), no favourites or recent documents, no search
+- The file manager has a grid and a list view with thumbnails of each note's first or last page
+  (and of PDF files), folders first (2026-12-03). Missing: favourites or recent documents, search
   across documents.
 
 ### 5. Writing aids
@@ -122,10 +124,10 @@ the ink, plus the PDF features the project was started for.
 1. Page grid with reorder / duplicate and go to page: long documents are hard to navigate
    without it.
 2. PDF export: until it exists, notes can't leave the app.
-3. Text boxes.
-4. M6 PDFs including password-protected PDFs (already next on the roadmap).
-5. Quick wins: grid and dotted backgrounds, reopen the last open documents, file manager
-   thumbnails.
+3. ~~Text boxes~~ (done 2026-12-02; fonts, bold/italic and alignment still missing).
+4. ~~M6 PDFs including password-protected PDFs~~ (done).
+5. Quick wins: grid and dotted backgrounds, reopen the last open documents (tabs are not restored
+   after a restart yet), ~~file manager thumbnails~~ (done 2026-12-03).
 
 OCR, audio, cloud sync and AI stay out of scope; the local, open-file approach is a deliberate
 difference, not a gap.

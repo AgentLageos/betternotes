@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/providers/global_providers.dart';
+import '../../editor/providers/document_notifier.dart' show lazyLoadRangeProvider;
 import '../../editor/rendering/mesh_page_renderer.dart' show meshCoarseOverviewProvider, meshRendererEnabledProvider;
 import 'package:path/path.dart' as p;
 
@@ -211,6 +212,28 @@ class SettingsNotifier extends Notifier<Settings> {
     await file.writeAsString(jsonEncode(config), flush: true,);
   }
 
+  Future<void> setLoadedPages(int value) async {
+    state = state.copyWith(loadedPages: value);
+    ref.read(lazyLoadRangeProvider.notifier).set((value - 1) ~/ 2);
+    final config = await loadConfig();
+    config['loadedPages'] = value;
+    await file.writeAsString(jsonEncode(config), flush: true,);
+  }
+
+  Future<void> setFileManagerGrid(bool value) async {
+    state = state.copyWith(fileManagerGrid: value);
+    final config = await loadConfig();
+    config['fileManagerGrid'] = value;
+    await file.writeAsString(jsonEncode(config), flush: true,);
+  }
+
+  Future<void> setThumbnailPage(ThumbnailPage value) async {
+    state = state.copyWith(thumbnailPage: value);
+    final config = await loadConfig();
+    config['thumbnailPage'] = value.name;
+    await file.writeAsString(jsonEncode(config), flush: true,);
+  }
+
 
   Future<void> setDebugMode(bool value) async {
     state = state.copyWith(debugMode: value);
@@ -335,6 +358,11 @@ class SettingsNotifier extends Notifier<Settings> {
       loadedDocumentTabs: Settings.loadedDocumentTabsChoices.contains(config['loadedDocumentTabs'])
           ? config['loadedDocumentTabs'] as int
           : Settings.defaultLoadedDocumentTabs,
+      loadedPages: Settings.loadedPagesChoices.contains(config['loadedPages'])
+          ? config['loadedPages'] as int
+          : Settings.defaultLoadedPages,
+      fileManagerGrid: config['fileManagerGrid'] != false,
+      thumbnailPage: ThumbnailPage.fromConfig(config['thumbnailPage']),
       theme: ThemeData(colorScheme: ColorScheme(
         brightness: brightness,
         primary: Color(config['primary']),
@@ -353,6 +381,7 @@ class SettingsNotifier extends Notifier<Settings> {
     );
     ref.read(meshRendererEnabledProvider.notifier).set(state.renderer == RendererChoice.mesh);
     ref.read(meshCoarseOverviewProvider.notifier).set(state.coarseOverview);
+    ref.read(lazyLoadRangeProvider.notifier).set((state.loadedPages - 1) ~/ 2);
   }
 
   Future<void> writeColorsToConfig(bool darkMode, ColorScheme colorScheme)async {

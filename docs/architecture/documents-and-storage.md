@@ -160,7 +160,8 @@ sequenceDiagram
 
 ## Lazy loading
 
-Only the pages within `lazyLoadRange` (1) of the current page are in memory. The rest of the
+Only the pages within `lazyLoadRange` of the current page are in memory: 1 by default (3 pages),
+up to 4 (9 pages) with the developer setting "Loaded pages" (`lazyLoadRangeProvider`). The rest of the
 document is described by `pageList`, `pageHeights` and `pageWidths`; pages before the window are
 replaced by one spacer of `placeholderHeight`.
 

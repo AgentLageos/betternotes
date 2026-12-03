@@ -39,6 +39,20 @@ class Editor extends ConsumerStatefulWidget {
 
 
 
+/// Smallest zoom in debug mode (1 = 1 logical px per mm): pages become tiny, for testing the
+/// renderer's overview levels.
+const double editorDevMinScale = 0.2;
+
+/// Smallest zoom for a page [pageWidth] × [pageHeight] mm on a [screen]: without [debugMode], the
+/// page at least 40 % of fit width, or half of fit height if that is smaller (landscape: about
+/// two pages above each other).
+double editorZoomOutLimit(Size screen, double pageWidth, double pageHeight, {required bool debugMode}) {
+  if (debugMode) return editorDevMinScale;
+  final fitWidth = screen.width / pageWidth;
+  final fitHeight = screen.height / pageHeight;
+  return max(editorDevMinScale, min(0.4 * fitWidth, 0.5 * fitHeight));
+}
+
 class _EditorState extends ConsumerState<Editor> with WidgetsBindingObserver {
 
   String pathToFile = 'noFileName';
@@ -99,7 +113,8 @@ class _EditorState extends ConsumerState<Editor> with WidgetsBindingObserver {
 
   double middle = 0;
 
-  double minScale = 0.2;
+  /// Smallest zoom; set in [build] from [editorZoomOutLimit].
+  double minScale = editorDevMinScale;
   double maxScale = 16.0;
 
 
@@ -127,6 +142,9 @@ class _EditorState extends ConsumerState<Editor> with WidgetsBindingObserver {
           builder: (context, constraints) {
 
             middle = constraints.maxHeight / 2;
+            final page = ref.read(documentProvider(docID)).currentPage;
+            minScale = editorZoomOutLimit(constraints.biggest, page?.pageWidth ?? currentPageWidth, page?.pageHeight ?? 297,
+                debugMode: ref.watch(settingsProvider.select((s) => s.debugMode)));
             return Stack(children: [
               Listener(                                                    //detecting stylus input for drawing
                 onPointerDown: (event) {

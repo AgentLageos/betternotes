@@ -355,5 +355,13 @@
   "loaded_document_tabs": "Loaded document tabs",
   "loaded_document_tabs_hint": "Documents kept in memory. Beyond that, the tab used longest ago is saved and reloads when you open it again.",
   "file_gone": "\"{name}\" was moved or deleted.",
-  "@file_gone": {"placeholders": {"name": {"type": "String"}}}
+  "@file_gone": {"placeholders": {"name": {"type": "String"}}},
+  "grid_view": "Grid view",
+  "list_view": "List view",
+  "thumbnail_page": "Note thumbnails",
+  "thumbnail_page_hint": "The page the file manager shows for each note",
+  "thumbnail_first_page": "First page",
+  "thumbnail_last_page": "Last page",
+  "loaded_pages": "Loaded pages",
+  "loaded_pages_hint": "Pages kept in memory around the current page. More pages: smoother scrolling, more memory."
 }

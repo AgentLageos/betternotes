@@ -39,8 +39,8 @@ class DocumentNotifier extends Notifier<DocumentModel> {
   /// The document's file.
   DocumentStore get store => _store;
 
-  /// Pages within this distance of the current page are loaded.
-  static const int lazyLoadRange = 1;
+  /// Pages within this distance of the current page are loaded ([lazyLoadRangeProvider]).
+  int get lazyLoadRange => ref.read(lazyLoadRangeProvider);
 
   /// Where the editor shows the document (zoom and centre), saved with the metadata so the
   /// document reopens there. Read from the file on open, kept current by the editor. Not part of
@@ -55,6 +55,10 @@ class DocumentNotifier extends Notifier<DocumentModel> {
     print("document_notifier: doc $docID uses the ${switch (renderer) { MeshPageRenderer() => 'mesh', _ => 'Dart' }} renderer");
     // The decoded pictures of the loaded pages' images are kept; others are freed (DecodedImages).
     _pinImages(opened.document.pages);
+    // A changed range applies right away: the window grows or shrinks around the current page.
+    ref.listen(lazyLoadRangeProvider, (previous, next) {
+      if (previous != next) unawaited(setCurrentPageIndex(state.currentPageIndex));
+    });
     listenSelf((previous, next) {
       if (!identical(previous?.pages, next.pages)) _pinImages(next.pages);
     });
@@ -605,3 +609,18 @@ class DocumentNotifier extends Notifier<DocumentModel> {
 }
 
 final documentProvider = NotifierProvider.autoDispose.family<DocumentNotifier, DocumentModel, int>(DocumentNotifier.new);
+
+
+/// Pages within this distance of an open document's current page are loaded (default 1: three
+/// pages). Set by the settings notifier from the developer setting "Loaded pages"; a separate
+/// provider, so documents don't depend on the settings file (tests set it directly).
+final lazyLoadRangeProvider = NotifierProvider<LazyLoadRangeNotifier, int>(LazyLoadRangeNotifier.new);
+
+class LazyLoadRangeNotifier extends Notifier<int> {
+  static const int defaultRange = 1;
+
+  @override
+  int build() => defaultRange;
+
+  void set(int value) => state = value;
+}

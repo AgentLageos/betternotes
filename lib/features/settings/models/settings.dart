@@ -11,6 +11,16 @@ enum RendererChoice {
       values.firstWhere((r) => r.name == value, orElse: () => mesh);
 }
 
+/// Which page of a note the file manager shows as its thumbnail. Stored as its [name] under the
+/// config key `thumbnailPage`.
+enum ThumbnailPage {
+  first,
+  last;
+
+  static ThumbnailPage fromConfig(Object? value) =>
+      values.firstWhere((t) => t.name == value, orElse: () => first);
+}
+
 
 class Settings {
 
@@ -65,6 +75,17 @@ class Settings {
   static const loadedDocumentTabsChoices = [1, 2, 3, 4, 5, 6, 8, 10];
   static const defaultLoadedDocumentTabs = 5;
 
+  /// Pages kept loaded in an open document: the current page and as many on each side
+  /// (developer setting; default 3, i.e. one on each side). Odd, so the window is symmetric.
+  final int loadedPages;
+  static const loadedPagesChoices = [3, 5, 7, 9];
+  static const defaultLoadedPages = 3;
+
+  /// The file manager shows files as a grid of thumbnails (else as a list).
+  final bool fileManagerGrid;
+  /// The page of a note shown as its thumbnail.
+  final ThumbnailPage thumbnailPage;
+
 
 
 
@@ -91,6 +112,9 @@ class Settings {
     bool? pdfImportAsImages,
     int? pdfPixelsPerPoint,
     int? loadedDocumentTabs,
+    int? loadedPages,
+    bool? fileManagerGrid,
+    ThumbnailPage? thumbnailPage,
     ThemeData? theme,
     bool? restartRequest,
   }) : darkMode = darkMode ?? false,
@@ -114,6 +138,9 @@ class Settings {
         pdfImportAsImages = pdfImportAsImages ?? false,
         pdfPixelsPerPoint = pdfPixelsPerPoint ?? defaultPdfPixelsPerPoint,
         loadedDocumentTabs = loadedDocumentTabs ?? defaultLoadedDocumentTabs,
+        loadedPages = loadedPages ?? defaultLoadedPages,
+        fileManagerGrid = fileManagerGrid ?? true,
+        thumbnailPage = thumbnailPage ?? ThumbnailPage.first,
         theme = theme ?? ThemeData(colorScheme: ColorScheme.fromSeed(seedColor: Colors.blue ,brightness: Brightness.light,)),
         restartRequest = restartRequest ?? false
   ;
@@ -142,6 +169,9 @@ class Settings {
     bool? pdfImportAsImages,
     int? pdfPixelsPerPoint,
     int? loadedDocumentTabs,
+    int? loadedPages,
+    bool? fileManagerGrid,
+    ThumbnailPage? thumbnailPage,
     ThemeData? theme,
     bool? restartRequest,
 
@@ -169,6 +199,9 @@ class Settings {
       pdfImportAsImages: pdfImportAsImages ?? this.pdfImportAsImages,
       pdfPixelsPerPoint: pdfPixelsPerPoint ?? this.pdfPixelsPerPoint,
       loadedDocumentTabs: loadedDocumentTabs ?? this.loadedDocumentTabs,
+      loadedPages: loadedPages ?? this.loadedPages,
+      fileManagerGrid: fileManagerGrid ?? this.fileManagerGrid,
+      thumbnailPage: thumbnailPage ?? this.thumbnailPage,
       theme: theme ?? this.theme,
       restartRequest: restartRequest ?? this.restartRequest,
 
