@@ -6,7 +6,7 @@ import 'package:frognotes/core/providers/global_providers.dart';
 import 'package:frognotes/features/editor/components/top_bar/buttons/tool_button.dart' show ToolButton;
 import 'package:frognotes/features/editor/components/top_bar/buttons/tool_options_menus.dart';
 import 'package:frognotes/features/editor/components/top_bar/buttons/width_selector_bar.dart'
-    show StrokeWidthDot, showStrokeWidthDialog;
+    show StrokeWidthDot, showStrokeWidthMenu;
 import 'package:frognotes/features/editor/models/page/editor_setup.dart';
 import 'package:frognotes/features/editor/models/page/toolbar_layout.dart';
 import 'package:frognotes/features/editor/models/tools/eraser_tool.dart';
@@ -188,8 +188,7 @@ class _ToolbarCustomizePageState extends ConsumerState<ToolbarCustomizePage> wit
       case ToolbarItemKind.tool:
         editTool(s.tools[index], index, key);
       case ToolbarItemKind.width:
-        final w = await showStrokeWidthDialog(context, s.widths[index]);
-        if (w != null) change((s) => s.replaceWidth(index, w));
+        showStrokeWidthMenu(key.currentContext!, s.widths[index], (w) => change((s) => s.replaceWidth(index, w)));
       case ToolbarItemKind.color:
         final c = await pickColor(context, s.colors[index]);
         if (c != null) change((s) => s.replaceColor(index, c));

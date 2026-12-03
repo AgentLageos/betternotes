@@ -1103,6 +1103,12 @@ abstract class AppLocalizations {
   /// **'Adjust Stroke Width'**
   String get adjust_stroke_width;
 
+  /// No description provided for @stroke_width.
+  ///
+  /// In en, this message translates to:
+  /// **'Stroke Width'**
+  String get stroke_width;
+
   /// No description provided for @select_color.
   ///
   /// In en, this message translates to:

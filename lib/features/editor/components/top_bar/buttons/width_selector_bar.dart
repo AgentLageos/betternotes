@@ -14,27 +14,34 @@ class StrokeWidthSelectorBar extends ConsumerStatefulWidget {
   });
 
   @override
-  ConsumerState<StrokeWidthSelectorBar> createState() => _StrokeWidthSelectorBarState();
-
-
+  ConsumerState<StrokeWidthSelectorBar> createState() =>
+      _StrokeWidthSelectorBarState();
 }
 
-class _StrokeWidthSelectorBarState extends ConsumerState<StrokeWidthSelectorBar> {
+class _StrokeWidthSelectorBarState
+    extends ConsumerState<StrokeWidthSelectorBar> {
   final editorIndex = 0;
 
-  Future<void> _pickStrokeWidth(int index) async {
+  void _pickStrokeWidth(BuildContext item, int index) {
     final setup = ref.read(editorSetupProvider)[editorIndex];
-    final picked = await showStrokeWidthDialog(context, setup.widths[index]);
-    if (picked != null) {
-      ref.read(editorSetupProvider.notifier).setWidth(editorIndex, index, picked);
-      if (index == setup.widthIndex) widget.onStrokeWidthSelected(picked);
-    }
+    showStrokeWidthMenu(item, setup.widths[index], (width) {
+      ref
+          .read(editorSetupProvider.notifier)
+          .setWidth(editorIndex, index, width);
+      if (index == ref.read(editorSetupProvider)[editorIndex].widthIndex)
+        widget.onStrokeWidthSelected(width);
+    });
   }
 
   /// A tap on the selected width opens its picker, any other tap selects (long press always edits).
-  void _onTap(int index, int selectedIndex, List<double> strokeWidths) {
+  void _onTap(
+    BuildContext item,
+    int index,
+    int selectedIndex,
+    List<double> strokeWidths,
+  ) {
     if (index == selectedIndex) {
-      _pickStrokeWidth(index);
+      _pickStrokeWidth(item, index);
       return;
     }
     widget.onStrokeWidthSelected(strokeWidths[index]);
@@ -43,8 +50,12 @@ class _StrokeWidthSelectorBarState extends ConsumerState<StrokeWidthSelectorBar>
 
   @override
   Widget build(BuildContext context) {
-    final strokeWidths = ref.watch(editorSetupProvider.select((e) => e[editorIndex].widths));
-    final selectedIndex = ref.watch(editorSetupProvider.select((e) => e[editorIndex].widthIndex));
+    final strokeWidths = ref.watch(
+      editorSetupProvider.select((e) => e[editorIndex].widths),
+    );
+    final selectedIndex = ref.watch(
+      editorSetupProvider.select((e) => e[editorIndex].widthIndex),
+    );
 
     return Container(
       height: widget.height,
@@ -56,10 +67,17 @@ class _StrokeWidthSelectorBarState extends ConsumerState<StrokeWidthSelectorBar>
         separatorBuilder: (_, _) => const SizedBox(width: 10),
         itemBuilder: (context, index) {
           final isSelected = index == selectedIndex;
-          return GestureDetector(
-            onTap: () => _onTap(index, selectedIndex, strokeWidths),
-            onLongPress: () => _pickStrokeWidth(index),
-            child: Center(child: StrokeWidthDot(width: strokeWidths[index], selected: isSelected)),
+          return Builder(
+            builder: (item) => GestureDetector(
+              onTap: () => _onTap(item, index, selectedIndex, strokeWidths),
+              onLongPress: () => _pickStrokeWidth(item, index),
+              child: Center(
+                child: StrokeWidthDot(
+                  width: strokeWidths[index],
+                  selected: isSelected,
+                ),
+              ),
+            ),
           );
         },
       ),
@@ -74,7 +92,12 @@ const double toolbarItemSize = 32;
 /// A width shown as a dot of matching size; selected widths sit on a circle in
 /// the primary color.
 class StrokeWidthDot extends StatelessWidget {
-  const StrokeWidthDot({super.key, required this.width, this.selected = false, this.size = toolbarItemSize});
+  const StrokeWidthDot({
+    super.key,
+    required this.width,
+    this.selected = false,
+    this.size = toolbarItemSize,
+  });
 
   final double width;
   final bool selected;
@@ -95,7 +118,10 @@ class StrokeWidthDot extends StatelessWidget {
       child: Container(
         width: dot,
         height: dot,
-        decoration: BoxDecoration(color: selected ? scheme.onPrimary : scheme.onSurface, shape: BoxShape.circle),
+        decoration: BoxDecoration(
+          color: selected ? scheme.onPrimary : scheme.onSurface,
+          shape: BoxShape.circle,
+        ),
       ),
     );
   }
@@ -104,7 +130,12 @@ class StrokeWidthDot extends StatelessWidget {
 /// A color dot; selected colors get a ring in the primary color with a small gap,
 /// so even black on a dark ring stays recognizable.
 class ColorDot extends StatelessWidget {
-  const ColorDot({super.key, required this.color, this.selected = false, this.size = toolbarItemSize});
+  const ColorDot({
+    super.key,
+    required this.color,
+    this.selected = false,
+    this.size = toolbarItemSize,
+  });
 
   final Color color;
   final bool selected;
@@ -113,14 +144,17 @@ class ColorDot extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final ring = size / 14;     // ~2.3 at the toolbar size; the dot is ~22
+    final ring = size / 14; // ~2.3 at the toolbar size; the dot is ~22
     return Container(
       width: size,
       height: size,
       padding: EdgeInsets.all(ring * 1.2),
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        border: Border.all(color: selected ? scheme.primary : Colors.transparent, width: ring),
+        border: Border.all(
+          color: selected ? scheme.primary : Colors.transparent,
+          width: ring,
+        ),
       ),
       child: Container(
         decoration: BoxDecoration(
@@ -133,82 +167,144 @@ class ColorDot extends StatelessWidget {
   }
 }
 
-/// Dialog with a slider for a pen width; returns the new width or null.
-Future<double?> showStrokeWidthDialog(BuildContext context, double initial) async {
-    final text = AppLocalizations.of(context)!;
+/// The widths (mm) the width menu steps through: fine steps where a small difference shows,
+/// coarser ones for wide pens.
+const List<double> strokeWidthSteps = [
+  0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4, 0.45, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0, //
+  1.2, 1.4, 1.6, 1.8, 2.0, 2.5, 3.0, 3.5, 4.0, 5.0, 6.0, 7.0, 8.0, 10.0,
+];
 
-    double tempWidth = initial.clamp(0.2, 10.0);
-
-
-    return showDialog<double>(
-      context: context,
-      builder: (context) {
-        return AlertDialog(
-          title: Text(text.adjust_stroke_width),
-          content: StatefulBuilder(
-            builder: (context, setDialogState) {
-              return Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Slider(
-                    value: tempWidth,
-                    min: 0.2,
-                    max: 10.0,
-                    divisions: 49,
-                    label: tempWidth.toStringAsFixed(1),
-                    onChanged: (v) {
-                      setDialogState(() => tempWidth = v);
-                    },
-                  ),
-                  Container(
-                    height: 40,
-                    width: 100,
-                    alignment: Alignment.center,
-                    child: CustomPaint(
-                      painter: StrokeWidthPreviewPainter(tempWidth),
-                    ),
-                  ),
-                ],
-              );
-            },
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: Text(text.cancel),
-            ),
-            ElevatedButton(
-              onPressed: () {
-                Navigator.pop(context, tempWidth);
-              },
-              child: Text(text.apply),
-            ),
-          ],
-        );
-      },
-    );
-
+/// Index of the step closest to [width].
+int nearestStrokeWidthStep(double width) {
+  var best = 0;
+  for (var i = 1; i < strokeWidthSteps.length; i++) {
+    if ((strokeWidthSteps[i] - width).abs() <
+        (strokeWidthSteps[best] - width).abs())
+      best = i;
+  }
+  return best;
 }
 
-class StrokeWidthPreviewPainter extends CustomPainter {       //for previewing the width in the pop up window
-  final double strokeWidth;
+/// A width as text: "0.3 mm", "1 mm", "0.15 mm".
+String formatStrokeWidth(double width) {
+  var t = width.toStringAsFixed(2);
+  if (t.contains('.')) t = t.replaceFirst(RegExp(r'\.?0+$'), '');
+  return '$t mm';
+}
 
-  StrokeWidthPreviewPainter(this.strokeWidth);
+/// The options menu of a width, below [anchor] (the width's item), like the tools' menus: every
+/// change applies right away through [onChanged] (the slider when released).
+void showStrokeWidthMenu(
+  BuildContext anchor,
+  double initial,
+  ValueChanged<double> onChanged,
+) {
+  final text = AppLocalizations.of(anchor)!;
+  final box = anchor.findRenderObject() as RenderBox;
+  final position = box.localToGlobal(Offset.zero);
+  var width = initial;
+  var step = nearestStrokeWidthStep(initial);
 
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = Colors.black
-      ..strokeCap = StrokeCap.round
-      ..strokeWidth = 3+3*strokeWidth;
-    canvas.drawLine(
-      Offset(size.width / 2, size.height / 2),
-      Offset(size.width / 2, size.height / 2),
-      paint,
-    );
-  }
+  showMenu(
+    context: anchor,
+    position: RelativeRect.fromLTRB(
+      position.dx,
+      position.dy + box.size.height,
+      position.dx + box.size.width,
+      position.dy,
+    ),
+    items: [
+      PopupMenuItem(
+        enabled: false,
+        child: StatefulBuilder(
+          builder: (context, setState) {
+            final scheme = Theme.of(context).colorScheme;
+            void select(int index, {bool apply = true}) {
+              setState(() {
+                step = index.clamp(0, strokeWidthSteps.length - 1);
+                width = strokeWidthSteps[step];
+              });
+              if (apply) onChanged(width);
+            }
 
-  @override
-  bool shouldRepaint(covariant StrokeWidthPreviewPainter oldDelegate) =>
-      oldDelegate.strokeWidth != strokeWidth;
+            // the menu item is disabled (not selectable), which dims icons; its buttons aren't disabled
+            return IconTheme.merge(
+              data: const IconThemeData(opacity: 1),
+              child: SizedBox(
+                width: 280,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      text.stroke_width,
+                      style: const TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        IconButton(
+                          icon: const Icon(Icons.remove),
+                          onPressed: width <= strokeWidthSteps.first
+                              ? null
+                              // from a width between two steps, "−" goes to the step below it
+                              : () => select(
+                                  strokeWidthSteps[step] < width
+                                      ? step
+                                      : step - 1,
+                                ),
+                        ),
+                        Expanded(
+                          child: Column(
+                            children: [
+                              SizedBox(
+                                height: 36,
+                                child: Center(
+                                  child: Container(
+                                    width: (3 + 3 * width).clamp(3.0, 36.0),
+                                    height: (3 + 3 * width).clamp(3.0, 36.0),
+                                    decoration: BoxDecoration(
+                                      color: scheme.onSurface,
+                                      shape: BoxShape.circle,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              Text(
+                                formatStrokeWidth(width),
+                                style: TextStyle(color: scheme.onSurface),
+                              ),
+                            ],
+                          ),
+                        ),
+                        IconButton(
+                          icon: const Icon(Icons.add),
+                          onPressed: width >= strokeWidthSteps.last
+                              ? null
+                              : () => select(
+                                  strokeWidthSteps[step] > width
+                                      ? step
+                                      : step + 1,
+                                ),
+                        ),
+                      ],
+                    ),
+                    Slider(
+                      value: step.toDouble(),
+                      min: 0,
+                      max: (strokeWidthSteps.length - 1).toDouble(),
+                      divisions: strokeWidthSteps.length - 1,
+                      label: formatStrokeWidth(strokeWidthSteps[step]),
+                      onChanged: (v) => select(v.round(), apply: false),
+                      onChangeEnd: (v) => select(v.round()),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        ),
+      ),
+    ],
+  );
 }

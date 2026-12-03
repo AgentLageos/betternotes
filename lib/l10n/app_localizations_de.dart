@@ -513,6 +513,9 @@ class AppLocalizationsDe extends AppLocalizations {
   String get adjust_stroke_width => 'Linienbreite anpassen';
 
   @override
+  String get stroke_width => 'Linienbreite';
+
+  @override
   String get select_color => 'Farbe auswählen';
 
   @override
