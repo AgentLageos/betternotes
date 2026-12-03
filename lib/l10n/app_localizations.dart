@@ -845,6 +845,18 @@ abstract class AppLocalizations {
   /// **'Hold the pen still at the end of a stroke to turn lines, rectangles, triangles and circles into clean shapes'**
   String get shape_recognition_hint;
 
+  /// No description provided for @scratch_to_erase.
+  ///
+  /// In en, this message translates to:
+  /// **'Scratch to Erase'**
+  String get scratch_to_erase;
+
+  /// No description provided for @scratch_to_erase_hint.
+  ///
+  /// In en, this message translates to:
+  /// **'Scribble back and forth over strokes to erase them'**
+  String get scratch_to_erase_hint;
+
   /// No description provided for @input.
   ///
   /// In en, this message translates to:

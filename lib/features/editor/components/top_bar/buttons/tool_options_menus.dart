@@ -67,6 +67,10 @@ mixin ToolOptionsMenus<T extends ConsumerStatefulWidget> on ConsumerState<T> {
       bool finger = tool.finger;
       bool partial = tool.partial;
 
+      void apply() {
+        ref.read(editorSetupProvider.notifier).setTool(editorIndex, toolIndex, tool.copyWith(width: tempWidth, finger: finger, partial: partial));
+      }
+
       showMenu(
         context: context,
         position: RelativeRect.fromLTRB(
@@ -80,6 +84,12 @@ mixin ToolOptionsMenus<T extends ConsumerStatefulWidget> on ConsumerState<T> {
             enabled: false,
             child: StatefulBuilder(
               builder: (context, setState) {
+                // applied right away, no OK button
+                void set(VoidCallback change) {
+                  setState(change);
+                  apply();
+                }
+
                 return Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -95,6 +105,7 @@ mixin ToolOptionsMenus<T extends ConsumerStatefulWidget> on ConsumerState<T> {
                           tempWidth = value;
                         });
                       },
+                      onChangeEnd: (_) => apply(),
                     ),
                     SizedBox(height: 4),
                     Text("${language.current} ${tempWidth.toStringAsFixed(1)}"),
@@ -110,7 +121,7 @@ mixin ToolOptionsMenus<T extends ConsumerStatefulWidget> on ConsumerState<T> {
                         ButtonSegment(value: true, label: Text(language.eraser_partial)),
                       ],
                       selected: {partial},
-                      onSelectionChanged: (v) => setState(() => partial = v.first),
+                      onSelectionChanged: (v) => set(() => partial = v.first),
                     ),
 
                     const Divider(),
@@ -125,7 +136,7 @@ mixin ToolOptionsMenus<T extends ConsumerStatefulWidget> on ConsumerState<T> {
                       title: Text(language.erase_with_finger),
                       value: finger,
                       onChanged: (v) {
-                        setState(() {
+                        set(() {
                           finger = v;
                         });
                       },
@@ -133,24 +144,6 @@ mixin ToolOptionsMenus<T extends ConsumerStatefulWidget> on ConsumerState<T> {
 
 
 
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      children: [
-                        TextButton(
-                          onPressed: () => Navigator.of(context).pop(),
-                          child: Text(language.cancel),
-                        ),
-                        TextButton(
-                          onPressed: () {
-                            // copyWith keeps the tool's ID and shape (each eraser tool has its own settings)
-                            ref.read(editorSetupProvider.notifier).setTool(editorIndex, toolIndex, tool.copyWith(width: tempWidth, finger: finger, partial: partial));
-
-                            Navigator.of(context).pop();
-                          },
-                          child: Text(language.ok),
-                        ),
-                      ],
-                    ),
                   ],
                 );
               },
@@ -202,6 +195,11 @@ mixin ToolOptionsMenus<T extends ConsumerStatefulWidget> on ConsumerState<T> {
       final Offset buttonPosition = buttonRenderBox.localToGlobal(Offset.zero);
       final Size buttonSize = buttonRenderBox.size;
 
+      void apply() {
+        ref.read(editorSetupProvider.notifier).setTool(editorIndex, toolIndex, tool.copyWith(shape: shape, selectionRule: selectionRule, finger: finger, selectionColor: areaColor, controlColor: controlColor));
+        ref.read(editorSetupProvider.notifier).setSelectionMode(editorIndex, selectionRule);
+      }
+
       showMenu(
         context: context,
         position: RelativeRect.fromLTRB(
@@ -215,6 +213,12 @@ mixin ToolOptionsMenus<T extends ConsumerStatefulWidget> on ConsumerState<T> {
             enabled: false,
             child: StatefulBuilder(
               builder: (context, setState) {
+                // applied right away, no OK button
+                void set(VoidCallback change) {
+                  setState(change);
+                  apply();
+                }
+
                 return Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -227,9 +231,9 @@ mixin ToolOptionsMenus<T extends ConsumerStatefulWidget> on ConsumerState<T> {
 
                     const SizedBox(height: 8),
 
-                    RadioListTile<SelectionShape>(dense: true, value: SelectionShape.lasso, groupValue: shape, title: Text(language.lasso), onChanged: (v) {setState(() {shape = v!;});},),
-                    RadioListTile<SelectionShape>(dense: true, value: SelectionShape.rect, groupValue: shape, title: Text(language.rectangle), onChanged: (v) {setState(() {shape = v!;});},),
-                    //RadioListTile<SelectionShape>(dense: true, value: SelectionShape.lasso, groupValue: shape, title: Text(language.lasso), onChanged: (v) {setState(() {shape = v!;});},),
+                    RadioListTile<SelectionShape>(dense: true, value: SelectionShape.lasso, groupValue: shape, title: Text(language.lasso), onChanged: (v) {set(() {shape = v!;});},),
+                    RadioListTile<SelectionShape>(dense: true, value: SelectionShape.rect, groupValue: shape, title: Text(language.rectangle), onChanged: (v) {set(() {shape = v!;});},),
+                    //RadioListTile<SelectionShape>(dense: true, value: SelectionShape.lasso, groupValue: shape, title: Text(language.lasso), onChanged: (v) {set(() {shape = v!;});},),
 
                     const Divider(),
 
@@ -244,7 +248,7 @@ mixin ToolOptionsMenus<T extends ConsumerStatefulWidget> on ConsumerState<T> {
                       subtitle: Text(language.will_select_touching),
                       value: selectionRule,
                       onChanged: (v) {
-                        setState(() {
+                        set(() {
                           selectionRule = v;
                         });
                       },
@@ -252,8 +256,8 @@ mixin ToolOptionsMenus<T extends ConsumerStatefulWidget> on ConsumerState<T> {
 
                     const Divider(),
 
-                    colorRow(language.selection_area_color, areaColor, (c) => setState(() => areaColor = c), context),
-                    colorRow(language.selection_control_color, controlColor, (c) => setState(() => controlColor = c), context),
+                    colorRow(language.selection_area_color, areaColor, (c) => set(() => areaColor = c), context),
+                    colorRow(language.selection_control_color, controlColor, (c) => set(() => controlColor = c), context),
 
                     const Divider(),
 
@@ -267,32 +271,12 @@ mixin ToolOptionsMenus<T extends ConsumerStatefulWidget> on ConsumerState<T> {
                       title: Text(language.select_with_finger),
                       value: finger,
                       onChanged: (v) {
-                        setState(() {
+                        set(() {
                           finger = v;
                         });
                       },
                     ),
 
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      children: [
-                        TextButton(
-                          onPressed: () => Navigator.of(context).pop(),
-                          child: Text(language.cancel),
-                        ),
-                        TextButton(
-                          onPressed: () {
-
-                            // copyWith keeps the tool's ID (each selection tool has its own settings)
-                            ref.read(editorSetupProvider.notifier).setTool(editorIndex, toolIndex, tool.copyWith(shape: shape, selectionRule: selectionRule, finger: finger, selectionColor: areaColor, controlColor: controlColor));
-                            ref.read(editorSetupProvider.notifier).setSelectionMode(editorIndex, selectionRule);
-
-                            Navigator.of(context).pop();
-                          },
-                          child: Text(language.ok),
-                        ),
-                      ],
-                    ),
                   ],
                 );
               },
@@ -320,6 +304,7 @@ mixin ToolOptionsMenus<T extends ConsumerStatefulWidget> on ConsumerState<T> {
       AutoLine autoline = tool.autoLine;
       bool straightLineXYAlign = tool.straightLineXYAlign;
       bool shapeRecognition = tool.shapeRecognition;
+      bool scratchToErase = tool.scratchToErase;
       bool finger = tool.finger;
 
 
@@ -329,6 +314,10 @@ mixin ToolOptionsMenus<T extends ConsumerStatefulWidget> on ConsumerState<T> {
       buttonKey.currentContext!.findRenderObject() as RenderBox;
       final Offset buttonPosition = buttonRenderBox.localToGlobal(Offset.zero);
       final Size buttonSize = buttonRenderBox.size;
+
+      void apply() {
+        ref.read(editorSetupProvider.notifier).setTool(editorIndex, toolIndex, tool.copyWith(penType: penType, autoLine: autoline, straightLineXYAlign: straightLineXYAlign, shapeRecognition: shapeRecognition, scratchToErase: scratchToErase, finger: finger));
+      }
 
       showMenu(
         context: context,
@@ -343,6 +332,12 @@ mixin ToolOptionsMenus<T extends ConsumerStatefulWidget> on ConsumerState<T> {
             enabled: false,
             child: StatefulBuilder(
               builder: (context, setState) {
+                // applied right away, no OK button
+                void set(VoidCallback change) {
+                  setState(change);
+                  apply();
+                }
+
                 return Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -355,54 +350,36 @@ mixin ToolOptionsMenus<T extends ConsumerStatefulWidget> on ConsumerState<T> {
 
                     const SizedBox(height: 8),
 
-                    RadioListTile<PenType>(dense: true, visualDensity: VisualDensity(vertical: -4), value: PenType.normal, groupValue: penType, title: Text(language.normal), onChanged: (v) {setState(() {penType = v!;});},),
-                    RadioListTile<PenType>(dense: true, visualDensity: VisualDensity(vertical: -4), value: PenType.fountain, groupValue: penType, title: Text(language.fountain_pen), onChanged: (v) {setState(() {penType = v!;});},),
+                    RadioListTile<PenType>(dense: true, visualDensity: VisualDensity(vertical: -4), value: PenType.normal, groupValue: penType, title: Text(language.normal), onChanged: (v) {set(() {penType = v!;});},),
+                    RadioListTile<PenType>(dense: true, visualDensity: VisualDensity(vertical: -4), value: PenType.fountain, groupValue: penType, title: Text(language.fountain_pen), onChanged: (v) {set(() {penType = v!;});},),
 
-                    RadioListTile<PenType>(dense: true, visualDensity: VisualDensity(vertical: -4), value: PenType.marker, groupValue: penType, title: Text(language.marker), onChanged: (v) {setState(() {penType = v!;});},),
-                    RadioListTile<PenType>(dense: true, visualDensity: VisualDensity(vertical: -4), value: PenType.pencil, groupValue: penType, title: Text(language.pencil), onChanged: (v) {setState(() {penType = v!;});},),
+                    RadioListTile<PenType>(dense: true, visualDensity: VisualDensity(vertical: -4), value: PenType.marker, groupValue: penType, title: Text(language.marker), onChanged: (v) {set(() {penType = v!;});},),
+                    RadioListTile<PenType>(dense: true, visualDensity: VisualDensity(vertical: -4), value: PenType.pencil, groupValue: penType, title: Text(language.pencil), onChanged: (v) {set(() {penType = v!;});},),
 
                     //TODO   VVV   REIMLEMENT ME   VVV
                     /*
                     const Divider(),
                     Text(language.draw_straight_lines, style: TextStyle(fontWeight: FontWeight.bold),),
-                    RadioListTile<AutoLine>(dense: true, visualDensity: VisualDensity(vertical: -4), value: AutoLine.disabled, groupValue: autoline, title: Text(language.disabled), onChanged: (v) {setState(() {autoline = v!;});},),
-                    RadioListTile<AutoLine>(dense: true, visualDensity: VisualDensity(vertical: -4), value: AutoLine.detectStraight, groupValue: autoline, title: Text(language.auto_detect), onChanged: (v) {setState(() {autoline = v!;});},),
-                    RadioListTile<AutoLine>(dense: true, visualDensity: VisualDensity(vertical: -4), value: AutoLine.hold, groupValue: autoline, title: Text(language.hold_for_line), onChanged: (v) {setState(() {autoline = v!;});},),
-                    SwitchListTile(dense: true, title: Text(language.align_xy), subtitle: Text(language.lines_will_tend_to), value: straightLineXYAlign, onChanged: (v) {setState(() {straightLineXYAlign = v;});},),
+                    RadioListTile<AutoLine>(dense: true, visualDensity: VisualDensity(vertical: -4), value: AutoLine.disabled, groupValue: autoline, title: Text(language.disabled), onChanged: (v) {set(() {autoline = v!;});},),
+                    RadioListTile<AutoLine>(dense: true, visualDensity: VisualDensity(vertical: -4), value: AutoLine.detectStraight, groupValue: autoline, title: Text(language.auto_detect), onChanged: (v) {set(() {autoline = v!;});},),
+                    RadioListTile<AutoLine>(dense: true, visualDensity: VisualDensity(vertical: -4), value: AutoLine.hold, groupValue: autoline, title: Text(language.hold_for_line), onChanged: (v) {set(() {autoline = v!;});},),
+                    SwitchListTile(dense: true, title: Text(language.align_xy), subtitle: Text(language.lines_will_tend_to), value: straightLineXYAlign, onChanged: (v) {set(() {straightLineXYAlign = v;});},),
 
                      */
 
                     const Divider(),
 
-                    SwitchListTile(dense: true, title: Text(language.shape_recognition), subtitle: Text(language.shape_recognition_hint), value: shapeRecognition, onChanged: (v) {setState(() {shapeRecognition = v;});},),
+                    SwitchListTile(dense: true, title: Text(language.shape_recognition), subtitle: Text(language.shape_recognition_hint), value: shapeRecognition, onChanged: (v) {set(() {shapeRecognition = v;});},),
+                    SwitchListTile(dense: true, title: Text(language.scratch_to_erase), subtitle: Text(language.scratch_to_erase_hint), value: scratchToErase, onChanged: (v) {set(() {scratchToErase = v;});},),
 
                     const Divider(),
 
                     Text(language.input, style: TextStyle(fontWeight: FontWeight.bold),),
 
-                    SwitchListTile(dense: true, title: Text(language.draw_with_finger), value: finger, onChanged: (v) {setState(() {finger = v;});},),
+                    SwitchListTile(dense: true, title: Text(language.draw_with_finger), value: finger, onChanged: (v) {set(() {finger = v;});},),
 
                     const SizedBox(height: 8),
 
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      children: [
-                        TextButton(
-                          onPressed: () => Navigator.of(context).pop(),
-                          child: Text(language.cancel),
-                        ),
-                        TextButton(
-                          onPressed: () {
-
-                            ref.read(editorSetupProvider.notifier).setTool(editorIndex, toolIndex, PenTool(penType: penType, autoLine: autoline, straightLineXYAlign: straightLineXYAlign, shapeRecognition: shapeRecognition, finger: finger, ));
-
-
-                            Navigator.of(context).pop();
-                          },
-                          child: Text(language.ok),
-                        ),
-                      ],
-                    ),
                   ],
                 );
               },
@@ -440,6 +417,10 @@ mixin ToolOptionsMenus<T extends ConsumerStatefulWidget> on ConsumerState<T> {
       final Offset buttonPosition = buttonRenderBox.localToGlobal(Offset.zero);
       final Size buttonSize = buttonRenderBox.size;
 
+      void apply() {
+        ref.read(editorSetupProvider.notifier).setTool(editorIndex, toolIndex, tool.copyWith(shape: shape, shapeOrigin: shapeOrigin, snapToGrid: snapToGrid, gridSize: gridSize, finger: finger));
+      }
+
       showMenu(
         context: context,
         position: RelativeRect.fromLTRB(
@@ -453,6 +434,12 @@ mixin ToolOptionsMenus<T extends ConsumerStatefulWidget> on ConsumerState<T> {
             enabled: false,
             child: StatefulBuilder(
               builder: (context, setState) {
+                // applied right away, no OK button
+                void set(VoidCallback change) {
+                  setState(change);
+                  apply();
+                }
+
                 return Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -465,56 +452,37 @@ mixin ToolOptionsMenus<T extends ConsumerStatefulWidget> on ConsumerState<T> {
 
                     const SizedBox(height: 8),
 
-                    //RadioListTile<ShapeShape>(dense: true, visualDensity: VisualDensity(vertical: -4), value: ShapeShape.line, groupValue: shape, title: Text(language.line), onChanged: (v) {setState(() {shape = v!;});},),
-                    //RadioListTile<ShapeShape>(dense: true, visualDensity: VisualDensity(vertical: -4), value: ShapeShape.arrow, groupValue: shape, title: Text(language.arrow), onChanged: (v) {setState(() {shape = v!;});},),
-                    RadioListTile<ShapeShape>(dense: true, visualDensity: VisualDensity(vertical: -4), value: ShapeShape.rect, groupValue: shape, title: Text(language.rect), onChanged: (v) {setState(() {shape = v!;});},),
-                    RadioListTile<ShapeShape>(dense: true, visualDensity: VisualDensity(vertical: -4), value: ShapeShape.circle, groupValue: shape, title: Text(language.circle), onChanged: (v) {setState(() {shape = v!;});},),
-                    RadioListTile<ShapeShape>(dense: true, visualDensity: VisualDensity(vertical: -4), value: ShapeShape.triangle, groupValue: shape, title: Text(language.triangle), onChanged: (v) {setState(() {shape = v!;});},),
-                    RadioListTile<ShapeShape>(dense: true, visualDensity: VisualDensity(vertical: -4), value: ShapeShape.pentagon, groupValue: shape, title: Text(language.pentagon), onChanged: (v) {setState(() {shape = v!;});},),
-                    RadioListTile<ShapeShape>(dense: true, visualDensity: VisualDensity(vertical: -4), value: ShapeShape.hexagon, groupValue: shape, title: Text(language.hexagon), onChanged: (v) {setState(() {shape = v!;});},),
-                    RadioListTile<ShapeShape>(dense: true, visualDensity: VisualDensity(vertical: -4), value: ShapeShape.octagon, groupValue: shape, title: Text(language.octagon), onChanged: (v) {setState(() {shape = v!;});},),
+                    //RadioListTile<ShapeShape>(dense: true, visualDensity: VisualDensity(vertical: -4), value: ShapeShape.line, groupValue: shape, title: Text(language.line), onChanged: (v) {set(() {shape = v!;});},),
+                    //RadioListTile<ShapeShape>(dense: true, visualDensity: VisualDensity(vertical: -4), value: ShapeShape.arrow, groupValue: shape, title: Text(language.arrow), onChanged: (v) {set(() {shape = v!;});},),
+                    RadioListTile<ShapeShape>(dense: true, visualDensity: VisualDensity(vertical: -4), value: ShapeShape.rect, groupValue: shape, title: Text(language.rect), onChanged: (v) {set(() {shape = v!;});},),
+                    RadioListTile<ShapeShape>(dense: true, visualDensity: VisualDensity(vertical: -4), value: ShapeShape.circle, groupValue: shape, title: Text(language.circle), onChanged: (v) {set(() {shape = v!;});},),
+                    RadioListTile<ShapeShape>(dense: true, visualDensity: VisualDensity(vertical: -4), value: ShapeShape.triangle, groupValue: shape, title: Text(language.triangle), onChanged: (v) {set(() {shape = v!;});},),
+                    RadioListTile<ShapeShape>(dense: true, visualDensity: VisualDensity(vertical: -4), value: ShapeShape.pentagon, groupValue: shape, title: Text(language.pentagon), onChanged: (v) {set(() {shape = v!;});},),
+                    RadioListTile<ShapeShape>(dense: true, visualDensity: VisualDensity(vertical: -4), value: ShapeShape.hexagon, groupValue: shape, title: Text(language.hexagon), onChanged: (v) {set(() {shape = v!;});},),
+                    RadioListTile<ShapeShape>(dense: true, visualDensity: VisualDensity(vertical: -4), value: ShapeShape.octagon, groupValue: shape, title: Text(language.octagon), onChanged: (v) {set(() {shape = v!;});},),
 
                     const Divider(),
 
                     Text(language.shape_origin, style: TextStyle(fontWeight: FontWeight.bold),),
 
-                    RadioListTile<ShapeOrigin>(dense: true, visualDensity: VisualDensity(vertical: -4), value: ShapeOrigin.corner, groupValue: shapeOrigin, title: Text(language.corner), onChanged: (v) {setState(() {shapeOrigin = v!;});},),
-                    RadioListTile<ShapeOrigin>(dense: true, visualDensity: VisualDensity(vertical: -4), value: ShapeOrigin.center, groupValue: shapeOrigin, title: Text(language.center), onChanged: (v) {setState(() {shapeOrigin = v!;});},),
+                    RadioListTile<ShapeOrigin>(dense: true, visualDensity: VisualDensity(vertical: -4), value: ShapeOrigin.corner, groupValue: shapeOrigin, title: Text(language.corner), onChanged: (v) {set(() {shapeOrigin = v!;});},),
+                    RadioListTile<ShapeOrigin>(dense: true, visualDensity: VisualDensity(vertical: -4), value: ShapeOrigin.center, groupValue: shapeOrigin, title: Text(language.center), onChanged: (v) {set(() {shapeOrigin = v!;});},),
 
-                    SwitchListTile(dense: true, title: Text(language.snap_to_grid), value: snapToGrid, onChanged: (v) {setState(() {snapToGrid = v;});},),
+                    SwitchListTile(dense: true, title: Text(language.snap_to_grid), value: snapToGrid, onChanged: (v) {set(() {snapToGrid = v;});},),
                     if (snapToGrid) Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 16),
                       child: Text('${language.grid_size}: ${gridSize.toStringAsFixed(1)} mm'),
                     ),
-                    if (snapToGrid) Slider(value: gridSize, min: 1, max: 20, divisions: 38, onChanged: (v) {setState(() {gridSize = v;});},),
+                    if (snapToGrid) Slider(value: gridSize, min: 1, max: 20, divisions: 38, onChanged: (v) {setState(() {gridSize = v;});}, onChangeEnd: (_) => apply(),),
 
                     const Divider(),
 
                     Text(language.input, style: TextStyle(fontWeight: FontWeight.bold),),
 
-                    SwitchListTile(dense: true, title: Text(language.draw_with_finger), value: finger, onChanged: (v) {setState(() {finger = v;});},),
+                    SwitchListTile(dense: true, title: Text(language.draw_with_finger), value: finger, onChanged: (v) {set(() {finger = v;});},),
 
                     const SizedBox(height: 8),
 
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      children: [
-                        TextButton(
-                          onPressed: () => Navigator.of(context).pop(),
-                          child: Text(language.cancel),
-                        ),
-                        TextButton(
-                          onPressed: () {
-
-                            ref.read(editorSetupProvider.notifier).setTool(editorIndex, toolIndex, tool.copyWith(shape: shape, shapeOrigin: shapeOrigin, snapToGrid: snapToGrid, gridSize: gridSize, finger: finger));
-
-
-                            Navigator.of(context).pop();
-                          },
-                          child: Text(language.ok),
-                        ),
-                      ],
-                    ),
                   ],
                 );
               },
@@ -552,6 +520,11 @@ mixin ToolOptionsMenus<T extends ConsumerStatefulWidget> on ConsumerState<T> {
       final Offset buttonPosition = buttonRenderBox.localToGlobal(Offset.zero);
       final Size buttonSize = buttonRenderBox.size;
 
+      void apply() {
+        // copyWith keeps the remembered curve values (amplitude, period, spacing)
+        ref.read(editorSetupProvider.notifier).setTool(editorIndex, toolIndex, tool.copyWith(line: line, style: style, lineOrigin: lineOrigin, snapToGrid: snapToGrid, gridSize: gridSize, finger: finger));
+      }
+
       showMenu(
         context: context,
         position: RelativeRect.fromLTRB(
@@ -565,6 +538,12 @@ mixin ToolOptionsMenus<T extends ConsumerStatefulWidget> on ConsumerState<T> {
             enabled: false,
             child: StatefulBuilder(
               builder: (context, setState) {
+                // applied right away, no OK button
+                void set(VoidCallback change) {
+                  setState(change);
+                  apply();
+                }
+
                 return Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -578,64 +557,44 @@ mixin ToolOptionsMenus<T extends ConsumerStatefulWidget> on ConsumerState<T> {
                     const SizedBox(height: 8),
 
 
-                    RadioListTile<LineType>(dense: true, visualDensity: VisualDensity(vertical: -4), value: LineType.line, groupValue: line, title: Text(language.line), onChanged: (v) {setState(() {line = v!;});},),
-                    RadioListTile<LineType>(dense: true, visualDensity: VisualDensity(vertical: -4), value: LineType.arrow, groupValue: line, title: Text(language.arrow), onChanged: (v) {setState(() {line = v!;});},),
-                    RadioListTile<LineType>(dense: true, visualDensity: VisualDensity(vertical: -4), value: LineType.sine, groupValue: line, title: Text(language.sine), onChanged: (v) {setState(() {line = v!;});},),
-                    RadioListTile<LineType>(dense: true, visualDensity: VisualDensity(vertical: -4), value: LineType.zigzag, groupValue: line, title: Text(language.zigzag), onChanged: (v) {setState(() {line = v!;});},),
+                    RadioListTile<LineType>(dense: true, visualDensity: VisualDensity(vertical: -4), value: LineType.line, groupValue: line, title: Text(language.line), onChanged: (v) {set(() {line = v!;});},),
+                    RadioListTile<LineType>(dense: true, visualDensity: VisualDensity(vertical: -4), value: LineType.arrow, groupValue: line, title: Text(language.arrow), onChanged: (v) {set(() {line = v!;});},),
+                    RadioListTile<LineType>(dense: true, visualDensity: VisualDensity(vertical: -4), value: LineType.sine, groupValue: line, title: Text(language.sine), onChanged: (v) {set(() {line = v!;});},),
+                    RadioListTile<LineType>(dense: true, visualDensity: VisualDensity(vertical: -4), value: LineType.zigzag, groupValue: line, title: Text(language.zigzag), onChanged: (v) {set(() {line = v!;});},),
 
                     const Divider(),
 
                     Text(language.line_style, style: TextStyle(fontWeight: FontWeight.bold),),
 
-                    RadioListTile<LineStyle>(dense: true, visualDensity: VisualDensity(vertical: -4), value: LineStyle.solid, groupValue: style, title: Text(language.solid), onChanged: (v) {setState(() {style = v!;});},),
-                    RadioListTile<LineStyle>(dense: true, visualDensity: VisualDensity(vertical: -4), value: LineStyle.dashed, groupValue: style, title: Text(language.dashed), onChanged: (v) {setState(() {style = v!;});},),
-                    RadioListTile<LineStyle>(dense: true, visualDensity: VisualDensity(vertical: -4), value: LineStyle.dotted, groupValue: style, title: Text(language.dotted), onChanged: (v) {setState(() {style = v!;});},),
+                    RadioListTile<LineStyle>(dense: true, visualDensity: VisualDensity(vertical: -4), value: LineStyle.solid, groupValue: style, title: Text(language.solid), onChanged: (v) {set(() {style = v!;});},),
+                    RadioListTile<LineStyle>(dense: true, visualDensity: VisualDensity(vertical: -4), value: LineStyle.dashed, groupValue: style, title: Text(language.dashed), onChanged: (v) {set(() {style = v!;});},),
+                    RadioListTile<LineStyle>(dense: true, visualDensity: VisualDensity(vertical: -4), value: LineStyle.dotted, groupValue: style, title: Text(language.dotted), onChanged: (v) {set(() {style = v!;});},),
 
 
                     const Divider(),
 
                     Text(language.shape_origin, style: TextStyle(fontWeight: FontWeight.bold),),
 
-                    RadioListTile<LineOrigin>(dense: true, visualDensity: VisualDensity(vertical: -4), value: LineOrigin.corner, groupValue: lineOrigin, title: Text(language.corner), onChanged: (v) {setState(() {lineOrigin = v!;});},),
-                    RadioListTile<LineOrigin>(dense: true, visualDensity: VisualDensity(vertical: -4), value: LineOrigin.center, groupValue: lineOrigin, title: Text(language.center), onChanged: (v) {setState(() {lineOrigin = v!;});},),
+                    RadioListTile<LineOrigin>(dense: true, visualDensity: VisualDensity(vertical: -4), value: LineOrigin.corner, groupValue: lineOrigin, title: Text(language.corner), onChanged: (v) {set(() {lineOrigin = v!;});},),
+                    RadioListTile<LineOrigin>(dense: true, visualDensity: VisualDensity(vertical: -4), value: LineOrigin.center, groupValue: lineOrigin, title: Text(language.center), onChanged: (v) {set(() {lineOrigin = v!;});},),
 
 
 
-                    SwitchListTile(dense: true, title: Text(language.snap_to_grid), value: snapToGrid, onChanged: (v) {setState(() {snapToGrid = v;});},),
+                    SwitchListTile(dense: true, title: Text(language.snap_to_grid), value: snapToGrid, onChanged: (v) {set(() {snapToGrid = v;});},),
                     if (snapToGrid) Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 16),
                       child: Text('${language.grid_size}: ${gridSize.toStringAsFixed(1)} mm'),
                     ),
-                    if (snapToGrid) Slider(value: gridSize, min: 1, max: 20, divisions: 38, onChanged: (v) {setState(() {gridSize = v;});},),
+                    if (snapToGrid) Slider(value: gridSize, min: 1, max: 20, divisions: 38, onChanged: (v) {setState(() {gridSize = v;});}, onChangeEnd: (_) => apply(),),
 
                     const Divider(),
 
                     Text(language.input, style: TextStyle(fontWeight: FontWeight.bold),),
 
-                    SwitchListTile(dense: true, title: Text(language.draw_with_finger), value: finger, onChanged: (v) {setState(() {finger = v;});},),
+                    SwitchListTile(dense: true, title: Text(language.draw_with_finger), value: finger, onChanged: (v) {set(() {finger = v;});},),
 
                     const SizedBox(height: 8),
 
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      children: [
-                        TextButton(
-                          onPressed: () => Navigator.of(context).pop(),
-                          child: Text(language.cancel),
-                        ),
-                        TextButton(
-                          onPressed: () {
-
-                            // copyWith keeps the remembered curve values (amplitude, period, spacing)
-                            ref.read(editorSetupProvider.notifier).setTool(editorIndex, toolIndex, tool.copyWith(line: line, style: style, lineOrigin: lineOrigin, snapToGrid: snapToGrid, gridSize: gridSize, finger: finger));
-
-
-                            Navigator.of(context).pop();
-                          },
-                          child: Text(language.ok),
-                        ),
-                      ],
-                    ),
                   ],
                 );
               },
@@ -715,6 +674,10 @@ mixin ToolOptionsMenus<T extends ConsumerStatefulWidget> on ConsumerState<T> {
       double fadeOutDuration = tool.fadeOutDuration;
       if (fadeOutDuration > 20) fadeOutDuration = 20;
 
+      void apply() {
+        ref.read(editorSetupProvider.notifier).setTool(editorIndex, toolIndex, tool.copyWith(width: tempWidth, finger: finger, leaveTrail: leavaTrail, end: end, fadeOutDuration: fadeOutDuration, color: color));
+      }
+
       showMenu(
         context: context,
         position: RelativeRect.fromLTRB(
@@ -728,6 +691,12 @@ mixin ToolOptionsMenus<T extends ConsumerStatefulWidget> on ConsumerState<T> {
             enabled: false, // prevents it from being selected directly
             child: StatefulBuilder(
               builder: (context, setState) {
+                // applied right away, no OK button
+                void set(VoidCallback change) {
+                  setState(change);
+                  apply();
+                }
+
                 return Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -745,7 +714,7 @@ mixin ToolOptionsMenus<T extends ConsumerStatefulWidget> on ConsumerState<T> {
                       ),
                       onTap: () async {
                         final picked = await pickColor(context, color);
-                        if (picked != null) setState(() => color = picked);
+                        if (picked != null) set(() => color = picked);
                       },
                     ),
 
@@ -763,6 +732,7 @@ mixin ToolOptionsMenus<T extends ConsumerStatefulWidget> on ConsumerState<T> {
                           tempWidth = value;
                         });
                       },
+                      onChangeEnd: (_) => apply(),
                     ),
                     SizedBox(height: 4),
                     Text("${language.current} ${tempWidth.toStringAsFixed(1)}"),
@@ -779,7 +749,7 @@ mixin ToolOptionsMenus<T extends ConsumerStatefulWidget> on ConsumerState<T> {
                         ButtonSegment(value: LaserEnd.instant, label: Text(language.laser_end_instant)),
                       ],
                       selected: {end},
-                      onSelectionChanged: (v) => setState(() => end = v.first),
+                      onSelectionChanged: (v) => set(() => end = v.first),
                     ),
                     SizedBox(height: 8),
 
@@ -796,37 +766,21 @@ mixin ToolOptionsMenus<T extends ConsumerStatefulWidget> on ConsumerState<T> {
                           fadeOutDuration = value;
                         });
                       },
+                      onChangeEnd: (_) => apply(),
                     ),
                     SizedBox(height: 4),
                     if (end != LaserEnd.instant) Text("${language.current} ${fadeOutDuration.toStringAsFixed(1)}s"),
 
-                    SwitchListTile(dense: true, title: Text(language.leave_trail), value: leavaTrail, onChanged: (v) {setState(() {leavaTrail = v;});},),
+                    SwitchListTile(dense: true, title: Text(language.leave_trail), value: leavaTrail, onChanged: (v) {set(() {leavaTrail = v;});},),
 
                     const Divider(),
 
                     Text(language.input, style: TextStyle(fontWeight: FontWeight.bold),),
 
-                    SwitchListTile(dense: true, title: Text(language.draw_with_finger), value: finger, onChanged: (v) {setState(() {finger = v;});},),
+                    SwitchListTile(dense: true, title: Text(language.draw_with_finger), value: finger, onChanged: (v) {set(() {finger = v;});},),
 
 
 
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      children: [
-                        TextButton(
-                          onPressed: () => Navigator.of(context).pop(),
-                          child: Text(language.cancel),
-                        ),
-                        TextButton(
-                          onPressed: () {
-                            // copyWith keeps the tool's ID and icon colour (each laser tool has its own settings)
-                            ref.read(editorSetupProvider.notifier).setTool(editorIndex, toolIndex, tool.copyWith(width: tempWidth, finger: finger, leaveTrail: leavaTrail, end: end, fadeOutDuration: fadeOutDuration, color: color));
-                            Navigator.of(context).pop();
-                          },
-                          child: Text(language.ok),
-                        ),
-                      ],
-                    ),
                   ],
                 );
               },

@@ -384,6 +384,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get shape_recognition_hint => 'Hold the pen still at the end of a stroke to turn lines, rectangles, triangles and circles into clean shapes';
 
   @override
+  String get scratch_to_erase => 'Scratch to Erase';
+
+  @override
+  String get scratch_to_erase_hint => 'Scribble back and forth over strokes to erase them';
+
+  @override
   String get input => 'Input';
 
   @override

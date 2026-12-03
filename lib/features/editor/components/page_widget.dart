@@ -28,6 +28,7 @@ import 'package:frognotes/features/editor/components/selection_drawer.dart';
 
 import '../models/tools/line_tool.dart';
 import '../editing/line_curve.dart';
+import '../editing/scratch_erase.dart';
 import '../editing/shape_recognition.dart';
 import '../providers/document_notifier.dart';
 import 'package:frognotes/core/utils/id_generator.dart';
@@ -693,6 +694,9 @@ class PageWidgetState extends ConsumerState<PageWidget> {
         }
         setState(() {});
       }
+      else if (activeStrokes.isNotEmpty && selectedTool is PenTool && selectedTool.scratchToErase && _scratchErase()) {
+        // the scribble erased what it covered and is not drawn
+      }
       else if (activeStrokes.isNotEmpty && (selectedTool is PenTool || selectedTool is ShapeTool || selectedTool is LineTool)) {
         final committed = activeStrokes;
         pendingStrokes = [...pendingStrokes, ...committed];
@@ -1299,6 +1303,30 @@ class PageWidgetState extends ConsumerState<PageWidget> {
       activeStrokes.last.points.add(point);
     }
 
+  }
+
+  /// Scratch to erase at pen-up: if the stroke just drawn is a scribble over page strokes, removes
+  /// them (one undo step) and drops the scribble. False if it is ordinary ink.
+  bool _scratchErase() {
+    if (activeStrokes.length != 1) return false;
+    final scribble = activeStrokes.single;
+    if (scribble.kind != StrokeKind.freehand || scribble.points.isEmpty) return false;
+    final page = ref.read(documentProvider(docID)).pages.firstWhere((p) => p.pageID == pageID);
+    final width = scribble.points.map((p) => p.width).reduce((a, b) => a + b) / scribble.points.length;
+    final scratched = scratchedStrokes([for (final p in scribble.points) p.pos], width, page.strokes);
+    if (scratched == null) return false;
+    activeStrokes = [];
+    // hidden right away; shown again (as nothing) once the document has the change
+    erasedStrokes = [...erasedStrokes, ...scratched];
+    setState(() {});
+    HapticFeedback.lightImpact();
+    unawaited(ref.read(documentProvider(docID).notifier)
+        .modifyElements(pageID, [], [], [for (final s in scratched) s.strokeID], [])
+        .whenComplete(() {
+      if (!mounted) return;
+      setState(() => erasedStrokes = [for (final s in erasedStrokes) if (!scratched.contains(s)) s]);
+    }));
+    return true;
   }
 
   /// Restarts the hold timer of shape recognition unless the pen still rests near where it stopped.

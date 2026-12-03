@@ -384,6 +384,12 @@ class AppLocalizationsDe extends AppLocalizations {
   String get shape_recognition_hint => 'Stift am Ende eines Strichs still halten, um Linien, Rechtecke, Dreiecke und Kreise in saubere Formen umzuwandeln';
 
   @override
+  String get scratch_to_erase => 'Wegkritzeln';
+
+  @override
+  String get scratch_to_erase_hint => 'Hin und her über Striche kritzeln, um sie zu löschen';
+
+  @override
   String get input => 'Eingabe';
 
   @override

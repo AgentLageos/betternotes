@@ -41,6 +41,9 @@ class PenTool extends Tool{
   /// circle or ellipse into a clean one (see `recognizeShape`).
   bool shapeRecognition;
 
+  /// Scribbling back and forth over strokes erases them instead of drawing (see `scratchedStrokes`).
+  bool scratchToErase;
+
 
   PenTool({
     Color? color,
@@ -52,6 +55,7 @@ class PenTool extends Tool{
     AutoLine? autoLine,
     bool? straightLineXYAlign,
     bool? shapeRecognition,
+    bool? scratchToErase,
     super.toolID,
   })
       : color = color ?? Colors.black,
@@ -59,7 +63,8 @@ class PenTool extends Tool{
         penType = penType ?? PenType.normal,
         autoLine = autoLine ?? AutoLine.disabled,
         straightLineXYAlign = straightLineXYAlign ?? true,
-        shapeRecognition = shapeRecognition ?? false
+        shapeRecognition = shapeRecognition ?? false,
+        scratchToErase = scratchToErase ?? false
   ;
 
   PenTool copyWith({
@@ -72,6 +77,7 @@ class PenTool extends Tool{
     AutoLine? autoLine,
     bool? straightLineXYAlign,
     bool? shapeRecognition,
+    bool? scratchToErase,
     int? toolID
   }) {
     return PenTool(
@@ -82,6 +88,7 @@ class PenTool extends Tool{
         autoLine: autoLine ?? this.autoLine,
         straightLineXYAlign: straightLineXYAlign ?? this.straightLineXYAlign,
         shapeRecognition: shapeRecognition ?? this.shapeRecognition,
+        scratchToErase: scratchToErase ?? this.scratchToErase,
         toolID: toolID ?? this.toolID
 
     );
@@ -99,6 +106,7 @@ class PenTool extends Tool{
     'autoLine': autoLine.toJson(),
     'straightLineXYAlign': straightLineXYAlign,
     'shapeRecognition': shapeRecognition,
+    'scratchToErase': scratchToErase,
   };
 
   factory PenTool.fromJson(Map<String, dynamic> json) => PenTool(
@@ -109,6 +117,7 @@ class PenTool extends Tool{
     autoLine: AutoLineExtension.fromJson(json['autoLine']),
     straightLineXYAlign: json['straightLineXYAlign'],
     shapeRecognition: json['shapeRecognition'] as bool?,
+    scratchToErase: json['scratchToErase'] as bool?,
   );
 
   @override
