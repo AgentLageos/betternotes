@@ -905,6 +905,7 @@ mod tests {
         let pages = MeshPages::default();
         pages.open_page((3, 1), vec![], vec![s.clone()]);
         let mut last = usize::MAX;
+        let mut finest = 0;
         for level in 0..LEVELS {
             let mut single = Vec::new();
             append(&mut single, s.color, &stroke_mesh(&s.points, true, &params(level, false)));
@@ -912,9 +913,14 @@ mod tests {
             assert_eq!(m.level, level);
             assert_eq!(m.ink, single, "level {level}");
             let n = vertices(&m.ink);
-            assert!(n < last, "level {level}: {n} vertices, finer level had {last}");
+            // coarse levels can bottom out at one piece per span (dense points)
+            assert!(n <= last, "level {level}: {n} vertices, finer level had {last}");
+            if level == 0 {
+                finest = n;
+            }
             last = n;
         }
+        assert!(last < finest, "coarsest level {last} vertices, finest {finest}");
     }
 
     #[test]

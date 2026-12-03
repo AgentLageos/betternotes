@@ -3,7 +3,7 @@
 //!
 //! The same function builds the live stroke and the finished stroke, so a stroke looks exactly the
 //! same before and after pen-up (design doc §4.6). The shape:
-//! - **Smoothing** (freehand strokes): a centripetal Catmull-Rom curve through the input points,
+//! - **Smoothing** (freehand strokes): a cubic B-spline over the input points (ends exact),
 //!   subdivided until the polyline stays within [`MeshParams::tolerance`] of the curve. Shapes and
 //!   lines keep their straight segments (`smooth = false`).
 //! - **Outline:** a triangle strip around the polyline with the width of each point. At gentle
@@ -110,7 +110,7 @@ impl StrokeMesh {
     }
 }
 
-/// Builds the mesh of a stroke. `smooth` selects the Catmull-Rom curve (freehand strokes);
+/// Builds the mesh of a stroke. `smooth` selects the B-spline curve (freehand strokes);
 /// without it the input points are connected by straight segments (shapes, lines).
 pub fn stroke_mesh(points: &[Point], smooth: bool, params: &MeshParams) -> StrokeMesh {
     let mut mesh = StrokeMesh::default();
@@ -122,7 +122,7 @@ pub fn stroke_mesh(points: &[Point], smooth: bool, params: &MeshParams) -> Strok
         let keep = douglas_peucker(&input, params.point_tolerance);
         input = input.into_iter().zip(keep).filter(|(_, k)| *k).map(|(p, _)| p).collect();
     }
-    let line = if smooth { catmull_rom(&input, params.tolerance) } else { input };
+    let line = if smooth { b_spline(&input, params.tolerance) } else { input };
     let line = without_duplicates(&line);
     build_outline(&mut mesh, &line, params);
     mesh.outline = line;
@@ -163,57 +163,58 @@ fn without_duplicates(points: &[Point]) -> Vec<Point> {
     out
 }
 
-/// Centripetal Catmull-Rom through `points`, subdivided so the polyline stays within `tolerance`
-/// of the curve. Passes through every input point; widths are interpolated linearly.
-fn catmull_rom(points: &[Point], tolerance: f32) -> Vec<Point> {
+/// Uniform cubic B-spline with `points` as control points (end points tripled, so the curve
+/// starts and ends exactly on them), subdivided so the polyline stays within `tolerance` of the
+/// curve. Widths follow the same spline.
+///
+/// The curve approximates the inner points instead of passing through them: the stylus reports
+/// a point every ~4 ms, with a few hundredths of a mm of noise, which in fast strokes is a sample
+/// every 0.4-0.6 mm. A curve through every sample (Catmull-Rom) turned that noise into a zigzag of
+/// several degrees per sample, visible as small cuts in the outline when zoomed in (measured on
+/// the tablet, 2026-12-03). The spline averages neighbouring samples (each point moves at most a
+/// sixth of its offset from its neighbours' midpoint), which smooths the noise and keeps the shape.
+fn b_spline(points: &[Point], tolerance: f32) -> Vec<Point> {
     let n = points.len();
     if n < 2 {
         return points.to_vec();
     }
+    let mut c = Vec::with_capacity(n + 4);
+    c.extend([points[0]; 2]);
+    c.extend_from_slice(points);
+    c.extend([points[n - 1]; 2]);
     let mut out = Vec::with_capacity(n * 2);
-    for i in 0..n - 1 {
-        let (p1, p2) = (points[i], points[i + 1]);
-        // Phantom end points continue the first/last segment straight.
-        let p0 = if i > 0 { points[i - 1] } else { Point::new(2.0 * p1.x - p2.x, 2.0 * p1.y - p2.y, p1.width) };
-        let p3 = if i + 2 < n { points[i + 2] } else { Point::new(2.0 * p2.x - p1.x, 2.0 * p2.y - p1.y, p2.width) };
-
-        // Subdivision from the turn across this piece and the radius it implies.
+    out.push(points[0]);
+    for w in c.windows(4) {
+        let (p0, p1, p2, p3) = (w[0], w[1], w[2], w[3]);
+        // Subdivision from the turn of the control polygon across this span and the radius it implies.
         let a1 = signed_angle(p1.x - p0.x, p1.y - p0.y, p2.x - p1.x, p2.y - p1.y).abs();
         let a2 = signed_angle(p2.x - p1.x, p2.y - p1.y, p3.x - p2.x, p3.y - p2.y).abs();
         let turn = (a1 + a2) / 2.0;
-        let chord = dist(p1, p2);
+        let chord = dist(p1, p2).max(1e-6);
         let mut segments = 1;
         if turn > 1e-3 {
             let max_theta = max_arc_step(chord / turn, tolerance);
             segments = ((turn / max_theta).ceil() as usize).clamp(1, MAX_SEGMENTS);
         }
-
-        // Barry-Goldman evaluation with centripetal knots (no cusps or self-intersections).
-        let t0 = 0.0f32;
-        let t1 = t0 + dist(p0, p1).sqrt() + 1e-6;
-        let t2 = t1 + chord.sqrt() + 1e-6;
-        let t3 = t2 + dist(p2, p3).sqrt() + 1e-6;
-        let lerp = |a: f32, b: f32, ta: f32, tb: f32, t: f32| (tb - t) / (tb - ta) * a + (t - ta) / (tb - ta) * b;
-        out.push(p1);
-        for k in 1..segments {
-            let u = k as f32 / segments as f32;
-            let t = t1 + u * (t2 - t1);
-            let axis = |c0: f32, c1: f32, c2: f32, c3: f32| {
-                let a1 = lerp(c0, c1, t0, t1, t);
-                let a2 = lerp(c1, c2, t1, t2, t);
-                let a3 = lerp(c2, c3, t2, t3, t);
-                let b1 = lerp(a1, a2, t0, t2, t);
-                let b2 = lerp(a2, a3, t1, t3, t);
-                lerp(b1, b2, t1, t2, t)
-            };
+        for k in 1..=segments {
+            let t = k as f32 / segments as f32;
+            let (t2, t3) = (t * t, t * t * t);
+            let b0 = (1.0 - t).powi(3) / 6.0;
+            let b1 = (3.0 * t3 - 6.0 * t2 + 4.0) / 6.0;
+            let b2 = (-3.0 * t3 + 3.0 * t2 + 3.0 * t + 1.0) / 6.0;
+            let b3 = t3 / 6.0;
+            let mix = |a: f32, b: f32, c: f32, d: f32| b0 * a + b1 * b + b2 * c + b3 * d;
             out.push(Point::new(
-                axis(p0.x, p1.x, p2.x, p3.x),
-                axis(p0.y, p1.y, p2.y, p3.y),
-                p1.width + (p2.width - p1.width) * u,
+                mix(p0.x, p1.x, p2.x, p3.x),
+                mix(p0.y, p1.y, p2.y, p3.y),
+                mix(p0.width, p1.width, p2.width, p3.width),
             ));
         }
     }
-    out.push(points[n - 1]);
+    // the last span ends on the tripled end point; set it exactly (no rounding drift)
+    if let Some(last) = out.last_mut() {
+        *last = points[n - 1];
+    }
     out
 }
 
@@ -449,7 +450,7 @@ mod tests {
     }
 
     #[test]
-    fn smoothing_passes_through_input_points() {
+    fn smoothing_keeps_the_ends_and_stays_close_to_the_points() {
         let pts: Vec<Point> = (0..20)
             .map(|i| {
                 let a = i as f32 * 0.4;
@@ -458,10 +459,27 @@ mod tests {
             .collect();
         let m = stroke_mesh(&pts, true, &params());
         valid(&m);
-        for p in &pts {
-            assert!(m.outline.iter().any(|q| (q.x - p.x).abs() < 1e-5 && (q.y - p.y).abs() < 1e-5));
+        let (first, last) = (m.outline[0], m.outline[m.outline.len() - 1]);
+        assert!((first.x - pts[0].x).abs() < 1e-5 && (first.y - pts[0].y).abs() < 1e-5);
+        assert!((last.x - pts[19].x).abs() < 1e-5 && (last.y - pts[19].y).abs() < 1e-5);
+        // On a circle of radius 3 sampled every 1.2 mm the spline cuts slightly inside (it
+        // approximates the samples, ~ chord² / 24r), but stays well within the stroke width.
+        for q in &m.outline {
+            let r = (q.x * q.x + q.y * q.y).sqrt();
+            assert!((r - 3.0).abs() < 0.08, "r = {r}");
         }
         assert!(m.outline.len() > pts.len(), "curve should be subdivided");
+    }
+
+    #[test]
+    fn smoothing_flattens_sample_noise() {
+        // a straight line with a sample every 0.4 mm zigzagging by 0.03 mm (stylus noise)
+        let pts: Vec<Point> = (0..40)
+            .map(|i| Point::new(i as f32 * 0.4, if i % 2 == 0 { 0.03 } else { -0.03 }, 1.0))
+            .collect();
+        let m = stroke_mesh(&pts, true, &params());
+        let max_dev = m.outline[3..m.outline.len() - 3].iter().map(|q| q.y.abs()).fold(0.0f32, f32::max);
+        assert!(max_dev < 0.012, "noise left: {max_dev}");
     }
 
     #[test]

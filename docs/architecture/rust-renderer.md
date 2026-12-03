@@ -55,7 +55,7 @@ flowchart TD
         DUP["drop duplicate / non-finite points"]
         DUP --> DP["coarse levels only (tolerance ≥ 0.02 mm):<br/>Douglas-Peucker thins the input points"]
         DP --> SM{"smooth?<br/>(freehand)"}
-        SM -- yes --> CR["centripetal Catmull-Rom,<br/>subdivided to tolerance"]
+        SM -- yes --> CR["cubic B-spline over the points<br/>(ends exact), subdivided to tolerance"]
         SM -- "no (shapes, lines)" --> ST["keep straight segments"]
         CR --> OUT
         ST --> OUT["outline: triangle strip with per-point width<br/>bisector normals (miter ≤ 2×),<br/>round join fan at turns above join_angle,<br/>round caps"]
