@@ -335,5 +335,7 @@
   "thumbnail_page": "Vorschaubilder",
   "thumbnail_page_hint": "Die Seite, die der Dateimanager für jede Notiz zeigt",
   "thumbnail_first_page": "Erste Seite",
-  "thumbnail_last_page": "Letzte Seite"
+  "thumbnail_last_page": "Letzte Seite",
+  "loaded_pages": "Geladene Seiten",
+  "loaded_pages_hint": "Seiten, die um die aktuelle Seite herum im Speicher bleiben. Mehr Seiten: flüssigeres Scrollen, mehr Speicher."
 }

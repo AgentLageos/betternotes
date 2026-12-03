@@ -361,5 +361,7 @@
   "thumbnail_page": "Note thumbnails",
   "thumbnail_page_hint": "The page the file manager shows for each note",
   "thumbnail_first_page": "First page",
-  "thumbnail_last_page": "Last page"
+  "thumbnail_last_page": "Last page",
+  "loaded_pages": "Loaded pages",
+  "loaded_pages_hint": "Pages kept in memory around the current page. More pages: smoother scrolling, more memory."
 }

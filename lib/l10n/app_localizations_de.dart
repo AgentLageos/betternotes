@@ -949,4 +949,10 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get thumbnail_last_page => 'Letzte Seite';
+
+  @override
+  String get loaded_pages => 'Geladene Seiten';
+
+  @override
+  String get loaded_pages_hint => 'Seiten, die um die aktuelle Seite herum im Speicher bleiben. Mehr Seiten: flüssigeres Scrollen, mehr Speicher.';
 }
