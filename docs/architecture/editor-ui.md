@@ -97,9 +97,9 @@ flowchart TB
         subgraph PageLayer["RepaintBoundary: PagePainter — repaints when page, meshes/tiles or erased strokes change"]
             P0["PDF page (PdfPageImages: base + zoom detail)"] --> P1
             P1["background line pattern"] --> P2["background image, images<br/>(decoded pictures from DecodedImages)"]
-            P2 --> PT["text boxes<br/>(laid out a few per frame, TextLayouts)"]
-            PT --> P3["markers: page markers + live markers,<br/>one layer per colour (no darker overlaps)"]
-            P3 --> P4["ink"]
+            P2 --> P3["markers: page markers + live markers,<br/>one layer per colour (no darker overlaps)"]
+            P3 --> PT["text boxes, above markers like printed text<br/>(laid out a few per frame, TextLayouts)"]
+            PT --> P4["ink"]
         end
         subgraph LiveLayer["RepaintBoundary: LivePainter — repaints on every pen move"]
             L1["selection being edited<br/>(with its transform, highlight, images)"] --> L2["live strokes: being drawn, pending<br/>(committed, not yet rendered), erase pieces<br/>— markers skipped, the page layer draws them"]

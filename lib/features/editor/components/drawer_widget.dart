@@ -357,8 +357,8 @@ class PagePainter extends CustomPainter {
     meshes?.paintBackground(canvas);              //background (line pattern)
     _paintTileBackgrounds(canvas);
     _paintImages(canvas);                         //images lie between background and ink
-    _paintTexts(canvas);                          //text above the images, under markers and ink
-    _paintMarkers(canvas, size);                  //markers under the ink
+    _paintMarkers(canvas, size);                  //markers under text and ink (a highlighter)
+    _paintTexts(canvas);                          //typed text above markers, under the ink
     meshes?.paintInk(canvas);                     //ink
     final redrawIDs = _paintTileInk(canvas);
     if (redrawIDs.isNotEmpty) {

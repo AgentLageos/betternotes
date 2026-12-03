@@ -37,7 +37,7 @@ class PageModel {
   final List<Stroke> strokes;
   final List<Stroke> backgroundStrokes;
   final List<ImageModel> images;
-  /// Text boxes, drawn above the images and under the ink.
+  /// Text boxes, drawn above the images and markers and under the ink.
   final List<TextBoxModel> texts;
   final double pageHeight;
   final double pageWidth;
