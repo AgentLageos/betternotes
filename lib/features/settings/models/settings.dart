@@ -75,6 +75,12 @@ class Settings {
   static const loadedDocumentTabsChoices = [1, 2, 3, 4, 5, 6, 8, 10];
   static const defaultLoadedDocumentTabs = 5;
 
+  /// Pages kept loaded in an open document: the current page and as many on each side
+  /// (developer setting; default 3, i.e. one on each side). Odd, so the window is symmetric.
+  final int loadedPages;
+  static const loadedPagesChoices = [3, 5, 7, 9];
+  static const defaultLoadedPages = 3;
+
   /// The file manager shows files as a grid of thumbnails (else as a list).
   final bool fileManagerGrid;
   /// The page of a note shown as its thumbnail.
@@ -106,6 +112,7 @@ class Settings {
     bool? pdfImportAsImages,
     int? pdfPixelsPerPoint,
     int? loadedDocumentTabs,
+    int? loadedPages,
     bool? fileManagerGrid,
     ThumbnailPage? thumbnailPage,
     ThemeData? theme,
@@ -131,6 +138,7 @@ class Settings {
         pdfImportAsImages = pdfImportAsImages ?? false,
         pdfPixelsPerPoint = pdfPixelsPerPoint ?? defaultPdfPixelsPerPoint,
         loadedDocumentTabs = loadedDocumentTabs ?? defaultLoadedDocumentTabs,
+        loadedPages = loadedPages ?? defaultLoadedPages,
         fileManagerGrid = fileManagerGrid ?? true,
         thumbnailPage = thumbnailPage ?? ThumbnailPage.first,
         theme = theme ?? ThemeData(colorScheme: ColorScheme.fromSeed(seedColor: Colors.blue ,brightness: Brightness.light,)),
@@ -161,6 +169,7 @@ class Settings {
     bool? pdfImportAsImages,
     int? pdfPixelsPerPoint,
     int? loadedDocumentTabs,
+    int? loadedPages,
     bool? fileManagerGrid,
     ThumbnailPage? thumbnailPage,
     ThemeData? theme,
@@ -190,6 +199,7 @@ class Settings {
       pdfImportAsImages: pdfImportAsImages ?? this.pdfImportAsImages,
       pdfPixelsPerPoint: pdfPixelsPerPoint ?? this.pdfPixelsPerPoint,
       loadedDocumentTabs: loadedDocumentTabs ?? this.loadedDocumentTabs,
+      loadedPages: loadedPages ?? this.loadedPages,
       fileManagerGrid: fileManagerGrid ?? this.fileManagerGrid,
       thumbnailPage: thumbnailPage ?? this.thumbnailPage,
       theme: theme ?? this.theme,

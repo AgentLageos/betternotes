@@ -949,4 +949,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get thumbnail_last_page => 'Last page';
+
+  @override
+  String get loaded_pages => 'Loaded pages';
+
+  @override
+  String get loaded_pages_hint => 'Pages kept in memory around the current page. More pages: smoother scrolling, more memory.';
 }

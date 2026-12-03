@@ -1906,6 +1906,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Last page'**
   String get thumbnail_last_page;
+
+  /// No description provided for @loaded_pages.
+  ///
+  /// In en, this message translates to:
+  /// **'Loaded pages'**
+  String get loaded_pages;
+
+  /// No description provided for @loaded_pages_hint.
+  ///
+  /// In en, this message translates to:
+  /// **'Pages kept in memory around the current page. More pages: smoother scrolling, more memory.'**
+  String get loaded_pages_hint;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

@@ -63,7 +63,7 @@ class OpenDocumentsNotifier extends Notifier<List<int>> {
 
     final savedPage = (metadata['currentPage'] as num?)?.toInt() ?? 0;
     final currentPage = pageList.isEmpty ? 0 : savedPage.clamp(0, pageList.length - 1);
-    const range = DocumentNotifier.lazyLoadRange;
+    final range = ref.read(lazyLoadRangeProvider);
     final firstLoaded = (currentPage - range).clamp(0, pageList.length);
     final pages = await store.loadPages([if (pageList.isNotEmpty) pageList[currentPage]]);
 
